@@ -111,14 +111,15 @@ Setiap kali ubah fail dalam `app/`:
 
 ## Git
 - Kerja di branch kerja (bukan terus ke `main`); `main` = production (GitHub Pages).
-- **Pengecualian (pengguna, 28 Nov): kerja POS terus commit & push ke `main`** (POS belum dilancarkan).
+- **Pengecualian (pengguna, 28 Nov; disahkan semula 29 Nov): kerja POS terus commit & push ke `main`, tanpa PR dan tanpa
+  tanya** (POS belum dilancarkan). Kalau terpaksa guna branch/PR, merge sendiri selepas uji.
   Tetap uji dulu; fail BizProfit yang dikongsi (`app/js/*`, `i18n-ms.js`) terus live. Migration tetap perlu izin
   dan dijalankan SEBELUM kod yang bergantung padanya ditolak (atau kod mesti tahan bila objek DB belum wujud).
 - Commit message dalam English, ringkas, mula dengan kawasan: `Payroll: ...`, `Report: ...`, `Key In: ...`, `Stock: ...`.
 - Satu commit satu perubahan yang logik.
 
 ## Status semasa (kemas kini atau buang bahagian ini bila selesai)
-Dikemas kini 28 Nov 2026. Semua PR hingga #48 sudah di-merge.
+Dikemas kini 29 Nov 2026. Semua PR hingga #50 sudah di-merge.
 
 ### Sudah siap & aktif di production
 - **Gaji (PR #41, Fasa 18)**: gaji bulanan pro-rata ikut hari kalendar (sebulan penuh = gaji penuh; "Minggu ini"
@@ -176,6 +177,7 @@ Dikemas kini 28 Nov 2026. Semua PR hingga #48 sudah di-merge.
   `mod_price`; `line_total = (unit_price + mod_price) * qty`. Refund: `pos_refund_order(id, order, items, sebab)` owner/admin, pilih item +
   kuantiti (tiada RM bebas), transaksi Out "Refund POS" (kaedah = bayaran asal), refund tunai wajib shift dibuka dan tolak jangkaan laci,
   order ada refund tak boleh dibatal penuh, log `pos_refunds` kekal. POS tahan jika migration belum dijalankan (`st.hasMods`, `refundTotals` null).
+  Dialog Edit menu ada senarai kumpulan modifier (tick, ✎ ubah kumpulan, + kumpulan baru auto-ditick) (PR #50).
 - **Menu dikemas (28 Nov)**: kad akaun satu baris, Outlet & Akaun pengguna boleh dilipat, tajuk kumpulan Business/Tools/Settings.
 
 ### Perlu disahkan pengguna (belum diuji dengan login sebenar)
