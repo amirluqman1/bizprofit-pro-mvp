@@ -4,6 +4,8 @@
 import { $, esc, toast } from '../../app/js/ui.js';
 import { sb, session } from '../../app/js/session.js';
 import { t } from '../../app/js/i18n.js';
+import { rm } from '../../app/js/format.js';
+import { openModifierManager } from './modifiers.js';
 
 export const OTHER = '__other';                       // kunci kategori untuk menu tanpa kategori
 export const PALETTE = ['#10b981', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#94a3b8'];
@@ -126,8 +128,44 @@ export function openMenuDialog(menu) {
   $('meNewCat').value = ''; $('meNewCat').hidden = true;
   $('meAvail').checked = menu ? menu.available : true;
   $('meDelete').hidden = !menu;
+  paintMenuMods(menu ? (st.modLinks?.get(menu.id) || []) : []);
   $('menuEditDialog').showModal();
   if (!menu) $('meName').focus();
+}
+
+// Modifier untuk menu ini (Fasa 25): senarai kumpulan dengan kotak tick. Disembunyi sebelum Fasa 25.
+function paintMenuMods(checked) {
+  const st = ctx.st, on = new Set(checked);
+  $('meModsBox').hidden = !st.hasMods;
+  if (!st.hasMods) return;
+  $('meMods').innerHTML = st.modGroups.length
+    ? st.modGroups.map(g => `<div class="me-mod"><label class="check"><input type="checkbox" data-mg="${esc(g.id)}" ${on.has(g.id) ? 'checked' : ''}>
+        <span><b>${esc(g.name)}</b> <small class="muted">${g.multi ? t('Pick any') : t('Pick one')}${g.required ? ' · ' + t('Required') : ''} · ${esc(g.options.map(o => o.name + (o.price > 0 ? ' +' + rm(o.price) : '')).join(', ') || '-')}</small></span></label>
+        <button type="button" class="btn link" data-editmg="${esc(g.id)}" aria-label="${esc(t('Edit group'))}">✎</button></div>`).join('')
+    : `<p class="muted small">${t('No modifier groups yet. Create one, e.g. "Side dish" with Fried egg, Boiled egg, Fried chicken.')}</p>`;
+}
+const checkedMods = () => [...document.querySelectorAll('#meMods [data-mg]:checked')].map(x => x.dataset.mg);
+// Buka pengurus modifier dari dialog menu. Bila ditutup: kekalkan tick semasa, tick kumpulan baru,
+// dan ikut perubahan "Used by menus" yang dibuat untuk menu ini dalam pengurus.
+function groupFromMenu(opts) {
+  const st = ctx.st, keep = new Set(checkedMods()), before = new Set(st.modGroups.map(g => g.id));
+  const linksOf = () => new Set(editingMenu ? (st.modLinks.get(editingMenu.id) || []) : []);
+  const was = linksOf();
+  openModifierManager({ ...opts, onClose: () => {
+    const now = linksOf();
+    const ids = st.modGroups.map(g => g.id).filter(id =>
+      !before.has(id) || (was.has(id) !== now.has(id) ? now.has(id) : keep.has(id)));
+    paintMenuMods(ids);
+  } });
+}
+async function saveMenuMods(menuId) {
+  const st = ctx.st;
+  if (!st.hasMods) return null;
+  const now = checkedMods(), was = editingMenu ? (st.modLinks.get(menuId) || []) : [];
+  const add = now.filter(id => !was.includes(id)), del = was.filter(id => !now.includes(id));
+  if (del.length) { const { error } = await sb.from('menu_modifier_links').delete().eq('menu_item_id', menuId).in('group_id', del); if (error) return error; }
+  if (add.length) { const { error } = await sb.from('menu_modifier_links').insert(add.map(g => ({ menu_item_id: menuId, group_id: g }))); if (error) return error; }
+  return null;
 }
 
 async function saveMenu(e) {
@@ -153,6 +191,8 @@ async function saveMenu(e) {
     : await sb.from('menu_items').insert({ ...row, outlet_id: st.outletId }).select('id');
   $('meSave').disabled = false;
   if (res.error || !res.data?.length) { toast(t('Save failed: ') + (res.error ? errText(res.error) : t('no access.')), 'error'); return; }
+  const modErr = await saveMenuMods(res.data[0].id);
+  if (modErr) toast(t('Menu saved, but modifiers were not saved: ') + (modErr.message || ''), 'error');
   $('menuEditDialog').close();
   toast(editingMenu ? t('Menu updated.') : t('Menu added.'));
   if (category && !editingMenu) st.cat = category;
@@ -240,6 +280,9 @@ export function setupMenuEdit(c) {
     <label class="field"><span>${t('Category')}</span><select id="meCat"></select></label>
     <input id="meNewCat" maxlength="40" placeholder="${esc(t('New category name'))}" hidden>
     <label class="check"><input type="checkbox" id="meAvail"> <span>${t('Available today')}</span></label>
+    <div class="field" id="meModsBox" hidden><span>${t('Modifiers')}</span>
+      <div id="meMods" class="mm-menus"></div>
+      <button type="button" class="btn ghost" id="meModsNew">${t('+ New modifier group')}</button></div>
     <p class="muted small">${t('Recipes and cost per plate are set in BizProfit → Food Cost.')}</p>
     <div class="dialog-actions">
       <button type="button" class="btn ghost" data-close="menuEditDialog">${t('Cancel')}</button>
@@ -262,6 +305,11 @@ export function setupMenuEdit(c) {
   $('meCat').onchange = () => { $('meNewCat').hidden = $('meCat').value !== '__new'; if (!$('meNewCat').hidden) $('meNewCat').focus(); };
   $('meForm').addEventListener('submit', saveMenu);
   $('meDelete').onclick = deleteMenu;
+  $('meModsNew').onclick = () => groupFromMenu({ startNew: true });
+  $('meMods').addEventListener('click', e => {
+    const b = e.target.closest('[data-editmg]');
+    if (b) { e.preventDefault(); groupFromMenu({ editId: b.dataset.editmg }); }
+  });
   $('ceForm').addEventListener('submit', saveCategory);
   $('ceDelete').onclick = deleteCategory;
   $('ceColors').addEventListener('click', e => { const b = e.target.closest('[data-color]'); if (b) { pickedColor = b.dataset.color || null; paintSwatches(); } });

@@ -1085,4 +1085,8 @@ export const MS = {
   "Refund": "Refund",
   "Refunds": "Refund",
   "Cash refunds (cancelled + refunded)": "Pulangan tunai (batal + refund)",
+  "No modifier groups yet. Create one, e.g. \"Side dish\" with Fried egg, Boiled egg, Fried chicken.": "Belum ada kumpulan modifier. Buat satu, cth. \"Lauk\" dengan Telur mata, Telur rebus, Ayam goreng.",
+  "Menu saved, but modifiers were not saved: ": "Menu disimpan, tapi modifier tidak disimpan: ",
+  "+ New modifier group": "+ Kumpulan modifier baru",
+  "Edit group": "Ubah kumpulan",
 };
