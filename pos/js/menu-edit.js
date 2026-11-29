@@ -129,8 +129,36 @@ export function openMenuDialog(menu) {
   $('meAvail').checked = menu ? menu.available : true;
   $('meDelete').hidden = !menu;
   paintMenuMods(menu ? (st.modLinks?.get(menu.id) || []) : []);
+  paintAddons(menu);
   $('menuEditDialog').showModal();
   if (!menu) $('meName').focus();
+}
+
+// Add-on dari menu sedia ada (Fasa 27): tick menu lain; nama & harga ikut menu itu. Disembunyi sebelum Fasa 27.
+function paintAddons(menu) {
+  const st = ctx.st;
+  $('meAddonBox').hidden = !st.hasAddons;
+  if (!st.hasAddons) return;
+  const on = new Set(menu ? (st.addonLinks.get(menu.id) || []) : []);
+  const others = sortedMenus(st).filter(m => !menu || m.id !== menu.id);
+  $('meAddons').innerHTML = others.length
+    ? others.map(m => `<label class="check"><input type="checkbox" data-addon="${esc(m.id)}" ${on.has(m.id) ? 'checked' : ''}>
+        <span>${esc(m.name)} <small class="muted">${rm(m.selling_price)}${m.available ? '' : ' · ' + t('Sold out')}</small></span></label>`).join('')
+    : `<p class="muted small">${t('Add other menus first (e.g. Fried Chicken, Fried Egg), then tick them here.')}</p>`;
+}
+async function saveAddons(menuId) {
+  const st = ctx.st;
+  if (!st.hasAddons) return null;
+  const now = [...document.querySelectorAll('#meAddons [data-addon]:checked')].map(x => x.dataset.addon);
+  const was = editingMenu ? (st.addonLinks.get(menuId) || []) : [];
+  const del = was.filter(id => !now.includes(id)), add = now.filter(id => !was.includes(id));
+  if (del.length) { const { error } = await sb.from('menu_addons').delete().eq('menu_item_id', menuId).in('addon_item_id', del); if (error) return error; }
+  if (add.length) {
+    const order = new Map(sortedMenus(st).map((m, i) => [m.id, i + 1]));
+    const { error } = await sb.from('menu_addons').insert(add.map(id => ({ menu_item_id: menuId, addon_item_id: id, sort_order: order.get(id) || 0 })));
+    if (error) return error;
+  }
+  return null;
 }
 
 // Modifier untuk menu ini (Fasa 25): senarai kumpulan dengan kotak tick. Disembunyi sebelum Fasa 25.
@@ -191,8 +219,8 @@ async function saveMenu(e) {
     : await sb.from('menu_items').insert({ ...row, outlet_id: st.outletId }).select('id');
   $('meSave').disabled = false;
   if (res.error || !res.data?.length) { toast(t('Save failed: ') + (res.error ? errText(res.error) : t('no access.')), 'error'); return; }
-  const modErr = await saveMenuMods(res.data[0].id);
-  if (modErr) toast(t('Menu saved, but modifiers were not saved: ') + (modErr.message || ''), 'error');
+  const modErr = (await saveAddons(res.data[0].id)) || (await saveMenuMods(res.data[0].id));
+  if (modErr) toast(t('Menu saved, but add-ons/modifiers were not saved: ') + (modErr.message || ''), 'error');
   $('menuEditDialog').close();
   toast(editingMenu ? t('Menu updated.') : t('Menu added.'));
   if (category && !editingMenu) st.cat = category;
@@ -280,6 +308,8 @@ export function setupMenuEdit(c) {
     <label class="field"><span>${t('Category')}</span><select id="meCat"></select></label>
     <input id="meNewCat" maxlength="40" placeholder="${esc(t('New category name'))}" hidden>
     <label class="check"><input type="checkbox" id="meAvail"> <span>${t('Available today')}</span></label>
+    <div class="field" id="meAddonBox" hidden><span>${t('Add-ons (other menus customers can add)')}</span>
+      <div id="meAddons" class="mm-menus"></div></div>
     <div class="field" id="meModsBox" hidden><span>${t('Modifiers')}</span>
       <div id="meMods" class="mm-menus"></div>
       <button type="button" class="btn ghost" id="meModsNew">${t('+ New modifier group')}</button></div>

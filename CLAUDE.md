@@ -76,7 +76,7 @@ Setiap kali ubah fail dalam `app/`:
   keluarkan sebagai ralat "HASIL UJIAN" supaya semuanya rollback.
 - Ujian mesti uji pengasingan antara syarikat (`business_id` lain) setiap kali ada table/policy baru.
 - Fasa 14 (off day, elaun/potongan tetap, advance ansuran) ada draf tapi **belum** di repo/database;
-  tunggu bahagian app siap dulu. Nombor fasa seterusnya: 27 (12b, 15–26 sudah digunakan).
+  tunggu bahagian app siap dulu. Nombor fasa seterusnya: 28 (12b, 15–27 sudah digunakan).
 - Tarikh fail tak ikut susunan nombor fasa (cth. `20261123_fasa15` sebelum `20261124_fasa13`). Fasa 12b,
   15, 16, 17 asalnya dari PR #25 dan dinamakan semula supaya tak bertembung dengan draf Fasa 14.
 - Sejarah migration dalam Supabase tak lengkap (ada yang dijalankan terus di SQL Editor). Untuk tahu
@@ -178,6 +178,11 @@ Dikemas kini 29 Nov 2026. Semua PR hingga #50 sudah di-merge.
   kuantiti (tiada RM bebas), transaksi Out "Refund POS" (kaedah = bayaran asal), refund tunai wajib shift dibuka dan tolak jangkaan laci,
   order ada refund tak boleh dibatal penuh, log `pos_refunds` kekal. POS tahan jika migration belum dijalankan (`st.hasMods`, `refundTotals` null).
   Dialog Edit menu ada senarai kumpulan modifier (tick, ✎ ubah kumpulan, + kumpulan baru auto-ditick) (PR #50).
+- **POS Add-on dari menu (Fasa 27, 29 Nov)**: keputusan pengguna: lauk diambil dari MENU sedia ada, pelanggan tick banyak.
+  `menu_addons` (menu -> menu add-on, outlet sama); add-on = baris `pos_order_items` sendiri dengan `parent_item_id` (harga menu itu,
+  disalin DB); trigger `pos_items_addon_check` (order sama, satu peringkat, mesti dilekat) + buang induk = add-on ikut dibuang.
+  App: add-on qty ikut induk; induk dihantar dulu, add-on kemudian. Tahan sebelum migration (`st.hasAddons`). Ujian tempatan 0 gagal.
+  Status migration production: lihat mesej terakhir / semak `menu_addons` wujud.
 - **Menu dikemas (28 Nov)**: kad akaun satu baris, Outlet & Akaun pengguna boleh dilipat, tajuk kumpulan Business/Tools/Settings.
 
 ### Perlu disahkan pengguna (belum diuji dengan login sebenar)
@@ -218,7 +223,7 @@ antara fasa; tanya soalan "Perlu ditanya" di awal setiap fasa). Item POS di bawa
    - Ujian Fasa 15 belum dijalankan; staging kosong; tiada CI untuk ujian DB.
    - Kod wang bercampur (`cents()` dalam pekerja.js, `sen()` dalam format.js, `Math.round(x*100)` di rekod.js).
    - `pekerja.js` besar (~900 baris): pertimbang pecahkan bahagian gaji.
-- Fasa 14 (off day, elaun/potongan tetap, advance ansuran): draf lama, belum di repo; nombor fasa seterusnya 27.
+- Fasa 14 (off day, elaun/potongan tetap, advance ansuran): draf lama, belum di repo; nombor fasa seterusnya 28.
 
 ### Nota kerja untuk sesi baru
 - Pengguna guna PHONE. Kotak pengesahan tool Supabase tak muncul di phone: beri SQL dalam blok kod (```sql) untuk

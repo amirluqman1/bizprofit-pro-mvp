@@ -7,7 +7,7 @@ import { rm } from '../../app/js/format.js';
 import { t, getLang, setLang, applyStatic, locale } from '../../app/js/i18n.js';
 import * as printer from './printer.js';
 import { setupShift, loadShift, needsShift, renderShiftToday } from './shift.js';
-import { loadModifiers, groupsFor, pickModifiers, modSig, modPriceSen, setupModifiers } from './modifiers.js';
+import { loadModifiers, groupsFor, addonsFor, pickModifiers, modSig, modPriceSen, setupModifiers } from './modifiers.js';
 import { setupRefund, openRefund, refundTotals } from './refund.js';
 import { setupMenuEdit, canEdit, categoryList, sortedMenus, catKey, colorOf, openMenuDialog, openCategoryDialog, OTHER } from './menu-edit.js';
 
@@ -29,7 +29,14 @@ const newCart = () => ({ id: uuid(), existing: false, orderNo: null, type: 'maka
 // Baris troli: { key, id, menuId, name, price (harga asas), mods: [{id?, group, name, price}], qty, origQty, note, origNote, saved, removed }
 // Harga seunit = harga asas + jumlah modifier (anggaran sahaja; DB kira muktamad).
 const unitSen = l => sen(l.price) + modPriceSen(l.mods);
-const modCol = () => (st.hasMods ? ',modifiers' : '');   // lajur wujud selepas Fasa 25
+const modCol = () => (st.hasMods ? ',modifiers' : '') + (st.hasAddons ? ',parent_item_id' : '');   // lajur Fasa 25 / 27
+// Add-on (Fasa 27): baris sendiri dengan parentId = id baris induk. Susun: induk, kemudian add-on di bawahnya.
+const childrenOf = (lines, id) => lines.filter(x => x.parentId === id);
+function nested(lines, pid = 'parentId') {
+  const ids = new Set(lines.map(x => x.id));
+  const tops = lines.filter(x => !x[pid] || !ids.has(x[pid]));
+  return tops.flatMap(p => [p, ...lines.filter(x => x[pid] === p.id)]);
+}
 const modText = mods => (mods || []).map(m => m.name).join(', ');
 
 // ================= Mula =================
@@ -187,15 +194,22 @@ $('menuGrid').addEventListener('click', async e => {
   const b = e.target.closest('[data-menu]');
   if (!b || b.disabled) return;
   const m = st.menus.find(x => x.id === b.dataset.menu);
-  let mods = [];
-  if (groupsFor(st, m.id).length) {
-    mods = await pickModifiers(st, m);
-    if (!mods) return;   // dibatalkan
+  let mods = [], addons = [];
+  if (groupsFor(st, m.id).length || addonsFor(st, m.id).length) {
+    const res = await pickModifiers(st, m);
+    if (!res) return;   // dibatalkan
+    ({ mods, addons } = res);
   }
+  const newLine = (menu, extra) => ({ key: uuid(), id: uuid(), menuId: menu.id, name: menu.name, price: Number(menu.selling_price), mods: [], qty: 1, origQty: 0, note: '', origNote: '', saved: false, removed: false, ...extra });
   const sig = modSig(mods);
-  const line = st.cart.lines.find(l => l.menuId === m.id && !l.saved && !l.note && !l.removed && modSig(l.mods) === sig);
+  // Gabung hanya baris yang sama tepat, tanpa nota dan tanpa add-on.
+  const line = !addons.length && st.cart.lines.find(l => l.menuId === m.id && !l.parentId && !l.saved && !l.note && !l.removed
+    && modSig(l.mods) === sig && !childrenOf(st.cart.lines, l.id).length);
   if (line) line.qty++;
-  else st.cart.lines.push({ key: uuid(), id: uuid(), menuId: m.id, name: m.name, price: Number(m.selling_price), mods, qty: 1, origQty: 0, note: '', origNote: '', saved: false, removed: false });
+  else {
+    const parent = newLine(m, { mods });
+    st.cart.lines.push(parent, ...addons.map(a => newLine(a, { parentId: parent.id })));
+  }
   renderMenuGrid(); renderCart();
 });
 
@@ -215,7 +229,11 @@ function renderCart() {
     : '';
   const lines = activeLines();
   $('cartLines').innerHTML = lines.length
-    ? lines.map(l => `<div class="ln ${l.saved && l.qty === l.origQty && l.note === l.origNote ? 'saved' : ''}" data-key="${l.key}">
+    ? nested(lines).map(l => l.parentId ? `<div class="ln addon ${l.saved && l.qty === l.origQty ? 'saved' : ''}" data-key="${l.key}">
+        <div class="ln-name">+ ${esc(l.name)}<small>${rm(l.price)}${l.qty > 1 ? ' × ' + l.qty : ''}</small></div>
+        <div class="ln-amt">${rm((unitSen(l) * l.qty) / 100)}</div>
+        <div class="ln-ctl"><button type="button" class="note-btn" data-act="rmaddon">${t('Remove')}</button></div>
+      </div>` : `<div class="ln ${l.saved && l.qty === l.origQty && l.note === l.origNote ? 'saved' : ''}" data-key="${l.key}">
         <div class="ln-name">${esc(l.name)}<small>${rm(unitSen(l) / 100)}</small>${l.mods?.length ? `<div class="ln-mods">${esc(modText(l.mods))}</div>` : ''}${l.note ? `<div class="ln-note">${esc(l.note)}</div>` : ''}</div>
         <div class="ln-amt">${rm((unitSen(l) * l.qty) / 100)}</div>
         <div class="ln-ctl"><button type="button" data-act="minus" aria-label="${t('Less')}">−</button><span class="qty">${l.qty}</span><button type="button" data-act="plus" aria-label="${t('More')}">+</button>
@@ -243,12 +261,16 @@ $('cartLines').addEventListener('click', e => {
   const b = e.target.closest('[data-act]');
   if (!b) return;
   const l = st.cart.lines.find(x => x.key === b.closest('[data-key]').dataset.key);
-  if (b.dataset.act === 'plus') l.qty++;
+  const kids = childrenOf(st.cart.lines, l.id).filter(x => !x.removed);
+  const drop = x => {   // buang satu baris (belum disimpan: terus hilang; disimpan: direkod)
+    if (!x.saved) st.cart.lines = st.cart.lines.filter(y => y !== x); else x.removed = true;
+  };
+  if (b.dataset.act === 'plus') { l.qty++; kids.forEach(k => { k.qty = l.qty; }); }   // add-on ikut bilangan pinggan
   if (b.dataset.act === 'minus') {
-    if (l.qty > 1) l.qty--;
-    else if (!l.saved) st.cart.lines = st.cart.lines.filter(x => x !== l);
-    else if (confirm(t('Remove "{x}" from this bill? This is recorded.', { x: l.name }))) l.removed = true;
+    if (l.qty > 1) { l.qty--; kids.forEach(k => { k.qty = l.qty; }); }
+    else if (!l.saved || confirm(t('Remove "{x}" from this bill? This is recorded.', { x: l.name }))) { kids.forEach(drop); drop(l); }
   }
+  if (b.dataset.act === 'rmaddon' && (!l.saved || confirm(t('Remove "{x}" from this bill? This is recorded.', { x: l.name })))) drop(l);
   if (b.dataset.act === 'note') {
     noteLine = l;
     $('noteTitle').textContent = t('Note for {x}', { x: l.name });
@@ -291,22 +313,24 @@ async function syncCart() {
     if (error) throw error;
   }
   const fresh = c.lines.filter(l => !l.saved && !l.removed);
-  if (fresh.length) {
-    const { error } = await sb.from('pos_order_items').upsert(
-      fresh.map(l => ({ id: l.id, order_id: c.id, menu_item_id: l.menuId, qty: l.qty, note: l.note || null, ...(l.mods?.length ? { modifier_ids: l.mods.map(m => m.id) } : {}) })),
-      { onConflict: 'id', ignoreDuplicates: true });
+  const row = l => ({ id: l.id, order_id: c.id, menu_item_id: l.menuId, qty: l.qty, note: l.note || null,
+    ...(l.mods?.length ? { modifier_ids: l.mods.map(m => m.id) } : {}), ...(l.parentId ? { parent_item_id: l.parentId } : {}) });
+  for (const batch of [fresh.filter(l => !l.parentId), fresh.filter(l => l.parentId)]) {   // induk mesti wujud dulu
+    if (!batch.length) continue;
+    const { error } = await sb.from('pos_order_items').upsert(batch.map(row), { onConflict: 'id', ignoreDuplicates: true });
     if (error) throw error;
   }
   for (const l of c.lines.filter(x => x.saved && !x.removed && (x.qty !== x.origQty || x.note !== x.origNote))) {
     const { error } = await sb.from('pos_order_items').update({ qty: l.qty, note: l.note || null }).eq('id', l.id);
     if (error) throw error;
   }
-  for (const l of c.lines.filter(x => x.saved && x.removed)) {
+  const parentGone = l => l.parentId && c.lines.some(p => p.id === l.parentId && p.removed);
+  for (const l of c.lines.filter(x => x.saved && x.removed && !parentGone(x))) {
     const { error } = await sb.from('pos_order_items').update({ removed_at: new Date().toISOString() }).eq('id', l.id);
     if (error) throw error;
   }
   // Untuk slip dapur: item baru + tambahan kuantiti.
-  const kitchen = c.lines.filter(l => !l.removed && (l.qty > l.origQty || (!l.saved))).map(l => ({ name: l.name, qty: l.saved ? l.qty - l.origQty : l.qty, note: l.note, mods: l.mods }));
+  const kitchen = nested(c.lines).filter(l => !l.removed && (l.qty > l.origQty || (!l.saved))).map(l => ({ name: l.name, qty: l.saved ? l.qty - l.origQty : l.qty, note: l.note, mods: l.mods, addon: !!l.parentId }));
   c.lines = c.lines.filter(l => !l.removed).map(l => ({ ...l, saved: true, origQty: l.qty, origNote: l.note }));
   c.existing = true;
   return kitchen.filter(k => k.qty > 0);
@@ -401,7 +425,7 @@ $('reprint').onclick = () => st.lastReceipt && tryPrint(receiptBytes(st.lastRece
 async function fetchReceipt(orderId) {
   const [{ data: order }, { data: items }] = await Promise.all([
     sb.from('pos_orders').select('*').eq('id', orderId).single(),
-    sb.from('pos_order_items').select('name,unit_price,qty,line_total,note,removed_at' + modCol()).eq('order_id', orderId).is('removed_at', null).order('created_at')
+    sb.from('pos_order_items').select('id,name,unit_price,qty,line_total,note,removed_at' + modCol()).eq('order_id', orderId).is('removed_at', null).order('created_at')
   ]);
   return { order, items: items || [] };
 }
@@ -428,8 +452,8 @@ function receiptBytes({ order, items }, { drawer = false } = {}) {
   p.text(tags);
   p.text(new Date(order.paid_at || order.created_at).toLocaleString('en-GB', { timeZone: 'Asia/Kuala_Lumpur', hour12: false }));
   p.align('left').line();
-  items.forEach(it => {
-    itemLines(p, `${it.qty} x ${it.name}`, rm(it.line_total).replace('RM ', ''));
+  nested(items, 'parent_item_id').forEach(it => {
+    itemLines(p, it.parent_item_id ? `  + ${it.name}` : `${it.qty} x ${it.name}`, rm(it.line_total).replace('RM ', ''));
     if (it.modifiers?.length) printer.wrap('  + ' + modText(it.modifiers)).forEach(l => p.text(l));
     if (it.note) printer.wrap('  * ' + it.note).forEach(l => p.text(l));
   });
@@ -449,6 +473,7 @@ function kitchenSlip(cart, lines) {
   p.bold(false).text(new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Kuala_Lumpur', hour12: false, hour: '2-digit', minute: '2-digit' }));
   p.align('left').line();
   lines.forEach(l => {
+    if (l.addon) { p.bold(true); printer.wrap(`  + ${l.name}`).forEach(s => p.text(s)); p.bold(false); return; }
     p.bold(true).size(1, 2); printer.wrap(`${l.qty} x ${l.name}`).forEach(s => p.text(s)); p.size(1, 1).bold(false);
     if (l.mods?.length) { p.bold(true); printer.wrap('  + ' + modText(l.mods)).forEach(s => p.text(s)); p.bold(false); }
     if (l.note) printer.wrap('  * ' + l.note).forEach(s => p.text(s));
@@ -522,7 +547,7 @@ async function renderBills() {
     const o = orders.find(x => x.id === b.dataset.open);
     st.cart = {
       id: o.id, existing: true, orderNo: o.order_no, type: o.order_type, table: o.table_no || '', label: o.label || '',
-      lines: items.filter(i => i.order_id === o.id && !i.removed_at).map(i => ({ key: uuid(), id: i.id, menuId: i.menu_item_id, name: i.name, price: Number(i.unit_price), mods: i.modifiers || [], qty: i.qty, origQty: i.qty, note: i.note || '', origNote: i.note || '', saved: true, removed: false }))
+      lines: items.filter(i => i.order_id === o.id && !i.removed_at).map(i => ({ key: uuid(), id: i.id, menuId: i.menu_item_id, name: i.name, price: Number(i.unit_price), mods: i.modifiers || [], parentId: i.parent_item_id || null, qty: i.qty, origQty: i.qty, note: i.note || '', origNote: i.note || '', saved: true, removed: false }))
     };
     showView('order'); renderOrder();
     $('viewOrder').classList.add('cart-open');

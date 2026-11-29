@@ -1086,7 +1086,10 @@ export const MS = {
   "Refunds": "Refund",
   "Cash refunds (cancelled + refunded)": "Pulangan tunai (batal + refund)",
   "No modifier groups yet. Create one, e.g. \"Side dish\" with Fried egg, Boiled egg, Fried chicken.": "Belum ada kumpulan modifier. Buat satu, cth. \"Lauk\" dengan Telur mata, Telur rebus, Ayam goreng.",
-  "Menu saved, but modifiers were not saved: ": "Menu disimpan, tapi modifier tidak disimpan: ",
   "+ New modifier group": "+ Kumpulan modifier baru",
   "Edit group": "Ubah kumpulan",
+  "Add-ons": "Add-on",
+  "Add-ons (other menus customers can add)": "Add-on (menu lain yang pelanggan boleh tambah)",
+  "Add other menus first (e.g. Fried Chicken, Fried Egg), then tick them here.": "Tambah menu lain dulu (cth. Ayam Goreng, Telur Mata), kemudian tick di sini.",
+  "Menu saved, but add-ons/modifiers were not saved: ": "Menu disimpan, tapi add-on/modifier tidak disimpan: ",
 };

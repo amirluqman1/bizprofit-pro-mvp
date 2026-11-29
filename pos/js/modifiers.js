@@ -20,6 +20,7 @@ const errText = e => {
 // st.modGroups = [{ id, name, multi, required, options: [{ id, name, price, available }] }]
 // st.modLinks  = Map(menuId -> [groupId])
 export async function loadModifiers(st) {
+  await loadAddons(st);
   st.modGroups = []; st.modLinks = new Map(); st.hasMods = false;
   const [g, o, l] = await Promise.all([
     sb.from('menu_modifier_groups').select('id,name,multi,required,sort_order').eq('outlet_id', st.outletId),
@@ -39,6 +40,23 @@ export async function loadModifiers(st) {
   }
 }
 
+// Add-on dari menu sedia ada (Fasa 27). st.addonLinks = Map(menuId -> [menuId add-on ikut susunan]).
+// st.hasAddons = false sebelum Fasa 27 (lajur parent_item_id belum wujud).
+async function loadAddons(st) {
+  st.addonLinks = new Map(); st.hasAddons = false;
+  const { data, error } = await sb.from('menu_addons').select('menu_item_id,addon_item_id,sort_order').order('sort_order');
+  if (error) return;
+  st.hasAddons = true;
+  for (const a of data || []) {
+    if (!st.addonLinks.has(a.menu_item_id)) st.addonLinks.set(a.menu_item_id, []);
+    st.addonLinks.get(a.menu_item_id).push(a.addon_item_id);
+  }
+}
+// Menu add-on untuk satu menu (hanya yang wujud dalam senarai menu POS outlet ini).
+export function addonsFor(st, menuId) {
+  return (st.addonLinks?.get(menuId) || []).map(id => st.menus.find(m => m.id === id)).filter(Boolean);
+}
+
 // Kumpulan untuk satu menu (hanya yang ada sekurang-kurangnya satu pilihan tersedia), ikut susunan kumpulan.
 export function groupsFor(st, menuId) {
   const linked = new Set(st.modLinks?.get(menuId) || []);
@@ -48,11 +66,12 @@ export const modSig = mods => (mods || []).map(m => m.id || `${m.group}:${m.name
 export const modPriceSen = mods => (mods || []).reduce((a, m) => a + sen(m.price), 0);
 
 // ================= Pemilih (kaunter) =================
-// Pulangkan senarai [{ id, group, name, price }] atau null jika dibatalkan.
+// Pulangkan { mods: [{ id, group, name, price }], addons: [menu] } atau null jika dibatalkan.
 export function pickModifiers(st, menu) {
-  const groups = groupsFor(st, menu.id);
+  const groups = groupsFor(st, menu.id), addons = addonsFor(st, menu.id);
   return new Promise(resolve => {
-    const sel = new Set();
+    const sel = new Set(), addSel = new Set();
+    const pickedAddons = () => addons.filter(a => addSel.has(a.id));
     const dlg = $('modPickDialog');
     let settled = false;
     const finish = v => { if (settled) return; settled = true; dlg.close(); resolve(v); };
@@ -61,11 +80,15 @@ export function pickModifiers(st, menu) {
       $('mpTitle').textContent = menu.name;
       $('mpGroups').innerHTML = groups.map(g => `<div class="mp-group">
         <h3>${esc(g.name)} <small>${g.required ? t('Required') : g.multi ? t('Pick any') : t('Optional')}</small></h3>
-        <div class="mp-opts">${g.options.filter(o => o.available).map(o => `<button type="button" class="mp-opt ${sel.has(o.id) ? 'on' : ''}" data-g="${esc(g.id)}" data-o="${esc(o.id)}" aria-pressed="${sel.has(o.id)}">${esc(o.name)}${o.price > 0 ? ` <i>+${rm(o.price)}</i>` : ''}</button>`).join('')}</div></div>`).join('');
-      $('mpTotal').textContent = rm((sen(menu.selling_price) + modPriceSen(chosen())) / 100);
+        <div class="mp-opts">${g.options.filter(o => o.available).map(o => `<button type="button" class="mp-opt ${sel.has(o.id) ? 'on' : ''}" data-g="${esc(g.id)}" data-o="${esc(o.id)}" aria-pressed="${sel.has(o.id)}">${esc(o.name)}${o.price > 0 ? ` <i>+${rm(o.price)}</i>` : ''}</button>`).join('')}</div></div>`).join('')
+        + (addons.length ? `<div class="mp-group"><h3>${t('Add-ons')} <small>${t('Pick any')}</small></h3>
+        <div class="mp-opts">${addons.map(a => `<button type="button" class="mp-opt ${addSel.has(a.id) ? 'on' : ''}" data-a="${esc(a.id)}" ${a.available ? '' : 'disabled'} aria-pressed="${addSel.has(a.id)}">${esc(a.name)} <i>${a.available ? '+' + rm(a.selling_price) : t('Sold out')}</i></button>`).join('')}</div></div>` : '');
+      $('mpTotal').textContent = rm((sen(menu.selling_price) + modPriceSen(chosen()) + pickedAddons().reduce((x, a) => x + sen(a.selling_price), 0)) / 100);
       $('mpAdd').disabled = groups.some(g => g.required && !g.options.some(o => sel.has(o.id)));
     };
     $('mpGroups').onclick = e => {
+      const ad = e.target.closest('[data-a]');
+      if (ad) { if (addSel.has(ad.dataset.a)) addSel.delete(ad.dataset.a); else addSel.add(ad.dataset.a); paint(); return; }
       const b = e.target.closest('[data-o]');
       if (!b) return;
       const g = groups.find(x => x.id === b.dataset.g);
@@ -73,7 +96,7 @@ export function pickModifiers(st, menu) {
       else { if (!g.multi) g.options.forEach(o => sel.delete(o.id)); sel.add(b.dataset.o); }
       paint();
     };
-    $('mpAdd').onclick = () => finish(chosen());
+    $('mpAdd').onclick = () => finish({ mods: chosen(), addons: pickedAddons() });
     $('mpCancel').onclick = () => finish(null);
     dlg.onclose = () => finish(null);
     paint();
