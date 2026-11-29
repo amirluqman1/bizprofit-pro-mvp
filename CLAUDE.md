@@ -182,7 +182,7 @@ Dikemas kini 29 Nov 2026. Semua PR hingga #50 sudah di-merge.
   `menu_addons` (menu -> menu add-on, outlet sama); add-on = baris `pos_order_items` sendiri dengan `parent_item_id` (harga menu itu,
   disalin DB); trigger `pos_items_addon_check` (order sama, satu peringkat, mesti dilekat) + buang induk = add-on ikut dibuang.
   App: add-on qty ikut induk; induk dihantar dulu, add-on kemudian. Tahan sebelum migration (`st.hasAddons`). Ujian tempatan 0 gagal.
-  Status migration production: lihat mesej terakhir / semak `menu_addons` wujud.
+  Aktif di production 29 Nov (migration dijalankan pengguna; disahkan: RLS + 6 policy, lajur + grant `parent_item_id`, 3 trigger, 3 fungsi, anon tiada akses).
 - **Menu dikemas (28 Nov)**: kad akaun satu baris, Outlet & Akaun pengguna boleh dilipat, tajuk kumpulan Business/Tools/Settings.
 
 ### Perlu disahkan pengguna (belum diuji dengan login sebenar)
