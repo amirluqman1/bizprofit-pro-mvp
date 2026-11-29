@@ -7,6 +7,8 @@ import { rm } from '../../app/js/format.js';
 import { t, getLang, setLang, applyStatic, locale } from '../../app/js/i18n.js';
 import * as printer from './printer.js';
 import { setupShift, loadShift, needsShift, renderShiftToday } from './shift.js';
+import { loadModifiers, groupsFor, pickModifiers, modSig, modPriceSen, setupModifiers } from './modifiers.js';
+import { setupRefund, openRefund, refundTotals } from './refund.js';
 import { setupMenuEdit, canEdit, categoryList, sortedMenus, catKey, colorOf, openMenuDialog, openCategoryDialog, OTHER } from './menu-edit.js';
 
 const OUTLET_KEY = 'bp.pos.outlet';
@@ -24,7 +26,11 @@ const st = {
 };
 
 const newCart = () => ({ id: uuid(), existing: false, orderNo: null, type: 'makan_sini', table: '', label: '', lines: [] });
-// Baris troli: { key, id, menuId, name, price, qty, origQty, note, origNote, saved, removed }
+// Baris troli: { key, id, menuId, name, price (harga asas), mods: [{id?, group, name, price}], qty, origQty, note, origNote, saved, removed }
+// Harga seunit = harga asas + jumlah modifier (anggaran sahaja; DB kira muktamad).
+const unitSen = l => sen(l.price) + modPriceSen(l.mods);
+const modCol = () => (st.hasMods ? ',modifiers' : '');   // lajur wujud selepas Fasa 25
+const modText = mods => (mods || []).map(m => m.name).join(', ');
 
 // ================= Mula =================
 applyStatic();
@@ -82,7 +88,7 @@ async function enter() {
   $('topOutlet').textContent = session.outlets.find(o => o.id === st.outletId)?.name || '';
   $('whoami').textContent = `${session.user.email} · ${session.outlets.find(o => o.id === st.outletId)?.name || ''}`;
   st.cart = newCart();
-  if (!menuEditReady) { setupMenuEdit({ st, reload: loadMenus, render: renderOrder }); setupShift({ st }); menuEditReady = true; }
+  if (!menuEditReady) { setupMenuEdit({ st, reload: loadMenus, render: renderOrder }); setupModifiers({ st, reload: loadMenus, render: renderOrder }, canEdit()); setupShift({ st }); setupRefund(); menuEditReady = true; }
   $('editMenuBtn').hidden = !canEdit();
   await Promise.all([loadSettings(), loadMenus(), loadMethods(), loadShift()]);
   renderOrder();
@@ -104,6 +110,7 @@ async function loadMenus() {
   if (error) { toast(t('Could not load the menu.'), 'error'); st.menus = []; return; }
   st.menus = data || [];
   st.categories = cats.error ? [] : (cats.data || []);   // sebelum Fasa 22: tiada warna/susunan kategori
+  await loadModifiers(st);                                // sebelum Fasa 25: tiada modifier
 }
 async function loadMethods() {
   const { data } = await sb.from('payment_methods').select('name').order('name');
@@ -170,7 +177,7 @@ $('cats').addEventListener('click', e => {
 $('editMenuBtn').onclick = () => { st.editing = !st.editing; renderOrder(); };
 $('editDone').onclick = () => { st.editing = false; renderOrder(); };
 
-$('menuGrid').addEventListener('click', e => {
+$('menuGrid').addEventListener('click', async e => {
   if (st.editing) {
     if (e.target.closest('[data-addmenu]')) { openMenuDialog(null); return; }
     const em = e.target.closest('[data-menu]');
@@ -180,14 +187,20 @@ $('menuGrid').addEventListener('click', e => {
   const b = e.target.closest('[data-menu]');
   if (!b || b.disabled) return;
   const m = st.menus.find(x => x.id === b.dataset.menu);
-  const line = st.cart.lines.find(l => l.menuId === m.id && !l.saved && !l.note && !l.removed);
+  let mods = [];
+  if (groupsFor(st, m.id).length) {
+    mods = await pickModifiers(st, m);
+    if (!mods) return;   // dibatalkan
+  }
+  const sig = modSig(mods);
+  const line = st.cart.lines.find(l => l.menuId === m.id && !l.saved && !l.note && !l.removed && modSig(l.mods) === sig);
   if (line) line.qty++;
-  else st.cart.lines.push({ key: uuid(), id: uuid(), menuId: m.id, name: m.name, price: Number(m.selling_price), qty: 1, origQty: 0, note: '', origNote: '', saved: false, removed: false });
+  else st.cart.lines.push({ key: uuid(), id: uuid(), menuId: m.id, name: m.name, price: Number(m.selling_price), mods, qty: 1, origQty: 0, note: '', origNote: '', saved: false, removed: false });
   renderMenuGrid(); renderCart();
 });
 
 const activeLines = () => st.cart.lines.filter(l => !l.removed);
-const cartTotalSen = () => activeLines().reduce((a, l) => a + sen(l.price) * l.qty, 0);
+const cartTotalSen = () => activeLines().reduce((a, l) => a + unitSen(l) * l.qty, 0);
 
 function renderCart() {
   const c = st.cart, s = st.settings;
@@ -203,8 +216,8 @@ function renderCart() {
   const lines = activeLines();
   $('cartLines').innerHTML = lines.length
     ? lines.map(l => `<div class="ln ${l.saved && l.qty === l.origQty && l.note === l.origNote ? 'saved' : ''}" data-key="${l.key}">
-        <div class="ln-name">${esc(l.name)}<small>${rm(l.price)}</small>${l.note ? `<div class="ln-note">${esc(l.note)}</div>` : ''}</div>
-        <div class="ln-amt">${rm((sen(l.price) * l.qty) / 100)}</div>
+        <div class="ln-name">${esc(l.name)}<small>${rm(unitSen(l) / 100)}</small>${l.mods?.length ? `<div class="ln-mods">${esc(modText(l.mods))}</div>` : ''}${l.note ? `<div class="ln-note">${esc(l.note)}</div>` : ''}</div>
+        <div class="ln-amt">${rm((unitSen(l) * l.qty) / 100)}</div>
         <div class="ln-ctl"><button type="button" data-act="minus" aria-label="${t('Less')}">−</button><span class="qty">${l.qty}</span><button type="button" data-act="plus" aria-label="${t('More')}">+</button>
           <button type="button" class="note-btn" data-act="note">${l.note ? t('Edit note') : t('+ Note')}</button></div>
       </div>`).join('')
@@ -280,7 +293,7 @@ async function syncCart() {
   const fresh = c.lines.filter(l => !l.saved && !l.removed);
   if (fresh.length) {
     const { error } = await sb.from('pos_order_items').upsert(
-      fresh.map(l => ({ id: l.id, order_id: c.id, menu_item_id: l.menuId, qty: l.qty, note: l.note || null })),
+      fresh.map(l => ({ id: l.id, order_id: c.id, menu_item_id: l.menuId, qty: l.qty, note: l.note || null, ...(l.mods?.length ? { modifier_ids: l.mods.map(m => m.id) } : {}) })),
       { onConflict: 'id', ignoreDuplicates: true });
     if (error) throw error;
   }
@@ -293,7 +306,7 @@ async function syncCart() {
     if (error) throw error;
   }
   // Untuk slip dapur: item baru + tambahan kuantiti.
-  const kitchen = c.lines.filter(l => !l.removed && (l.qty > l.origQty || (!l.saved))).map(l => ({ name: l.name, qty: l.saved ? l.qty - l.origQty : l.qty, note: l.note }));
+  const kitchen = c.lines.filter(l => !l.removed && (l.qty > l.origQty || (!l.saved))).map(l => ({ name: l.name, qty: l.saved ? l.qty - l.origQty : l.qty, note: l.note, mods: l.mods }));
   c.lines = c.lines.filter(l => !l.removed).map(l => ({ ...l, saved: true, origQty: l.qty, origNote: l.note }));
   c.existing = true;
   return kitchen.filter(k => k.qty > 0);
@@ -388,7 +401,7 @@ $('reprint').onclick = () => st.lastReceipt && tryPrint(receiptBytes(st.lastRece
 async function fetchReceipt(orderId) {
   const [{ data: order }, { data: items }] = await Promise.all([
     sb.from('pos_orders').select('*').eq('id', orderId).single(),
-    sb.from('pos_order_items').select('name,unit_price,qty,line_total,note,removed_at').eq('order_id', orderId).is('removed_at', null).order('created_at')
+    sb.from('pos_order_items').select('name,unit_price,qty,line_total,note,removed_at' + modCol()).eq('order_id', orderId).is('removed_at', null).order('created_at')
   ]);
   return { order, items: items || [] };
 }
@@ -417,6 +430,7 @@ function receiptBytes({ order, items }, { drawer = false } = {}) {
   p.align('left').line();
   items.forEach(it => {
     itemLines(p, `${it.qty} x ${it.name}`, rm(it.line_total).replace('RM ', ''));
+    if (it.modifiers?.length) printer.wrap('  + ' + modText(it.modifiers)).forEach(l => p.text(l));
     if (it.note) printer.wrap('  * ' + it.note).forEach(l => p.text(l));
   });
   p.line().bold(true).text(printer.lr(t('TOTAL'), rm(order.total))).bold(false);
@@ -436,6 +450,7 @@ function kitchenSlip(cart, lines) {
   p.align('left').line();
   lines.forEach(l => {
     p.bold(true).size(1, 2); printer.wrap(`${l.qty} x ${l.name}`).forEach(s => p.text(s)); p.size(1, 1).bold(false);
+    if (l.mods?.length) { p.bold(true); printer.wrap('  + ' + modText(l.mods)).forEach(s => p.text(s)); p.bold(false); }
     if (l.note) printer.wrap('  * ' + l.note).forEach(s => p.text(s));
   });
   return p.line().feed(4).cut().bytes();
@@ -482,7 +497,7 @@ setInterval(() => { if (!$('app').hidden) refreshOpenCount(); }, 60000);
 
 async function itemsOf(ids) {
   if (!ids.length) return [];
-  const { data } = await sb.from('pos_order_items').select('id,order_id,menu_item_id,name,unit_price,qty,line_total,note,removed_at,created_at').in('order_id', ids).order('created_at');
+  const { data } = await sb.from('pos_order_items').select('id,order_id,menu_item_id,name,unit_price,qty,line_total,note,removed_at,created_at' + modCol()).in('order_id', ids).order('created_at');
   return data || [];
 }
 const timeOf = iso => new Date(iso).toLocaleTimeString(locale(), { timeZone: 'Asia/Kuala_Lumpur', hour: '2-digit', minute: '2-digit' });
@@ -507,7 +522,7 @@ async function renderBills() {
     const o = orders.find(x => x.id === b.dataset.open);
     st.cart = {
       id: o.id, existing: true, orderNo: o.order_no, type: o.order_type, table: o.table_no || '', label: o.label || '',
-      lines: items.filter(i => i.order_id === o.id && !i.removed_at).map(i => ({ key: uuid(), id: i.id, menuId: i.menu_item_id, name: i.name, price: Number(i.unit_price), qty: i.qty, origQty: i.qty, note: i.note || '', origNote: i.note || '', saved: true, removed: false }))
+      lines: items.filter(i => i.order_id === o.id && !i.removed_at).map(i => ({ key: uuid(), id: i.id, menuId: i.menu_item_id, name: i.name, price: Number(i.unit_price), mods: i.modifiers || [], qty: i.qty, origQty: i.qty, note: i.note || '', origNote: i.note || '', saved: true, removed: false }))
     };
     showView('order'); renderOrder();
     $('viewOrder').classList.add('cart-open');
@@ -525,17 +540,23 @@ async function renderToday() {
   const byMethod = {};
   paid.forEach(o => { byMethod[o.payment_method] = (byMethod[o.payment_method] || 0) + sen(o.total); });
   const sum = paid.reduce((a, o) => a + sen(o.total), 0);
+  // Refund (Fasa 26, owner/admin): null = belum dijalankan, butang Refund disembunyi.
+  const refunds = session.isAdminUp ? await refundTotals(paid.map(o => o.id)) : null;
+  const refundSum = refunds ? [...refunds.values()].reduce((a, v) => a + v, 0) : 0;
   box.innerHTML = `<div id="todayShift"></div><div class="summary"><div><b>${rm(sum / 100)}</b><span>${t('{n} paid orders', { n: paid.length })}</span></div>
-      ${Object.entries(byMethod).map(([m, v]) => `<div><b>${rm(v / 100)}</b><span>${esc(m)}</span></div>`).join('')}</div>
+      ${Object.entries(byMethod).map(([m, v]) => `<div><b>${rm(v / 100)}</b><span>${esc(m)}</span></div>`).join('')}
+      ${refundSum ? `<div><b class="neg">−${rm(refundSum / 100)}</b><span>${t('Refunds')}</span></div>` : ''}</div>
     ${orders.length ? orders.map(o => `<div class="row ${o.status === 'batal' ? 'void' : ''}"><div class="main"><b>${esc(orderTitle(o))}</b>
         <small>${timeOf(o.paid_at || o.created_at)} · ${o.status === 'batal' ? `${t('Cancelled')}${o.void_reason ? ': ' + esc(o.void_reason) : ''}` : esc(o.payment_method || '')}</small></div>
-        <span class="amt">${rm(o.total)}</span>
-        ${o.status === 'dibayar' ? `<button type="button" class="btn ghost" data-print="${esc(o.id)}">${t('Print')}</button>${session.isAdminUp ? `<button type="button" class="btn link danger" data-void="${esc(o.id)}">${t('Cancel')}</button>` : ''}` : ''}
+        <span class="amt">${rm(o.total)}${refunds?.get(o.id) ? `<small class="neg">−${rm(refunds.get(o.id) / 100)}</small>` : ''}</span>
+        ${o.status === 'dibayar' ? `<button type="button" class="btn ghost" data-print="${esc(o.id)}">${t('Print')}</button>${refunds ? `<button type="button" class="btn ghost" data-refund="${esc(o.id)}">${t('Refund')}</button>` : ''}${session.isAdminUp && !refunds?.get(o.id) ? `<button type="button" class="btn link danger" data-void="${esc(o.id)}">${t('Cancel')}</button>` : ''}` : ''}
       </div>`).join('') : `<div class="empty">${t('No orders yet today.')}</div>`}`;
   renderShiftToday($('todayShift'));
   box.onclick = async e => {
     const pr = e.target.closest('[data-print]');
     if (pr) { const r = await fetchReceipt(pr.dataset.print); st.lastReceipt = r; tryPrint(receiptBytes(r)); return; }
+    const rf = e.target.closest('[data-refund]');
+    if (rf) { openRefund(orders.find(o => o.id === rf.dataset.refund), { onDone: renderToday, print: bytes => tryPrint(bytes) }); return; }
     const v = e.target.closest('[data-void]');
     if (!v) return;
     const reason = prompt(t('Reason for cancelling this paid order:'));
