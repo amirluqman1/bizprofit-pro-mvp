@@ -188,10 +188,13 @@ Dikemas kini 29 Nov 2026. Semua PR hingga #50 sudah di-merge.
   "Nasi Lemak Telur"), "Add-on" (kumpulan modifier milik menu `menu_modifier_groups.menu_item_id`, harga tambahan, resit "+ Paru"),
   kuantiti + butang "Tambah · RM x". Setup dalam Edit menu: senarai baris besar (nama, harga, Ada/Habis, ✕); harga menu = pilihan
   termurah. Kumpulan kongsi (Ais) dilipat di "Pilihan lain". UI add-on menu Fasa 27 dibuang dari Edit menu (0 baris di production);
-  pemilih masih sokong. `pos_items_before_write` tetapkan nama + harga dari pilihan. Ujian tempatan 0 gagal. Status migration: lihat mesej.
+  pemilih masih sokong. `pos_items_before_write` tetapkan nama + harga dari pilihan. Ujian tempatan 0 gagal.
+  Aktif di production 29 Nov (migration dijalankan pengguna; disahkan: RLS + 6 policy, anon tiada akses, lajur `variant_id` + grant,
+  `menu_item_id` pada kumpulan, indeks nama baru, constraint lama dibuang, trigger + fungsi baru).
 - **Menu dikemas (28 Nov)**: kad akaun satu baris, Outlet & Akaun pengguna boleh dilipat, tajuk kumpulan Business/Tools/Settings.
 
 ### Perlu disahkan pengguna (belum diuji dengan login sebenar)
+- POS Fasa 28: setup Nasi Lemak (pilihan + add-on) di Edit menu, order melalui skrin penuh, semak resit & slip dapur.
 - POS modifier & refund: buat kumpulan wajib + extra, order & semak resit/slip dapur; refund tunai (laci terbuka, "Refund POS" di Rekod,
   jangkaan laci betul semasa tutup shift) dan refund QR.
 - POS: setup menu di #/pos, buat order sebenar, cetak resit, semak "Jualan POS" di Rekod, bil terbuka, batal.
