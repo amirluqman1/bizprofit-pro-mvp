@@ -17,27 +17,55 @@ const errText = e => {
 };
 
 // ================= Muat =================
-// st.modGroups = [{ id, name, multi, required, options: [{ id, name, price, available }] }]
-// st.modLinks  = Map(menuId -> [groupId])
+// st.allGroups   = semua kumpulan [{ id, name, multi, required, menu_item_id, options: [...] }]
+// st.modGroups   = kumpulan KONGSI sahaja (cth. Ais) untuk pengurus kumpulan
+// st.menuAddonGroup = Map(menuId -> kumpulan add-on milik menu itu, Fasa 28)
+// st.modLinks    = Map(menuId -> [groupId])
+// st.variants    = Map(menuId -> [{ id, name, price, available }]) pilihan harga penuh (Fasa 28)
 export async function loadModifiers(st) {
-  await loadAddons(st);
-  st.modGroups = []; st.modLinks = new Map(); st.hasMods = false;
-  const [g, o, l] = await Promise.all([
-    sb.from('menu_modifier_groups').select('id,name,multi,required,sort_order').eq('outlet_id', st.outletId),
+  await Promise.all([loadAddons(st), loadVariants(st)]);
+  st.allGroups = []; st.modGroups = []; st.menuAddonGroup = new Map(); st.modLinks = new Map(); st.hasMods = false;
+  let g = await sb.from('menu_modifier_groups').select('id,name,multi,required,sort_order,menu_item_id').eq('outlet_id', st.outletId);
+  if (g.error) g = await sb.from('menu_modifier_groups').select('id,name,multi,required,sort_order').eq('outlet_id', st.outletId);   // sebelum Fasa 28
+  const [o, l] = await Promise.all([
     sb.from('menu_modifier_options').select('id,group_id,name,price,available,sort_order'),
     sb.from('menu_modifier_links').select('menu_item_id,group_id')]);
   if (g.error || o.error || l.error) return;   // sebelum Fasa 25: tiada modifier
   st.hasMods = true;                            // lajur pos_order_items.modifiers wujud
   const bySort = (a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name);
-  st.modGroups = (g.data || []).sort(bySort).map(x => ({
-    ...x, options: (o.data || []).filter(op => op.group_id === x.id).sort(bySort).map(op => ({ ...op, price: Number(op.price) }))
+  st.allGroups = (g.data || []).sort(bySort).map(x => ({
+    ...x, menu_item_id: x.menu_item_id || null,
+    options: (o.data || []).filter(op => op.group_id === x.id).sort(bySort).map(op => ({ ...op, price: Number(op.price) }))
   }));
-  const ids = new Set(st.modGroups.map(x => x.id));
+  st.modGroups = st.allGroups.filter(x => !x.menu_item_id);
+  st.allGroups.filter(x => x.menu_item_id).forEach(x => st.menuAddonGroup.set(x.menu_item_id, x));
+  const ids = new Set(st.allGroups.map(x => x.id));
   for (const link of l.data || []) {
     if (!ids.has(link.group_id)) continue;
     if (!st.modLinks.has(link.menu_item_id)) st.modLinks.set(link.menu_item_id, []);
     st.modLinks.get(link.menu_item_id).push(link.group_id);
   }
+}
+
+// Pilihan harga penuh (Fasa 28). st.hasVariants = false sebelum migration.
+async function loadVariants(st) {
+  st.variants = new Map(); st.hasVariants = false;
+  const { data, error } = await sb.from('menu_variants').select('id,menu_item_id,name,price,available,sort_order').order('sort_order').order('name');
+  if (error) return;
+  st.hasVariants = true;
+  for (const v of data || []) {
+    if (!st.variants.has(v.menu_item_id)) st.variants.set(v.menu_item_id, []);
+    st.variants.get(v.menu_item_id).push({ ...v, price: Number(v.price) });
+  }
+}
+export const variantsFor = (st, menuId) => st.variants?.get(menuId) || [];
+const availVariants = (st, menuId) => variantsFor(st, menuId).filter(v => v.available);
+// Harga dipapar di grid: "dari RM3" jika ada pilihan.
+export function priceLabel(st, m) {
+  const vs = availVariants(st, m.id);
+  if (!vs.length) return rm(m.selling_price);
+  const min = Math.min(...vs.map(v => v.price)), max = Math.max(...vs.map(v => v.price));
+  return min === max ? rm(min) : t('from {x}', { x: rm(min) });
 }
 
 // Add-on dari menu sedia ada (Fasa 27). st.addonLinks = Map(menuId -> [menuId add-on ikut susunan]).
@@ -60,47 +88,66 @@ export function addonsFor(st, menuId) {
 // Kumpulan untuk satu menu (hanya yang ada sekurang-kurangnya satu pilihan tersedia), ikut susunan kumpulan.
 export function groupsFor(st, menuId) {
   const linked = new Set(st.modLinks?.get(menuId) || []);
-  return (st.modGroups || []).filter(g => linked.has(g.id) && g.options.some(o => o.available));
+  return (st.allGroups || []).filter(g => linked.has(g.id) && g.options.some(o => o.available));
 }
 export const modSig = mods => (mods || []).map(m => m.id || `${m.group}:${m.name}`).sort().join('|');
 export const modPriceSen = mods => (mods || []).reduce((a, m) => a + sen(m.price), 0);
 
-// ================= Pemilih (kaunter) =================
-// Pulangkan { mods: [{ id, group, name, price }], addons: [menu] } atau null jika dibatalkan.
-export function pickModifiers(st, menu) {
-  const groups = groupsFor(st, menu.id), addons = addonsFor(st, menu.id);
+// ================= Skrin pilih item (kaunter) =================
+export const needsSheet = (st, m) => !!(availVariants(st, m.id).length || groupsFor(st, m.id).length || addonsFor(st, m.id).length);
+
+// Pulangkan { variant, mods: [{ id, group, name, price }], addons: [menu], qty } atau null jika dibatalkan.
+export function pickItem(st, menu) {
+  const variants = variantsFor(st, menu.id), needV = variants.some(v => v.available);
+  const groups = groupsFor(st, menu.id);
+  const own = groups.find(g => g.menu_item_id === menu.id), shared = groups.filter(g => g !== own);
+  const menuAddons = addonsFor(st, menu.id);
   return new Promise(resolve => {
+    let variant = null, qty = 1, settled = false;
     const sel = new Set(), addSel = new Set();
-    const pickedAddons = () => addons.filter(a => addSel.has(a.id));
-    const dlg = $('modPickDialog');
-    let settled = false;
+    const dlg = $('itemSheet');
     const finish = v => { if (settled) return; settled = true; dlg.close(); resolve(v); };
-    const chosen = () => groups.flatMap(g => g.options.filter(o => sel.has(o.id)).map(o => ({ id: o.id, group: g.name, name: o.name, price: o.price })));
+    const mods = () => groups.flatMap(g => g.options.filter(o => sel.has(o.id)).map(o => ({ id: o.id, group: g.name, name: o.name, price: o.price })));
+    const picked = () => menuAddons.filter(a => addSel.has(a.id));
+    const card = (attrs, on, name, price, off) => `<button type="button" class="opt-card ${on ? 'on' : ''}" ${attrs} ${off ? 'disabled' : ''} aria-pressed="${on}">
+        <b>${esc(name)}</b><span>${off ? t('Sold out') : price}</span><i class="tick" aria-hidden="true">✓</i></button>`;
+    const section = (title, hint, body) => `<section class="sheet-sec"><h3>${esc(title)} <small>${esc(hint)}</small></h3><div class="opt-grid">${body}</div></section>`;
     const paint = () => {
-      $('mpTitle').textContent = menu.name;
-      $('mpGroups').innerHTML = groups.map(g => `<div class="mp-group">
-        <h3>${esc(g.name)} <small>${g.required ? t('Required') : g.multi ? t('Pick any') : t('Optional')}</small></h3>
-        <div class="mp-opts">${g.options.filter(o => o.available).map(o => `<button type="button" class="mp-opt ${sel.has(o.id) ? 'on' : ''}" data-g="${esc(g.id)}" data-o="${esc(o.id)}" aria-pressed="${sel.has(o.id)}">${esc(o.name)}${o.price > 0 ? ` <i>+${rm(o.price)}</i>` : ''}</button>`).join('')}</div></div>`).join('')
-        + (addons.length ? `<div class="mp-group"><h3>${t('Add-ons')} <small>${t('Pick any')}</small></h3>
-        <div class="mp-opts">${addons.map(a => `<button type="button" class="mp-opt ${addSel.has(a.id) ? 'on' : ''}" data-a="${esc(a.id)}" ${a.available ? '' : 'disabled'} aria-pressed="${addSel.has(a.id)}">${esc(a.name)} <i>${a.available ? '+' + rm(a.selling_price) : t('Sold out')}</i></button>`).join('')}</div></div>` : '');
-      $('mpTotal').textContent = rm((sen(menu.selling_price) + modPriceSen(chosen()) + pickedAddons().reduce((x, a) => x + sen(a.selling_price), 0)) / 100);
-      $('mpAdd').disabled = groups.some(g => g.required && !g.options.some(o => sel.has(o.id)));
+      $('isTitle').textContent = variant ? `${menu.name} ${variant.name}` : menu.name;
+      $('isBody').innerHTML =
+        (variants.length ? section(t('Choose one'), t('Required'), variants.map(v => card(`data-v="${esc(v.id)}"`, variant?.id === v.id, v.name, rm(v.price), !v.available)).join('')) : '')
+        + shared.map(g => section(g.name, g.required ? t('Required') : g.multi ? t('Pick any') : t('Optional'),
+            g.options.filter(o => o.available).map(o => card(`data-g="${esc(g.id)}" data-o="${esc(o.id)}"`, sel.has(o.id), o.name, o.price > 0 ? '+' + rm(o.price) : '')).join(''))).join('')
+        + (own || menuAddons.length ? section(t('Add-ons'), t('Pick any'),
+            (own ? own.options.filter(o => o.available).map(o => card(`data-g="${esc(own.id)}" data-o="${esc(o.id)}"`, sel.has(o.id), o.name, '+' + rm(o.price))).join('') : '')
+            + menuAddons.map(a => card(`data-a="${esc(a.id)}"`, addSel.has(a.id), a.name, '+' + rm(a.selling_price), !a.available)).join('')) : '');
+      const base = variant ? sen(variant.price) : needV ? 0 : sen(menu.selling_price);
+      const each = base + modPriceSen(mods()) + picked().reduce((x, a) => x + sen(a.selling_price), 0);
+      const ready = !(needV && !variant) && !shared.some(g => g.required && !g.options.some(o => sel.has(o.id)));
+      $('isQty').textContent = qty;
+      $('isAdd').disabled = !ready;
+      $('isAdd').textContent = ready ? `${t('Add')} · ${rm(each * qty / 100)}` : (needV && !variant ? t('Choose one first') : t('Choose the required options'));
     };
-    $('mpGroups').onclick = e => {
-      const ad = e.target.closest('[data-a]');
-      if (ad) { if (addSel.has(ad.dataset.a)) addSel.delete(ad.dataset.a); else addSel.add(ad.dataset.a); paint(); return; }
-      const b = e.target.closest('[data-o]');
-      if (!b) return;
-      const g = groups.find(x => x.id === b.dataset.g);
-      if (sel.has(b.dataset.o)) sel.delete(b.dataset.o);
-      else { if (!g.multi) g.options.forEach(o => sel.delete(o.id)); sel.add(b.dataset.o); }
+    $('isBody').onclick = e => {
+      const b = e.target.closest('button.opt-card');
+      if (!b || b.disabled) return;
+      if (b.dataset.v) { const v = variants.find(x => x.id === b.dataset.v); variant = variant?.id === v.id ? null : v; }
+      else if (b.dataset.a) { if (addSel.has(b.dataset.a)) addSel.delete(b.dataset.a); else addSel.add(b.dataset.a); }
+      else if (b.dataset.o) {
+        const g = groups.find(x => x.id === b.dataset.g);
+        if (sel.has(b.dataset.o)) sel.delete(b.dataset.o);
+        else { if (!g.multi) g.options.forEach(o => sel.delete(o.id)); sel.add(b.dataset.o); }
+      }
       paint();
     };
-    $('mpAdd').onclick = () => finish({ mods: chosen(), addons: pickedAddons() });
-    $('mpCancel').onclick = () => finish(null);
+    $('isMinus').onclick = () => { if (qty > 1) { qty--; paint(); } };
+    $('isPlus').onclick = () => { if (qty < 99) { qty++; paint(); } };
+    $('isAdd').onclick = () => finish({ variant, mods: mods(), addons: picked(), qty });
+    $('isClose').onclick = () => finish(null);
     dlg.onclose = () => finish(null);
     paint();
     dlg.showModal();
+    $('isBody').scrollTop = 0;
   });
 }
 
@@ -207,14 +254,13 @@ export function openModifierManager({ startNew = false, editId = null, onClose }
 export function setupModifiers(c, canEdit) {
   ctx = c;
   document.body.insertAdjacentHTML('beforeend', `
-  <dialog id="modPickDialog"><div class="stack">
-    <h2 id="mpTitle"></h2>
-    <div id="mpGroups" class="stack"></div>
-    <div class="mp-foot"><span>${t('Price')}</span><b id="mpTotal"></b></div>
-    <div class="dialog-actions">
-      <button type="button" class="btn ghost" id="mpCancel">${t('Cancel')}</button>
-      <button type="button" class="btn primary" id="mpAdd">${t('Add')}</button>
-    </div>
+  <dialog id="itemSheet" class="sheet"><div class="sheet-wrap">
+    <header class="sheet-head"><button type="button" class="btn ghost" id="isClose" aria-label="${esc(t('Back'))}">←</button><h2 id="isTitle"></h2></header>
+    <div id="isBody" class="sheet-body"></div>
+    <footer class="sheet-foot">
+      <div class="qty-big"><button type="button" id="isMinus" aria-label="${esc(t('Less'))}">−</button><b id="isQty">1</b><button type="button" id="isPlus" aria-label="${esc(t('More'))}">+</button></div>
+      <button type="button" class="btn primary big" id="isAdd"></button>
+    </footer>
   </div></dialog>
   <dialog id="modMgrDialog"><div class="stack">
     <h2>${t('Modifiers')}</h2>

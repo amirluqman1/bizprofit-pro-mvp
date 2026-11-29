@@ -76,7 +76,7 @@ Setiap kali ubah fail dalam `app/`:
   keluarkan sebagai ralat "HASIL UJIAN" supaya semuanya rollback.
 - Ujian mesti uji pengasingan antara syarikat (`business_id` lain) setiap kali ada table/policy baru.
 - Fasa 14 (off day, elaun/potongan tetap, advance ansuran) ada draf tapi **belum** di repo/database;
-  tunggu bahagian app siap dulu. Nombor fasa seterusnya: 28 (12b, 15–27 sudah digunakan).
+  tunggu bahagian app siap dulu. Nombor fasa seterusnya: 29 (12b, 15–28 sudah digunakan).
 - Tarikh fail tak ikut susunan nombor fasa (cth. `20261123_fasa15` sebelum `20261124_fasa13`). Fasa 12b,
   15, 16, 17 asalnya dari PR #25 dan dinamakan semula supaya tak bertembung dengan draf Fasa 14.
 - Sejarah migration dalam Supabase tak lengkap (ada yang dijalankan terus di SQL Editor). Untuk tahu
@@ -183,6 +183,12 @@ Dikemas kini 29 Nov 2026. Semua PR hingga #50 sudah di-merge.
   disalin DB); trigger `pos_items_addon_check` (order sama, satu peringkat, mesti dilekat) + buang induk = add-on ikut dibuang.
   App: add-on qty ikut induk; induk dihantar dulu, add-on kemudian. Tahan sebelum migration (`st.hasAddons`). Ujian tempatan 0 gagal.
   Aktif di production 29 Nov (migration dijalankan pengguna; disahkan: RLS + 6 policy, lajur + grant `parent_item_id`, 3 trigger, 3 fungsi, anon tiada akses).
+- **POS Pilihan harga penuh + add-on milik menu (Fasa 28, 29 Nov)**: pengguna kata dialog tick terlalu kecil. Reka bentuk baru:
+  tekan menu → skrin penuh (`#itemSheet`, kad besar): "Pilih satu" (`menu_variants`, harga PENUH, wajib jika ada; resit
+  "Nasi Lemak Telur"), "Add-on" (kumpulan modifier milik menu `menu_modifier_groups.menu_item_id`, harga tambahan, resit "+ Paru"),
+  kuantiti + butang "Tambah · RM x". Setup dalam Edit menu: senarai baris besar (nama, harga, Ada/Habis, ✕); harga menu = pilihan
+  termurah. Kumpulan kongsi (Ais) dilipat di "Pilihan lain". UI add-on menu Fasa 27 dibuang dari Edit menu (0 baris di production);
+  pemilih masih sokong. `pos_items_before_write` tetapkan nama + harga dari pilihan. Ujian tempatan 0 gagal. Status migration: lihat mesej.
 - **Menu dikemas (28 Nov)**: kad akaun satu baris, Outlet & Akaun pengguna boleh dilipat, tajuk kumpulan Business/Tools/Settings.
 
 ### Perlu disahkan pengguna (belum diuji dengan login sebenar)
@@ -223,7 +229,7 @@ antara fasa; tanya soalan "Perlu ditanya" di awal setiap fasa). Item POS di bawa
    - Ujian Fasa 15 belum dijalankan; staging kosong; tiada CI untuk ujian DB.
    - Kod wang bercampur (`cents()` dalam pekerja.js, `sen()` dalam format.js, `Math.round(x*100)` di rekod.js).
    - `pekerja.js` besar (~900 baris): pertimbang pecahkan bahagian gaji.
-- Fasa 14 (off day, elaun/potongan tetap, advance ansuran): draf lama, belum di repo; nombor fasa seterusnya 28.
+- Fasa 14 (off day, elaun/potongan tetap, advance ansuran): draf lama, belum di repo; nombor fasa seterusnya 29.
 
 ### Nota kerja untuk sesi baru
 - Pengguna guna PHONE. Kotak pengesahan tool Supabase tak muncul di phone: beri SQL dalam blok kod (```sql) untuk

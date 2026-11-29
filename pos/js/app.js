@@ -7,7 +7,7 @@ import { rm } from '../../app/js/format.js';
 import { t, getLang, setLang, applyStatic, locale } from '../../app/js/i18n.js';
 import * as printer from './printer.js';
 import { setupShift, loadShift, needsShift, renderShiftToday } from './shift.js';
-import { loadModifiers, groupsFor, addonsFor, pickModifiers, modSig, modPriceSen, setupModifiers } from './modifiers.js';
+import { loadModifiers, needsSheet, pickItem, priceLabel, modSig, modPriceSen, setupModifiers } from './modifiers.js';
 import { setupRefund, openRefund, refundTotals } from './refund.js';
 import { setupMenuEdit, canEdit, categoryList, sortedMenus, catKey, colorOf, openMenuDialog, openCategoryDialog, OTHER } from './menu-edit.js';
 
@@ -37,7 +37,6 @@ function nested(lines, pid = 'parentId') {
   const tops = lines.filter(x => !x[pid] || !ids.has(x[pid]));
   return tops.flatMap(p => [p, ...lines.filter(x => x[pid] === p.id)]);
 }
-const modText = mods => (mods || []).map(m => m.name).join(', ');
 
 // ================= Mula =================
 applyStatic();
@@ -165,7 +164,7 @@ function renderMenuGrid() {
   const tiles = list.map(m => {
     const q = inCart(m.id), c = colorOf(st, m);
     return `<button type="button" class="mi ${m.available ? '' : 'off'}" data-menu="${esc(m.id)}" ${canDrag ? `data-id="${esc(m.id)}"` : ''}
-      ${!ed && !m.available ? 'disabled' : ''} ${c ? `style="--c:${c}"` : ''}>${canDrag ? '<i class="grip" aria-hidden="true">⠿</i>' : ''}${!ed && q ? `<i class="q">${q}</i>` : ''}<b>${esc(m.name)}</b><span>${m.available ? rm(m.selling_price) : t('Sold out')}</span></button>`;
+      ${!ed && !m.available ? 'disabled' : ''} ${c ? `style="--c:${c}"` : ''}>${canDrag ? '<i class="grip" aria-hidden="true">⠿</i>' : ''}${!ed && q ? `<i class="q">${q}</i>` : ''}<b>${esc(m.name)}</b><span>${m.available ? priceLabel(st, m) : t('Sold out')}</span></button>`;
   });
   if (ed) tiles.push(`<button type="button" class="mi add" data-addmenu>${t('+ Add menu')}</button>`);
   $('menuGrid').innerHTML = tiles.length ? tiles.join('')
@@ -194,20 +193,21 @@ $('menuGrid').addEventListener('click', async e => {
   const b = e.target.closest('[data-menu]');
   if (!b || b.disabled) return;
   const m = st.menus.find(x => x.id === b.dataset.menu);
-  let mods = [], addons = [];
-  if (groupsFor(st, m.id).length || addonsFor(st, m.id).length) {
-    const res = await pickModifiers(st, m);
+  let mods = [], addons = [], variant = null, qty = 1;
+  if (needsSheet(st, m)) {
+    const res = await pickItem(st, m);
     if (!res) return;   // dibatalkan
-    ({ mods, addons } = res);
+    ({ mods, addons, variant, qty } = res);
   }
-  const newLine = (menu, extra) => ({ key: uuid(), id: uuid(), menuId: menu.id, name: menu.name, price: Number(menu.selling_price), mods: [], qty: 1, origQty: 0, note: '', origNote: '', saved: false, removed: false, ...extra });
-  const sig = modSig(mods);
-  // Gabung hanya baris yang sama tepat, tanpa nota dan tanpa add-on.
+  const newLine = (menu, extra) => ({ key: uuid(), id: uuid(), menuId: menu.id, name: menu.name, price: Number(menu.selling_price), mods: [], qty, origQty: 0, note: '', origNote: '', saved: false, removed: false, ...extra });
+  const sig = modSig(mods) + '#' + (variant?.id || '');
+  // Gabung hanya baris yang sama tepat (pilihan + add-on), tanpa nota dan tanpa add-on menu.
   const line = !addons.length && st.cart.lines.find(l => l.menuId === m.id && !l.parentId && !l.saved && !l.note && !l.removed
-    && modSig(l.mods) === sig && !childrenOf(st.cart.lines, l.id).length);
-  if (line) line.qty++;
+    && modSig(l.mods) + '#' + (l.variantId || '') === sig && !childrenOf(st.cart.lines, l.id).length);
+  if (line) line.qty += qty;
   else {
-    const parent = newLine(m, { mods });
+    // Pilihan harga penuh: nama "Nasi Lemak Telur", harga pilihan (DB tetapkan yang sama).
+    const parent = newLine(m, { mods, ...(variant ? { variantId: variant.id, name: `${m.name} ${variant.name}`, price: variant.price } : {}) });
     st.cart.lines.push(parent, ...addons.map(a => newLine(a, { parentId: parent.id })));
   }
   renderMenuGrid(); renderCart();
@@ -234,7 +234,7 @@ function renderCart() {
         <div class="ln-amt">${rm((unitSen(l) * l.qty) / 100)}</div>
         <div class="ln-ctl"><button type="button" class="note-btn" data-act="rmaddon">${t('Remove')}</button></div>
       </div>` : `<div class="ln ${l.saved && l.qty === l.origQty && l.note === l.origNote ? 'saved' : ''}" data-key="${l.key}">
-        <div class="ln-name">${esc(l.name)}<small>${rm(unitSen(l) / 100)}</small>${l.mods?.length ? `<div class="ln-mods">${esc(modText(l.mods))}</div>` : ''}${l.note ? `<div class="ln-note">${esc(l.note)}</div>` : ''}</div>
+        <div class="ln-name">${esc(l.name)}<small>${rm(l.price)}</small>${(l.mods || []).map(md => `<div class="ln-mods">+ ${esc(md.name)}${Number(md.price) > 0 ? ' ' + rm(md.price) : ''}</div>`).join('')}${l.note ? `<div class="ln-note">${esc(l.note)}</div>` : ''}</div>
         <div class="ln-amt">${rm((unitSen(l) * l.qty) / 100)}</div>
         <div class="ln-ctl"><button type="button" data-act="minus" aria-label="${t('Less')}">−</button><span class="qty">${l.qty}</span><button type="button" data-act="plus" aria-label="${t('More')}">+</button>
           <button type="button" class="note-btn" data-act="note">${l.note ? t('Edit note') : t('+ Note')}</button></div>
@@ -314,7 +314,8 @@ async function syncCart() {
   }
   const fresh = c.lines.filter(l => !l.saved && !l.removed);
   const row = l => ({ id: l.id, order_id: c.id, menu_item_id: l.menuId, qty: l.qty, note: l.note || null,
-    ...(l.mods?.length ? { modifier_ids: l.mods.map(m => m.id) } : {}), ...(l.parentId ? { parent_item_id: l.parentId } : {}) });
+    ...(l.mods?.length ? { modifier_ids: l.mods.map(m => m.id) } : {}), ...(l.parentId ? { parent_item_id: l.parentId } : {}),
+    ...(l.variantId ? { variant_id: l.variantId } : {}) });
   for (const batch of [fresh.filter(l => !l.parentId), fresh.filter(l => l.parentId)]) {   // induk mesti wujud dulu
     if (!batch.length) continue;
     const { error } = await sb.from('pos_order_items').upsert(batch.map(row), { onConflict: 'id', ignoreDuplicates: true });
@@ -453,8 +454,9 @@ function receiptBytes({ order, items }, { drawer = false } = {}) {
   p.text(new Date(order.paid_at || order.created_at).toLocaleString('en-GB', { timeZone: 'Asia/Kuala_Lumpur', hour12: false }));
   p.align('left').line();
   nested(items, 'parent_item_id').forEach(it => {
-    itemLines(p, it.parent_item_id ? `  + ${it.name}` : `${it.qty} x ${it.name}`, rm(it.line_total).replace('RM ', ''));
-    if (it.modifiers?.length) printer.wrap('  + ' + modText(it.modifiers)).forEach(l => p.text(l));
+    const mods = it.modifiers || [], amt = n => rm(n).replace('RM ', '');
+    itemLines(p, it.parent_item_id ? `  + ${it.name}` : `${it.qty} x ${it.name}`, amt(mods.length ? Number(it.unit_price) * it.qty : it.line_total));
+    mods.forEach(md => itemLines(p, `  + ${md.name}`, Number(md.price) > 0 ? amt(Number(md.price) * it.qty) : ''));
     if (it.note) printer.wrap('  * ' + it.note).forEach(l => p.text(l));
   });
   p.line().bold(true).text(printer.lr(t('TOTAL'), rm(order.total))).bold(false);
@@ -475,7 +477,7 @@ function kitchenSlip(cart, lines) {
   lines.forEach(l => {
     if (l.addon) { p.bold(true); printer.wrap(`  + ${l.name}`).forEach(s => p.text(s)); p.bold(false); return; }
     p.bold(true).size(1, 2); printer.wrap(`${l.qty} x ${l.name}`).forEach(s => p.text(s)); p.size(1, 1).bold(false);
-    if (l.mods?.length) { p.bold(true); printer.wrap('  + ' + modText(l.mods)).forEach(s => p.text(s)); p.bold(false); }
+    if (l.mods?.length) { p.bold(true); l.mods.forEach(md => printer.wrap('  + ' + md.name).forEach(s => p.text(s))); p.bold(false); }
     if (l.note) printer.wrap('  * ' + l.note).forEach(s => p.text(s));
   });
   return p.line().feed(4).cut().bytes();

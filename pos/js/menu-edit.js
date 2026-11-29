@@ -129,36 +129,85 @@ export function openMenuDialog(menu) {
   $('meAvail').checked = menu ? menu.available : true;
   $('meDelete').hidden = !menu;
   paintMenuMods(menu ? (st.modLinks?.get(menu.id) || []) : []);
-  paintAddons(menu);
+  loadDrafts(menu); paintLists();
   $('menuEditDialog').showModal();
   if (!menu) $('meName').focus();
 }
 
-// Add-on dari menu sedia ada (Fasa 27): tick menu lain; nama & harga ikut menu itu. Disembunyi sebelum Fasa 27.
-function paintAddons(menu) {
+// ================= Pilihan harga penuh + add-on milik menu (Fasa 28) =================
+// vDraft: "Pilih satu" (Telur RM3 -> resit "Nasi Lemak Telur"). aDraft: add-on (+RM1.50 -> resit "+ Telur").
+// Disembunyi sebelum Fasa 28 (st.hasVariants false).
+let vDraft = [], aDraft = [], origV = [], origA = [];
+const blank = () => ({ id: null, name: '', price: '', available: true });
+function loadDrafts(menu) {
   const st = ctx.st;
-  $('meAddonBox').hidden = !st.hasAddons;
-  if (!st.hasAddons) return;
-  const on = new Set(menu ? (st.addonLinks.get(menu.id) || []) : []);
-  const others = sortedMenus(st).filter(m => !menu || m.id !== menu.id);
-  $('meAddons').innerHTML = others.length
-    ? others.map(m => `<label class="check"><input type="checkbox" data-addon="${esc(m.id)}" ${on.has(m.id) ? 'checked' : ''}>
-        <span>${esc(m.name)} <small class="muted">${rm(m.selling_price)}${m.available ? '' : ' · ' + t('Sold out')}</small></span></label>`).join('')
-    : `<p class="muted small">${t('Add other menus first (e.g. Fried Chicken, Fried Egg), then tick them here.')}</p>`;
+  const vs = menu ? (st.variants?.get(menu.id) || []) : [];
+  const g = menu ? st.menuAddonGroup?.get(menu.id) : null;
+  vDraft = vs.map(v => ({ id: v.id, name: v.name, price: v.price.toFixed(2), available: v.available }));
+  aDraft = (g?.options || []).map(o => ({ id: o.id, name: o.name, price: o.price.toFixed(2), available: o.available }));
+  origV = vDraft.map(x => x.id); origA = aDraft.map(x => x.id);
 }
-async function saveAddons(menuId) {
-  const st = ctx.st;
-  if (!st.hasAddons) return null;
-  const now = [...document.querySelectorAll('#meAddons [data-addon]:checked')].map(x => x.dataset.addon);
-  const was = editingMenu ? (st.addonLinks.get(menuId) || []) : [];
-  const del = was.filter(id => !now.includes(id)), add = now.filter(id => !was.includes(id));
-  if (del.length) { const { error } = await sb.from('menu_addons').delete().eq('menu_item_id', menuId).in('addon_item_id', del); if (error) return error; }
-  if (add.length) {
-    const order = new Map(sortedMenus(st).map((m, i) => [m.id, i + 1]));
-    const { error } = await sb.from('menu_addons').insert(add.map(id => ({ menu_item_id: menuId, addon_item_id: id, sort_order: order.get(id) || 0 })));
+const named = list => list.filter(x => x.name.trim());
+function paintLists() {
+  const on = !!ctx.st.hasVariants;
+  $('meLists').hidden = !on;
+  if (!on) return;
+  const rows = (list, k, ph, plus) => list.map((x, i) => `<div class="ed-row" data-k="${k}" data-i="${i}">
+      <input class="ed-name" data-f="name" maxlength="40" value="${esc(x.name)}" placeholder="${esc(ph)}" autocomplete="off">
+      <label class="ed-price"><span>${plus ? '+RM' : 'RM'}</span><input data-f="price" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(x.price)}" placeholder="0.00"></label>
+      <button type="button" class="ed-avail ${x.available ? 'on' : ''}" data-f="avail">${x.available ? t('On') : t('Sold out')}</button>
+      <button type="button" class="ed-del" data-del aria-label="${esc(t('Remove'))}">✕</button></div>`).join('');
+  $('meVariants').innerHTML = rows(vDraft, 'v', t('e.g. Egg'), false);
+  $('meOwnAddons').innerHTML = rows(aDraft, 'a', t('e.g. Extra egg'), true);
+  paintPriceHint();
+}
+// Harga menu ikut pilihan termurah: kemas kini teks sahaja (tanpa lukis semula baris, supaya kursor kekal).
+function paintPriceHint() {
+  const vs = named(vDraft).map(x => Number(x.price)).filter(n => n > 0);
+  $('mePriceBox').hidden = vs.length > 0;
+  $('mePriceAuto').hidden = !vs.length;
+  $('mePriceAuto').textContent = vs.length ? t('Price follows the choices below (from {x}).', { x: rm(Math.min(...vs)) }) : '';
+}
+function checkLists() {
+  for (const [list, needPrice] of [[vDraft, true], [aDraft, false]]) {
+    const n = named(list);
+    if (n.some(x => needPrice ? !(Number(x.price) > 0) : !(Number(x.price) >= 0) || x.price === '')) {
+      return needPrice ? t('Every choice needs a price above RM 0.') : t('Every add-on needs a price (RM 0 is fine).');
+    }
+    if (new Set(n.map(x => x.name.trim().toLowerCase())).size !== n.length) return t('Two rows have the same name.');
+  }
+  return null;
+}
+async function syncRows(table, list, orig, extra) {
+  const keep = named(list), keepIds = new Set(keep.filter(x => x.id).map(x => x.id));
+  const gone = orig.filter(id => !keepIds.has(id));
+  if (gone.length) { const { error } = await sb.from(table).delete().in('id', gone); if (error) return error; }
+  for (const [i, x] of keep.entries()) {
+    const r = { name: x.name.trim(), price: Math.round(Number(x.price) * 100) / 100, available: x.available, sort_order: i + 1 };
+    const { error } = x.id ? await sb.from(table).update(r).eq('id', x.id) : await sb.from(table).insert({ ...r, ...extra });
     if (error) return error;
   }
   return null;
+}
+async function saveLists(menuId) {
+  const st = ctx.st;
+  if (!st.hasVariants) return null;
+  let err = await syncRows('menu_variants', vDraft, editingMenu ? origV : [], { menu_item_id: menuId });
+  if (err) return err;
+  let g = editingMenu ? st.menuAddonGroup.get(menuId) : null;
+  if (!named(aDraft).length) {   // tiada add-on lagi: buang kumpulan (pilihan & lekatan ikut terpadam)
+    if (g) { const { error } = await sb.from('menu_modifier_groups').delete().eq('id', g.id); if (error) return error; }
+    return null;
+  }
+  if (!g) {
+    const { data, error } = await sb.from('menu_modifier_groups')
+      .insert({ outlet_id: st.outletId, name: 'Add-on', multi: true, required: false, menu_item_id: menuId }).select('id').single();
+    if (error) return error;
+    g = { id: data.id };
+    const { error: e2 } = await sb.from('menu_modifier_links').insert({ menu_item_id: menuId, group_id: g.id });
+    if (e2) return e2;
+  }
+  return syncRows('menu_modifier_options', aDraft, editingMenu ? origA : [], { group_id: g.id });
 }
 
 // Modifier untuk menu ini (Fasa 25): senarai kumpulan dengan kotak tick. Disembunyi sebelum Fasa 25.
@@ -189,7 +238,9 @@ function groupFromMenu(opts) {
 async function saveMenuMods(menuId) {
   const st = ctx.st;
   if (!st.hasMods) return null;
-  const now = checkedMods(), was = editingMenu ? (st.modLinks.get(menuId) || []) : [];
+  // Hanya kumpulan KONGSI (kumpulan add-on milik menu diurus oleh saveLists).
+  const shared = new Set(st.modGroups.map(g => g.id));
+  const now = checkedMods(), was = editingMenu ? (st.modLinks.get(menuId) || []).filter(id => shared.has(id)) : [];
   const add = now.filter(id => !was.includes(id)), del = was.filter(id => !now.includes(id));
   if (del.length) { const { error } = await sb.from('menu_modifier_links').delete().eq('menu_item_id', menuId).in('group_id', del); if (error) return error; }
   if (add.length) { const { error } = await sb.from('menu_modifier_links').insert(add.map(g => ({ menu_item_id: menuId, group_id: g }))); if (error) return error; }
@@ -199,8 +250,13 @@ async function saveMenuMods(menuId) {
 async function saveMenu(e) {
   e.preventDefault();
   const st = ctx.st;
-  const name = $('meName').value.trim(), price = Number($('mePrice').value);
+  const name = $('meName').value.trim();
   if (!name) { toast(t('Enter the menu name.'), 'error'); return; }
+  const listErr = st.hasVariants ? checkLists() : null;
+  if (listErr) { toast(listErr, 'error'); return; }
+  // Menu yang ada pilihan: harga menu = pilihan termurah (untuk grid & Food Cost).
+  const vPrices = st.hasVariants ? named(vDraft).map(x => Number(x.price)) : [];
+  const price = vPrices.length ? Math.min(...vPrices) : Number($('mePrice').value);
   if (!(price > 0)) { toast(t('Enter a price above RM 0 (menus at RM 0 are not shown at the POS).'), 'error'); return; }
   let category = $('meCat').value;
   if (category === '__new') {
@@ -219,7 +275,7 @@ async function saveMenu(e) {
     : await sb.from('menu_items').insert({ ...row, outlet_id: st.outletId }).select('id');
   $('meSave').disabled = false;
   if (res.error || !res.data?.length) { toast(t('Save failed: ') + (res.error ? errText(res.error) : t('no access.')), 'error'); return; }
-  const modErr = (await saveAddons(res.data[0].id)) || (await saveMenuMods(res.data[0].id));
+  const modErr = (await saveLists(res.data[0].id)) || (await saveMenuMods(res.data[0].id));
   if (modErr) toast(t('Menu saved, but add-ons/modifiers were not saved: ') + (modErr.message || ''), 'error');
   $('menuEditDialog').close();
   toast(editingMenu ? t('Menu updated.') : t('Menu added.'));
@@ -304,15 +360,22 @@ export function setupMenuEdit(c) {
   <dialog id="menuEditDialog"><form id="meForm" class="stack" novalidate>
     <h2 id="meTitle"></h2>
     <label class="field"><span>${t('Name')}</span><input id="meName" maxlength="80" autocomplete="off" placeholder="${esc(t('e.g. Nasi Lemak Ayam'))}"></label>
-    <label class="field"><span>${t('Price (RM)')}</span><input id="mePrice" type="number" inputmode="decimal" min="0" step="0.01"></label>
+    <label class="field" id="mePriceBox"><span>${t('Price (RM)')}</span><input id="mePrice" type="number" inputmode="decimal" min="0" step="0.01"></label>
+    <p class="muted small" id="mePriceAuto" hidden></p>
     <label class="field"><span>${t('Category')}</span><select id="meCat"></select></label>
     <input id="meNewCat" maxlength="40" placeholder="${esc(t('New category name'))}" hidden>
     <label class="check"><input type="checkbox" id="meAvail"> <span>${t('Available today')}</span></label>
-    <div class="field" id="meAddonBox" hidden><span>${t('Add-ons (other menus customers can add)')}</span>
-      <div id="meAddons" class="mm-menus"></div></div>
-    <div class="field" id="meModsBox" hidden><span>${t('Modifiers')}</span>
+    <div id="meLists" class="stack" hidden>
+      <div class="ed-sec"><h3>${t('Choose one (full price)')}</h3>
+        <p class="muted small">${t('e.g. Egg RM3, Chicken RM8. The receipt says "Nasi Lemak Egg". Leave empty if this menu has one price.')}</p>
+        <div id="meVariants"></div><button type="button" class="btn ghost ed-add" data-addrow="v">${t('+ Add choice')}</button></div>
+      <div class="ed-sec"><h3>${t('Add-ons')}</h3>
+        <p class="muted small">${t('Extras customers can add, as many as they like. The receipt shows "+ Extra egg" under the item.')}</p>
+        <div id="meOwnAddons"></div><button type="button" class="btn ghost ed-add" data-addrow="a">${t('+ Add add-on')}</button></div>
+    </div>
+    <details class="field" id="meModsBox" hidden><summary>${t('More options (shared, e.g. Ice level)')}</summary>
       <div id="meMods" class="mm-menus"></div>
-      <button type="button" class="btn ghost" id="meModsNew">${t('+ New modifier group')}</button></div>
+      <button type="button" class="btn ghost" id="meModsNew">${t('+ New modifier group')}</button></details>
     <p class="muted small">${t('Recipes and cost per plate are set in BizProfit → Food Cost.')}</p>
     <div class="dialog-actions">
       <button type="button" class="btn ghost" data-close="menuEditDialog">${t('Cancel')}</button>
@@ -335,6 +398,27 @@ export function setupMenuEdit(c) {
   $('meCat').onchange = () => { $('meNewCat').hidden = $('meCat').value !== '__new'; if (!$('meNewCat').hidden) $('meNewCat').focus(); };
   $('meForm').addEventListener('submit', saveMenu);
   $('meDelete').onclick = deleteMenu;
+  const lists = $('meLists');
+  const rowOf = e => { const r = e.target.closest('[data-k]'); return r && { list: r.dataset.k === 'v' ? vDraft : aDraft, i: Number(r.dataset.i) }; };
+  lists.addEventListener('input', e => {
+    const r = rowOf(e), f = e.target.dataset.f;
+    if (!r || !f) return;
+    r.list[r.i][f] = e.target.value;
+    if (r.list === vDraft) paintPriceHint();
+  });
+  lists.addEventListener('click', e => {
+    const add = e.target.closest('[data-addrow]');
+    if (add) {
+      const list = add.dataset.addrow === 'v' ? vDraft : aDraft;
+      list.push(blank()); paintLists();
+      $(add.dataset.addrow === 'v' ? 'meVariants' : 'meOwnAddons').querySelector('.ed-row:last-child .ed-name')?.focus();
+      return;
+    }
+    const r = rowOf(e);
+    if (!r) return;
+    if (e.target.closest('[data-del]')) { r.list.splice(r.i, 1); paintLists(); }
+    else if (e.target.closest('[data-f="avail"]')) { r.list[r.i].available = !r.list[r.i].available; paintLists(); }
+  });
   $('meModsNew').onclick = () => groupFromMenu({ startNew: true });
   $('meMods').addEventListener('click', e => {
     const b = e.target.closest('[data-editmg]');
