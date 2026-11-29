@@ -170,8 +170,8 @@ Dikemas kini 28 Nov 2026. Semua PR hingga #48 sudah di-merge.
   butang "This week" di Payroll ikut tetapan (`weekStartDay()` dalam `session.js`, `weekStartOf()` dalam `format.js`).
   Semua outlet = guna nilai sama jika seragam, kalau tidak Isnin. Tiada kesan pada kiraan DB (ikut `open_days`).
   Laporan: pengguna kata sudah fleksibel; Food Cost belum disetting. Kod tahan jika kolum belum wujud.
-- **POS Modifier (Fasa 25) + Refund (Fasa 26)**, 29 Nov, branch `claude/pos-qo1d4e`; **migration BELUM dijalankan di production**
-  (ujian tempatan 0 gagal). Keputusan pengguna: P1–P8 ditangguh. Modifier: kumpulan dikongsi (`menu_modifier_groups/options/links`),
+- **POS Modifier (Fasa 25) + Refund (Fasa 26)**, 29 Nov; **aktif di production 29 Nov** (migration dijalankan pengguna; disahkan:
+  RLS + 6/6/6/2/2 policy, 5 trigger, 5 fungsi baru, lajur `line_total` baru; ujian tempatan 0 gagal, ujian production tidak dijalankan). Keputusan pengguna: P1–P8 ditangguh. Modifier: kumpulan dikongsi (`menu_modifier_groups/options/links`),
   pilih satu/banyak, wajib, extra berbayar; tablet hantar `modifier_ids` sahaja, trigger simpan snapshot `pos_order_items.modifiers` +
   `mod_price`; `line_total = (unit_price + mod_price) * qty`. Refund: `pos_refund_order(id, order, items, sebab)` owner/admin, pilih item +
   kuantiti (tiada RM bebas), transaksi Out "Refund POS" (kaedah = bayaran asal), refund tunai wajib shift dibuka dan tolak jangkaan laci,
@@ -179,6 +179,8 @@ Dikemas kini 28 Nov 2026. Semua PR hingga #48 sudah di-merge.
 - **Menu dikemas (28 Nov)**: kad akaun satu baris, Outlet & Akaun pengguna boleh dilipat, tajuk kumpulan Business/Tools/Settings.
 
 ### Perlu disahkan pengguna (belum diuji dengan login sebenar)
+- POS modifier & refund: buat kumpulan wajib + extra, order & semak resit/slip dapur; refund tunai (laci terbuka, "Refund POS" di Rekod,
+  jangkaan laci betul semasa tutup shift) dan refund QR.
 - POS: setup menu di #/pos, buat order sebenar, cetak resit, semak "Jualan POS" di Rekod, bil terbuka, batal.
   Semak juga sama ada printer bersambung sendiri bila POS dibuka semula (`navigator.bluetooth.getDevices`).
   Semasa ditulis: 0 order POS, 0 menu berkategori di production.
