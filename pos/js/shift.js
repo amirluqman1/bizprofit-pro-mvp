@@ -88,7 +88,7 @@ function summaryHTML(s, moves) {
     <div class="kv-list">
       ${row(t('Opening cash'), money(s.opening_float))}
       ${row(t('Cash sales'), '+' + money(s.cash_sales))}
-      ${Number(s.cash_refunds) ? row(t('Cash refunds (cancelled orders)'), '−' + money(s.cash_refunds)) : ''}
+      ${Number(s.cash_refunds) ? row(t('Cash refunds (cancelled + refunded)'), '−' + money(s.cash_refunds)) : ''}
       ${row(t('Cash in'), '+' + money(s.cash_in))}
       ${row(t('Cash out'), '−' + money(s.cash_out))}
       ${s.show_expected ? row(t('Expected in drawer'), money(s.expected_cash), 'total') : `<p class="muted small">${t('The expected amount is shown after the shift is closed (count the drawer first).')}</p>`}
