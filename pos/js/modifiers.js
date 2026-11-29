@@ -170,6 +170,16 @@ async function deleteGroup() {
   await ctx.reload(); ctx.render(); listGroups();
 }
 
+// Buka pengurus (juga dari dialog Edit menu). startNew = terus ke borang kumpulan baru.
+// onClose dipanggil sekali bila dialog ditutup.
+export function openModifierManager({ startNew = false, editId = null, onClose } = {}) {
+  const g = editId && ctx.st.modGroups.find(x => x.id === editId);
+  if (g) openEdit(g); else if (startNew) openEdit(null); else listGroups();
+  const dlg = $('modMgrDialog');
+  if (onClose) dlg.addEventListener('close', () => onClose(), { once: true });
+  dlg.showModal();
+}
+
 // ================= Pasang =================
 export function setupModifiers(c, canEdit) {
   ctx = c;
@@ -192,7 +202,7 @@ export function setupModifiers(c, canEdit) {
   $('mmClose').onclick = () => $('modMgrDialog').close();
   if (!canEdit) return;
   $('editDone').insertAdjacentHTML('beforebegin', `<button type="button" class="btn ghost" id="modMgrBtn">${t('Modifiers')}</button>`);
-  $('modMgrBtn').onclick = () => { listGroups(); $('modMgrDialog').showModal(); };
+  $('modMgrBtn').onclick = () => openModifierManager();
   $('mmList').addEventListener('click', e => {
     if (e.target.closest('#mmNew')) { openEdit(null); return; }
     const r = e.target.closest('[data-g]');
