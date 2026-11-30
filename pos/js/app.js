@@ -3,7 +3,7 @@
 // App ini hanya papar anggaran dan menghantar menu + kuantiti.
 import { $, esc, toast, store } from '../../app/js/ui.js';
 import { sb, session, loadAccount, NO_PROFILE } from '../../app/js/session.js';
-import { rm, todayKL } from '../../app/js/format.js';
+import { rm, todayKL, addDays } from '../../app/js/format.js';
 import { t, getLang, setLang, applyStatic, locale } from '../../app/js/i18n.js';
 import * as printer from './printer.js';
 import { setupShift, loadShift, needsShift, renderShiftToday } from './shift.js';
@@ -601,16 +601,18 @@ async function renderSummary() {
   const request = ++summaryRequest;
   const box = $('viewSummary');
   const outlet = st.outletId;
+  // Ikut masa BAYAR (paid_at, waktu Malaysia), sama dengan Rekod & shift, bukan order_date (tarikh bil dibuka).
   const today = todayKL();
+  const from = `${today}T00:00:00+08:00`, to = `${addDays(today, 1)}T00:00:00+08:00`;
   box.innerHTML = `<div class="empty">${t('Loading…')}</div>`;
 
   const [orders, items, members] = await Promise.all([
     loadSummaryRows(sb.from('pos_orders').select('id,total,payment_method,paid_by')
-      .eq('outlet_id', outlet).eq('order_date', today).eq('status', 'dibayar')),
+      .eq('outlet_id', outlet).eq('status', 'dibayar').gte('paid_at', from).lt('paid_at', to)),
     loadSummaryRows(sb.from('pos_order_items')
       .select('id,name,line_total,menu_items(category),pos_orders!inner(id)')
-      .eq('pos_orders.outlet_id', outlet).eq('pos_orders.order_date', today)
-      .eq('pos_orders.status', 'dibayar').is('removed_at', null)),
+      .eq('pos_orders.outlet_id', outlet).eq('pos_orders.status', 'dibayar')
+      .gte('pos_orders.paid_at', from).lt('pos_orders.paid_at', to).is('removed_at', null)),
     session.isAdminUp ? sb.rpc('list_members') : null,
   ]);
   if (request !== summaryRequest || st.outletId !== outlet || st.view !== 'summary') return;
@@ -641,7 +643,9 @@ async function renderSummary() {
     add(products, item.name, item.line_total);
   }
 
-  box.innerHTML = `<p class="muted">${t('Sales before refunds')}</p>
+  const totalSen = orders.reduce((a, o) => a + sen(o.total), 0);
+  box.innerHTML = `<div class="summary"><div><b>${rm(totalSen / 100)}</b><span>${t('{n} paid orders', { n: orders.length })}</span></div></div>
+    <p class="muted">${t('Sales before refunds')}</p>
     ${salesSection('Sales by category', categories)}
     ${salesSection('Sales by item', products)}
     ${salesSection('Sales by payment method', methods)}
