@@ -119,7 +119,7 @@ Setiap kali ubah fail dalam `app/`:
 - Satu commit satu perubahan yang logik.
 
 ## Status semasa (kemas kini atau buang bahagian ini bila selesai)
-Dikemas kini 29 Nov 2026. Semua PR hingga #50 sudah di-merge.
+Dikemas kini 30 Nov 2026. Fasa 29, 30, 31 aktif di production; kerja POS/kategori terus ke `main` (tanpa PR). Ujian SQL production belum dijalankan untuk Fasa 30 & 31 (fail ada dalam `supabase/tests/`).
 
 ### Sudah siap & aktif di production
 - **Gaji (PR #41, Fasa 18)**: gaji bulanan pro-rata ikut hari kalendar (sebulan penuh = gaji penuh; "Minggu ini"
@@ -212,7 +212,7 @@ Dikemas kini 29 Nov 2026. Semua PR hingga #50 sudah di-merge.
   Key In/borang ubah/cash out POS, kekal dalam Rekod & laporan). DIKUNCI: `Jualan POS`, `Refund POS`, `Staff Wages` (kod POS/gaji tulis nama itu; juga
   dalam `category_locked()` DAN `LOCKED_*` di kategori.js, ubah kedua-dua). Masuk/Keluar tak boleh ditukar. Cache senarai kategori Rekod/Laporan
   dikosongkan melalui event `bp:categories`. App tahan DB lama (lajur `active` dicuba dulu, jatuh balik). Ujian tempatan 0 gagal (+ mutasi 4 gagal).
-  **BELUM dijalankan di production** (`20261130_fasa31_urus_kategori.sql`).
+  **Aktif di production 30 Nov** (`20261130_fasa31_urus_kategori.sql`, dijalankan pengguna; disahkan: lajur `active`, FK `ON UPDATE CASCADE`, 6 fungsi `category_*`/`can_manage_categories` (anon tiada akses), `category_audit`, grant tulis `categories` = tiada; ujian production belum dijalankan; 27 kategori sedia ada, semua aktif).
 - **Menu dikemas (28 Nov)**: kad akaun satu baris, Outlet & Akaun pengguna boleh dilipat, tajuk kumpulan Business/Tools/Settings.
 
 ### Perlu disahkan pengguna (belum diuji dengan login sebenar)
