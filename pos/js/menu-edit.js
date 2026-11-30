@@ -262,8 +262,10 @@ async function saveMenu(e) {
   if (listErr) { toast(listErr, 'error'); return; }
   // Menu yang ada pilihan: harga menu = pilihan termurah (untuk grid & Food Cost).
   const vPrices = st.hasVariants ? named(vDraft).map(x => Number(x.price)) : [];
-  const price = vPrices.length ? Math.min(...vPrices) : Number($('mePrice').value);
-  if (!(price > 0)) { toast(t('Enter a price above RM 0 (menus at RM 0 are not shown at the POS).'), 'error'); return; }
+  const price = vPrices.length ? Math.min(...vPrices) : Number($('mePrice').value) || 0;
+  // Tanpa harga asas dan tanpa "Pilih satu": dibenarkan jika ada add-on (harga datang dari add-on yang dipilih).
+  const fromAddons = !vPrices.length && st.hasVariants && named(aDraft).some(x => x.available);
+  if (!(price > 0) && !fromAddons) { toast(t('Enter a price above RM 0, or add an add-on (menus without either are not shown at the POS).'), 'error'); return; }
   let category = $('meCat').value;
   if (category === '__new') {
     category = $('meNewCat').value.trim();
@@ -366,7 +368,7 @@ export function setupMenuEdit(c) {
   <dialog id="menuEditDialog"><form id="meForm" class="stack" novalidate>
     <h2 id="meTitle"></h2>
     <label class="field"><span>${t('Name')}</span><input id="meName" maxlength="80" autocomplete="off" placeholder="${esc(t('e.g. Nasi Lemak Ayam'))}"></label>
-    <label class="field" id="mePriceBox"><span>${t('Price (RM)')}</span><input id="mePrice" type="number" inputmode="decimal" min="0" step="0.01"></label>
+    <label class="field" id="mePriceBox"><span>${t('Price (RM)')}</span><input id="mePrice" type="number" inputmode="decimal" min="0" step="0.01"><small class="muted">${t('Leave empty if the price comes from the add-ons below.')}</small></label>
     <p class="muted small" id="mePriceAuto" hidden></p>
     <label class="field"><span>${t('Category')}</span><select id="meCat"></select></label>
     <input id="meNewCat" maxlength="40" placeholder="${esc(t('New category name'))}" hidden>

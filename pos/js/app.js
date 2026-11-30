@@ -7,7 +7,7 @@ import { rm, todayKL, addDays } from '../../app/js/format.js';
 import { t, getLang, setLang, applyStatic, locale } from '../../app/js/i18n.js';
 import * as printer from './printer.js';
 import { setupShift, loadShift, needsShift, renderShiftToday } from './shift.js';
-import { loadModifiers, needsSheet, pickItem, priceLabel, modSig, modPriceSen, setupModifiers } from './modifiers.js';
+import { loadModifiers, needsSheet, pickItem, priceLabel, hasAddonPrice, modSig, modPriceSen, setupModifiers } from './modifiers.js';
 import { setupRefund, openRefund, refundTotals } from './refund.js';
 import { setupTheme, renderThemeList } from './theme.js';
 import { setupMenuEdit, canEdit, categoryList, sortedMenus, catKey, colorOf, openMenuDialog, openCategoryDialog, OTHER } from './menu-edit.js';
@@ -130,12 +130,14 @@ function setupDialogs() {
 async function loadMenus() {
   const [{ data, error }, cats] = await Promise.all([
     sb.from('menu_items').select('id,name,selling_price,category,available,sort_order')
-      .eq('outlet_id', st.outletId).gt('selling_price', 0).order('sort_order').order('name'),
+      .eq('outlet_id', st.outletId).gte('selling_price', 0).order('sort_order').order('name'),
     sb.from('menu_categories').select('name,color,sort_order').eq('outlet_id', st.outletId)]);
   if (error) { toast(t('Could not load the menu.'), 'error'); st.menus = []; return; }
   st.menus = data || [];
   st.categories = cats.error ? [] : (cats.data || []);   // sebelum Fasa 22: tiada warna/susunan kategori
   await loadModifiers(st);                                // sebelum Fasa 25: tiada modifier
+  // Menu berharga RM0 (cth. Food Cost tanpa harga) disorok, kecuali ada add-on tersedia: harga datang dari add-on.
+  st.menus = st.menus.filter(m => Number(m.selling_price) > 0 || hasAddonPrice(st, m.id));
 }
 // Fasa 32 (diskaun): lajur pos_orders.discount_amount wujud? Kalau belum, butang diskaun disembunyi.
 async function loadDiscountSupport() {
@@ -264,7 +266,7 @@ function renderCart() {
         <div class="ln-amt">${rm((unitSen(l) * l.qty) / 100)}</div>
         <div class="ln-ctl"><button type="button" class="note-btn" data-act="rmaddon">${t('Remove')}</button></div>
       </div>` : `<div class="ln ${l.saved && l.qty === l.origQty && l.note === l.origNote ? 'saved' : ''}" data-key="${l.key}">
-        <div class="ln-name">${esc(l.name)}<small>${rm(l.price)}</small>${(l.mods || []).map(md => `<div class="ln-mods">+ ${esc(md.name)}${Number(md.price) > 0 ? ' ' + rm(md.price) : ''}</div>`).join('')}${l.note ? `<div class="ln-note">${esc(l.note)}</div>` : ''}</div>
+        <div class="ln-name">${esc(l.name)}${Number(l.price) > 0 ? `<small>${rm(l.price)}</small>` : ''}${(l.mods || []).map(md => `<div class="ln-mods">+ ${esc(md.name)}${Number(md.price) > 0 ? ' ' + rm(md.price) : ''}</div>`).join('')}${l.note ? `<div class="ln-note">${esc(l.note)}</div>` : ''}</div>
         <div class="ln-amt">${rm((unitSen(l) * l.qty) / 100)}</div>
         <div class="ln-ctl"><button type="button" data-act="minus" aria-label="${t('Less')}">−</button><span class="qty">${l.qty}</span><button type="button" data-act="plus" aria-label="${t('More')}">+</button>
           <button type="button" class="note-btn" data-act="note">${l.note ? t('Edit note') : t('+ Note')}</button></div>

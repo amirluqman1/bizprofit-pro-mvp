@@ -252,6 +252,10 @@ Dikemas kini 30 Nov 2026. Fasa 29, 30, 31 aktif di production; Fasa 32 (diskaun 
   (menolak order jika menu ada pilihan tersedia tapi `variant_id` kosong). Pengguna mahu pilihan bebas tapi satu sahaja: Edit menu → bahagian Add-on ada suis "Customers can pick only one"
   (`menu_modifier_groups.multi=false`, `required=false`; DB sedia tolak >1 pilihan untuk kumpulan `multi=false`), tanpa migration. Item sheet papar "Pilih satu (tak wajib)"; tekan pilihan lain
   menggantikan, tekan semula membatalkan. Pilihan harga penuh kekal WAJIB (pengguna sahkan 30 Nov: Teh O panas / ais memang harga berbeza). Draf migration "tak wajib" (suis `menu_items.variant_required`, diuji tempatan 11/11) TIDAK dipakai dan tak dalam repo; nombor fasa seterusnya kekal 33.
+- **POS menu tanpa harga asas, harga dari add-on (30 Nov, laporan pengguna)**: Edit menu dulu menolak simpan kalau ruang Harga kosong dan tiada "Pilih satu". Kini menu BOLEH disimpan dengan harga RM0
+  selagi ada sekurang-kurangnya satu add-on tersedia (DB sudah benarkan `selling_price >= 0` dan `unit_price >= 0`: tiada migration). POS muat menu `selling_price >= 0` dan menapis di app: RM0 hanya dipapar
+  kalau ada add-on tersedia (`hasAddonPrice`); menu RM0 tanpa add-on (cth. dari Food Cost) kekal tersorok. Grid papar "dari RM x" (add-on termurah). Item sheet: add-on jadi WAJIB (sekurang-kurangnya satu) bila
+  harga asas RM0, butang Tambah dikunci "Pilih add-on dulu". Kekangan ini di app sahaja; trigger DB tak menolak item RM0 tanpa add-on (jumlah RM0 tak berbahaya, tapi jangan andaikan DB menjamin).
 - **Menu dikemas (28 Nov)**: kad akaun satu baris, Outlet & Akaun pengguna boleh dilipat, tajuk kumpulan Business/Tools/Settings.
 
 ### Perlu disahkan pengguna (belum diuji dengan login sebenar)

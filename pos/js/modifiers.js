@@ -59,11 +59,19 @@ async function loadVariants(st) {
     st.variants.get(v.menu_item_id).push({ ...v, price: Number(v.price) });
   }
 }
+// Harga add-on yang tersedia untuk satu menu (kumpulan milik menu itu).
+const addonPrices = (st, menuId) => (st.menuAddonGroup?.get(menuId)?.options || []).filter(o => o.available).map(o => o.price);
+// Menu berharga RM0 hanya dijual jika ada add-on tersedia (harga = add-on yang dipilih).
+export const hasAddonPrice = (st, menuId) => addonPrices(st, menuId).length > 0;
 export const variantsFor = (st, menuId) => st.variants?.get(menuId) || [];
 const availVariants = (st, menuId) => variantsFor(st, menuId).filter(v => v.available);
 // Harga dipapar di grid: "dari RM3" jika ada pilihan.
 export function priceLabel(st, m) {
   const vs = availVariants(st, m.id);
+  if (!vs.length && Number(m.selling_price) === 0) {   // harga asas RM0: harga datang dari add-on (paparan "dari RM x")
+    const ps = addonPrices(st, m.id);
+    return ps.length ? t('from {x}', { x: rm(Math.min(...ps)) }) : rm(0);
+  }
   if (!vs.length) return rm(m.selling_price);
   const min = Math.min(...vs.map(v => v.price)), max = Math.max(...vs.map(v => v.price));
   return min === max ? rm(min) : t('from {x}', { x: rm(min) });
@@ -100,6 +108,7 @@ export const needsSheet = (st, m) => !!(availVariants(st, m.id).length || groups
 // Pulangkan { variant, mods: [{ id, group, name, price }], addons: [menu], qty } atau null jika dibatalkan.
 export function pickItem(st, menu) {
   const variants = variantsFor(st, menu.id), needV = variants.some(v => v.available);
+  const zeroBase = !needV && Number(menu.selling_price) === 0;   // tiada harga asas: wajib pilih sekurang-kurangnya satu add-on
   const groups = groupsFor(st, menu.id);
   const own = groups.find(g => g.menu_item_id === menu.id), shared = groups.filter(g => g !== own);
   const menuAddons = addonsFor(st, menu.id);
@@ -119,15 +128,16 @@ export function pickItem(st, menu) {
         (variants.length ? section(t('Choose one'), t('Required'), variants.map(v => card(`data-v="${esc(v.id)}"`, variant?.id === v.id, v.name, rm(v.price), !v.available)).join('')) : '')
         + shared.map(g => section(g.name, g.required ? t('Required') : g.multi ? t('Pick any') : t('Optional'),
             g.options.filter(o => o.available).map(o => card(`data-g="${esc(g.id)}" data-o="${esc(o.id)}"`, sel.has(o.id), o.name, o.price > 0 ? '+' + rm(o.price) : '')).join(''))).join('')
-        + (own || menuAddons.length ? section(t('Add-ons'), own && !own.multi ? t('Pick one (optional)') : t('Pick any'),
+        + (own || menuAddons.length ? section(t('Add-ons'), zeroBase ? t('Required') : own && !own.multi ? t('Pick one (optional)') : t('Pick any'),
             (own ? own.options.filter(o => o.available).map(o => card(`data-g="${esc(own.id)}" data-o="${esc(o.id)}"`, sel.has(o.id), o.name, '+' + rm(o.price))).join('') : '')
             + menuAddons.map(a => card(`data-a="${esc(a.id)}"`, addSel.has(a.id), a.name, '+' + rm(a.selling_price), !a.available)).join('')) : '');
       const base = variant ? sen(variant.price) : needV ? 0 : sen(menu.selling_price);
       const each = base + modPriceSen(mods()) + picked().reduce((x, a) => x + sen(a.selling_price), 0);
-      const ready = !(needV && !variant) && !shared.some(g => g.required && !g.options.some(o => sel.has(o.id)));
+      const noneYet = zeroBase && !mods().length && !picked().length;
+      const ready = !(needV && !variant) && !noneYet && !shared.some(g => g.required && !g.options.some(o => sel.has(o.id)));
       $('isQty').textContent = qty;
       $('isAdd').disabled = !ready;
-      $('isAdd').textContent = ready ? `${t('Add')} · ${rm(each * qty / 100)}` : (needV && !variant ? t('Choose one first') : t('Choose the required options'));
+      $('isAdd').textContent = ready ? `${t('Add')} · ${rm(each * qty / 100)}` : (needV && !variant ? t('Choose one first') : noneYet ? t('Choose an add-on first') : t('Choose the required options'));
     };
     $('isBody').onclick = e => {
       const b = e.target.closest('button.opt-card');
