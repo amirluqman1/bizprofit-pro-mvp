@@ -193,12 +193,13 @@ Dikemas kini 29 Nov 2026. Semua PR hingga #50 sudah di-merge.
   `menu_item_id` pada kumpulan, indeks nama baru, constraint lama dibuang, trigger + fungsi baru).
 - **POS Summary & Today ikut masa bayar (30 Nov, terus ke `main`)**: tab Summary (4 pecahan jualan hari ini + jumlah) dan tab Today
   tapis `paid_at`/`voided_at` waktu KL (bukan `order_date` = tarikh bil dibuka, yang tak sama dengan Rekod/shift). Tab Summary
-  hanya untuk manager ke atas (paparan sahaja). **Fasa 29 (`20261130_fasa29_staff_baca_order_sendiri.sql`) BELUM dijalankan di production**:
+  hanya untuk manager ke atas (paparan sahaja). **Fasa 29 (`20261130_fasa29_staff_baca_order_sendiri.sql`) aktif di production 30 Nov** (migration dijalankan pengguna; disahkan: polisi `baca order pos` baru + fungsi `pos_sees_all_orders`, anon tiada akses):
   polisi `baca order pos` supaya staff nampak bil terbuka + order hari ini yang dia cipta/bayar/batal sahaja; manager semua hari ini.
-  Ujian tempatan 0 gagal (skema minimum tiruan production; ujian production belum dijalankan). Sebelum itu staff masih nampak semua order hari ini.
+  Ujian tempatan 0 gagal (skema minimum tiruan production; ujian production tidak dijalankan).
 - **Menu dikemas (28 Nov)**: kad akaun satu baris, Outlet & Akaun pengguna boleh dilipat, tajuk kumpulan Business/Tools/Settings.
 
 ### Perlu disahkan pengguna (belum diuji dengan login sebenar)
+- POS Fasa 29: dua akaun staff (S1 bayar, S2 tak nampak order S1 di Today), manager nampak semua + tab Summary, bil dibuka semalam & dibayar hari ini muncul.
 - POS Fasa 28: setup Nasi Lemak (pilihan + add-on) di Edit menu, order melalui skrin penuh, semak resit & slip dapur.
 - POS modifier & refund: buat kumpulan wajib + extra, order & semak resit/slip dapur; refund tunai (laci terbuka, "Refund POS" di Rekod,
   jangkaan laci betul semasa tutup shift) dan refund QR.
