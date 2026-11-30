@@ -119,7 +119,7 @@ Setiap kali ubah fail dalam `app/`:
 - Satu commit satu perubahan yang logik.
 
 ## Status semasa (kemas kini atau buang bahagian ini bila selesai)
-Dikemas kini 30 Nov 2026. Fasa 29, 30, 31 aktif di production; kerja POS/kategori terus ke `main` (tanpa PR). Ujian SQL production belum dijalankan untuk Fasa 30 & 31 (fail ada dalam `supabase/tests/`).
+Dikemas kini 30 Nov 2026. Fasa 29, 30, 31 aktif di production; kerja POS/kategori terus ke `main` (tanpa PR). Ujian SQL production Fasa 30 & 31 dijalankan 30 Nov: 0 gagal kedua-duanya (rollback disahkan bersih).
 
 ### Sudah siap & aktif di production
 - **Gaji (PR #41, Fasa 18)**: gaji bulanan pro-rata ikut hari kalendar (sebulan penuh = gaji penuh; "Minggu ini"
@@ -203,7 +203,7 @@ Dikemas kini 30 Nov 2026. Fasa 29, 30, 31 aktif di production; kerja POS/kategor
   (`pos_shifts.force_closed`, `counted_cash` kosong, sebab dalam `close_note`); POS tanda ⚠ bila shift terbuka >24 jam. Kiraan laci TAK terjejas
   (dikira dari pos_orders/pos_refunds/pos_shift_moves). Laporan/Home/P&L tak nampak jualan POS hari ini sehingga tutup (sengaja). Ujian Fasa 23 &
   26 mengandaikan transaksi serta-merta, jangan jalankan semula. App tahan DB lama (`pos_shift_summary.deferred`). Ujian tempatan 36 semakan 0 gagal
-  (+ ujian mutasi menangkap 6 kegagalan). **Aktif di production 30 Nov** (`20261130_fasa30_rekod_selepas_tutup_shift.sql`, dijalankan pengguna; disahkan: lajur `force_closed`, constraint baru, `pos_post_shift` + `pos_force_close_shift`, pay/cash_move tanpa transaksi, close panggil post, summary `deferred`; ujian production belum dijalankan). Semasa dijalankan ada 2 shift terbuka: order yang sudah dibayar sebelum itu kekal dalam Rekod.
+  (+ ujian mutasi menangkap 6 kegagalan). **Aktif di production 30 Nov** (`20261130_fasa30_rekod_selepas_tutup_shift.sql`, dijalankan pengguna; disahkan: lajur `force_closed`, constraint baru, `pos_post_shift` + `pos_force_close_shift`, pay/cash_move tanpa transaksi, close panggil post, summary `deferred`; ujian production 30 Nov: 0 gagal). Semasa dijalankan ada 2 shift terbuka: order yang sudah dibayar sebelum itu kekal dalam Rekod.
 - **Fasa 31: urus kategori (30 Nov, keputusan pengguna: tambah baru + padam lama, owner dan admin)**: Menu → Categories (`#/kategori`, `app/js/pages/kategori.js`).
   Semua tulis melalui `category_add/update/set_active/delete` (security definer, owner/admin mana-mana outlet); grant tulis terus pada `categories` dicabut;
   log kekal `category_audit`. Jenis = gabungan penanda: sales / income / non_profit_in (Masuk), expense / non_profit_out (Keluar). Tukar nama: FK
@@ -212,7 +212,7 @@ Dikemas kini 30 Nov 2026. Fasa 29, 30, 31 aktif di production; kerja POS/kategor
   Key In/borang ubah/cash out POS, kekal dalam Rekod & laporan). DIKUNCI: `Jualan POS`, `Refund POS`, `Staff Wages` (kod POS/gaji tulis nama itu; juga
   dalam `category_locked()` DAN `LOCKED_*` di kategori.js, ubah kedua-dua). Masuk/Keluar tak boleh ditukar. Cache senarai kategori Rekod/Laporan
   dikosongkan melalui event `bp:categories`. App tahan DB lama (lajur `active` dicuba dulu, jatuh balik). Ujian tempatan 0 gagal (+ mutasi 4 gagal).
-  **Aktif di production 30 Nov** (`20261130_fasa31_urus_kategori.sql`, dijalankan pengguna; disahkan: lajur `active`, FK `ON UPDATE CASCADE`, 6 fungsi `category_*`/`can_manage_categories` (anon tiada akses), `category_audit`, grant tulis `categories` = tiada; ujian production belum dijalankan; 27 kategori sedia ada, semua aktif).
+  **Aktif di production 30 Nov** (`20261130_fasa31_urus_kategori.sql`, dijalankan pengguna; disahkan: lajur `active`, FK `ON UPDATE CASCADE`, 6 fungsi `category_*`/`can_manage_categories` (anon tiada akses), `category_audit`, grant tulis `categories` = tiada; ujian production 30 Nov: 0 gagal; 27 kategori sedia ada, semua aktif).
 - **Menu dikemas (28 Nov)**: kad akaun satu baris, Outlet & Akaun pengguna boleh dilipat, tajuk kumpulan Business/Tools/Settings.
 
 ### Perlu disahkan pengguna (belum diuji dengan login sebenar)
