@@ -2,6 +2,7 @@
 // Kaunter: pemilih modifier bila menu ada kumpulan. Owner/admin: urus kumpulan di "Edit menu".
 // Harga & sekatan dikuatkuasa DATABASE (trigger pos_items_before_write); tablet hanya hantar ID pilihan.
 // Tahan jika Fasa 25 belum dijalankan: tiada kumpulan = POS berjalan seperti biasa.
+import { inject } from './inject.js';
 import { $, esc, toast } from '../../app/js/ui.js';
 import { sb } from '../../app/js/session.js';
 import { rm } from '../../app/js/format.js';
@@ -253,7 +254,7 @@ export function openModifierManager({ startNew = false, editId = null, onClose }
 // ================= Pasang =================
 export function setupModifiers(c, canEdit) {
   ctx = c;
-  document.body.insertAdjacentHTML('beforeend', `
+  inject('modifiers', `
   <dialog id="itemSheet" class="sheet"><div class="sheet-wrap">
     <header class="sheet-head"><button type="button" class="btn ghost" id="isClose" aria-label="${esc(t('Back'))}">←</button><h2 id="isTitle"></h2></header>
     <div id="isBody" class="sheet-body"></div>
@@ -270,6 +271,7 @@ export function setupModifiers(c, canEdit) {
   </div></dialog>`);
   $('mmClose').onclick = () => $('modMgrDialog').close();
   if (!canEdit) return;
+  document.getElementById('modMgrBtn')?.remove();   // bina semula: elak butang berganda
   $('editDone').insertAdjacentHTML('beforebegin', `<button type="button" class="btn ghost" id="modMgrBtn">${t('Modifiers')}</button>`);
   $('modMgrBtn').onclick = () => openModifierManager();
   $('mmList').addEventListener('click', e => {

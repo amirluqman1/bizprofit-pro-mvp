@@ -243,6 +243,9 @@ Dikemas kini 30 Nov 2026. Fasa 29, 30, 31 aktif di production; Fasa 32 (diskaun 
   "mengingat" outlet terakhir dalam `localStorage` dan tak ikut outlet BizProfit. Kini: akaun satu outlet = terkunci; pautan Menu → POS bawa `?outlet=` (dibuang dari URL selepas guna);
   tanpa itu akaun berbilang outlet (owner) WAJIB pilih, pilihan hanya untuk sesi pelayar itu (`sessionStorage`). Nama outlet di bar atas lebih jelas. Cadangan kepada pengguna:
   tablet kaunter guna akaun admin/staff outlet itu, bukan owner.
+- **POS bahasa dalam dialog (30 Nov)**: dialog Edit menu / pilih item / refund dibina melalui JS sekali dengan teks `t()` waktu itu, jadi tukar bahasa selepas POS dibuka
+  tinggalkan teks tetap dalam bahasa lama. Kini dibina melalui `inject(owner, html)` (`pos/js/inject.js`) dan `setupDialogs()` dalam `app.js` dipanggil semula bila bahasa bertukar.
+  Dialog baharu yang dibina melalui JS: guna `inject()` dan daftar dalam `setupDialogs()`. Tukar bahasa di tab/app lain TIDAK terus sampai ke POS yang sedang terbuka (muat semula POS).
 - **Menu dikemas (28 Nov)**: kad akaun satu baris, Outlet & Akaun pengguna boleh dilipat, tajuk kumpulan Business/Tools/Settings.
 
 ### Perlu disahkan pengguna (belum diuji dengan login sebenar)

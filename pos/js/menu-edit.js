@@ -1,6 +1,7 @@
 // Mod "Edit menu" dalam POS (owner/admin): tambah / ubah / padam menu, kategori (nama + warna),
 // dan seret untuk susun menu & kategori. Semua sekatan dikuatkuasa di database (Fasa 12 + Fasa 22):
 // manager & staff tidak boleh ubah, pakej Free baca sahaja. UI ini hanya menyusun paparan.
+import { inject } from './inject.js';
 import { $, esc, toast } from '../../app/js/ui.js';
 import { sb, session } from '../../app/js/session.js';
 import { t } from '../../app/js/i18n.js';
@@ -356,7 +357,7 @@ async function deleteCategory() {
 // ================= Pasang =================
 export function setupMenuEdit(c) {
   ctx = c;
-  document.body.insertAdjacentHTML('beforeend', `
+  inject('menu-edit', `
   <dialog id="menuEditDialog"><form id="meForm" class="stack" novalidate>
     <h2 id="meTitle"></h2>
     <label class="field"><span>${t('Name')}</span><input id="meName" maxlength="80" autocomplete="off" placeholder="${esc(t('e.g. Nasi Lemak Ayam'))}"></label>

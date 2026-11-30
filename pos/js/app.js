@@ -106,7 +106,7 @@ async function enter() {
   $('topOutlet').textContent = session.outlets.find(o => o.id === st.outletId)?.name || '';
   $('whoami').textContent = `${session.user.email} · ${session.outlets.find(o => o.id === st.outletId)?.name || ''}`;
   st.cart = newCart();
-  if (!menuEditReady) { setupMenuEdit({ st, reload: loadMenus, render: renderOrder }); setupModifiers({ st, reload: loadMenus, render: renderOrder }, canEdit()); setupShift({ st }); setupRefund(); menuEditReady = true; }
+  if (!menuEditReady) { setupDialogs(); setupShift({ st }); menuEditReady = true; }
   document.querySelector('[data-view="summary"]').hidden = !session.isManagerUp;   // tab Summary: manager ke atas
   $('editMenuBtn').hidden = !canEdit();
   await Promise.all([loadSettings(), loadMenus(), loadMethods(), loadShift(), loadDiscountSupport()]);
@@ -121,6 +121,12 @@ async function loadSettings() {
   st.settings = data || {};
 }
 let menuEditReady = false;
+// Dialog yang dibina melalui JS (Edit menu, pilih item, refund) membawa teks bahasa waktu dibina: bina semula bila bahasa bertukar.
+function setupDialogs() {
+  setupMenuEdit({ st, reload: loadMenus, render: renderOrder });
+  setupModifiers({ st, reload: loadMenus, render: renderOrder }, canEdit());
+  setupRefund();
+}
 async function loadMenus() {
   const [{ data, error }, cats] = await Promise.all([
     sb.from('menu_items').select('id,name,selling_price,category,available,sort_order')
@@ -801,7 +807,7 @@ $('moreBtn').onclick = () => {
   $('changeOutlet').hidden = session.outlets.length < 2;
   $('moreDialog').showModal();
 };
-document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { setLang(b.dataset.lang); renderThemeList(); $('moreDialog').close(); renderOrder(); paintPrinter(); if (st.view !== 'order') showView(st.view); });
+document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { setLang(b.dataset.lang); renderThemeList(); if (menuEditReady) setupDialogs(); $('moreDialog').close(); renderOrder(); paintPrinter(); if (st.view !== 'order') showView(st.view); });
 $('changeOutlet').onclick = () => { $('moreDialog').close(); pickedOutlet.set(''); pickOutlet(); };
 $('logout').onclick = async () => {
   if (!confirm(t('Log out from this tablet?'))) return;

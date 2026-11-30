@@ -2,6 +2,7 @@
 // Jumlah muktamad, semakan baki dan transaksi "Refund POS" dibuat oleh DATABASE (pos_refund_order).
 // Tablet hanya papar anggaran dan hantar ID item + kuantiti. ID refund dijana sekali setiap dialog
 // supaya tekan dua kali / line lemah tidak mencipta refund kedua.
+import { inject } from './inject.js';
 import { $, esc, toast } from '../../app/js/ui.js';
 import { sb, session } from '../../app/js/session.js';
 import { rm } from '../../app/js/format.js';
@@ -119,7 +120,7 @@ function slip(c, picks, res, reason) {
 }
 
 export function setupRefund() {
-  document.body.insertAdjacentHTML('beforeend', `
+  inject('refund', `
   <dialog id="refundDialog"><div class="stack">
     <h2 id="rfTitle"></h2>
     <p class="muted small" id="rfInfo"></p>
