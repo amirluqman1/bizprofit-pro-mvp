@@ -39,6 +39,8 @@ Dibina sebagai PWA (HTML, CSS, JavaScript) dengan Supabase. Sedia untuk SaaS (se
 | POS: order, bil terbuka, bayar | ✓ | Outlet sendiri | Outlet sendiri | Outlet sendiri |
 | POS: batal order dibayar / bil berisi | ✓ (wajib sebab) | Outlet sendiri (wajib sebab) | ✗ | ✗ |
 | POS: refund sebahagian (item + kuantiti) | ✓ (wajib sebab) | Outlet sendiri (wajib sebab) | ✗ | ✗ |
+| POS: lihat order di tab Today (Fasa 29, belum dijalankan) | ✓ semua | Outlet sendiri, semua | Outlet sendiri, hari ini | Order sendiri hari ini + bil terbuka |
+| POS: tab Summary (jualan ikut kategori/item/kaedah/staf) | ✓ | ✓ | ✓ | ✗ |
 | POS: tetapan, menu & modifier | ✓ | Outlet sendiri | ✗ (boleh tanda Habis di POS) | ✗ (boleh tanda Habis di POS) |
 
 Padam rekod gaji di Rekod akan membuka semula slip gaji (draf). Setiap ubah/padam transaksi direkod dalam log audit yang tidak boleh diubah.

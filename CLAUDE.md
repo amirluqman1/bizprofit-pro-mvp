@@ -76,7 +76,7 @@ Setiap kali ubah fail dalam `app/`:
   keluarkan sebagai ralat "HASIL UJIAN" supaya semuanya rollback.
 - Ujian mesti uji pengasingan antara syarikat (`business_id` lain) setiap kali ada table/policy baru.
 - Fasa 14 (off day, elaun/potongan tetap, advance ansuran) ada draf tapi **belum** di repo/database;
-  tunggu bahagian app siap dulu. Nombor fasa seterusnya: 29 (12b, 15–28 sudah digunakan).
+  tunggu bahagian app siap dulu. Nombor fasa seterusnya: 30 (12b, 15–29 sudah digunakan).
 - Tarikh fail tak ikut susunan nombor fasa (cth. `20261123_fasa15` sebelum `20261124_fasa13`). Fasa 12b,
   15, 16, 17 asalnya dari PR #25 dan dinamakan semula supaya tak bertembung dengan draf Fasa 14.
 - Sejarah migration dalam Supabase tak lengkap (ada yang dijalankan terus di SQL Editor). Untuk tahu
@@ -191,6 +191,11 @@ Dikemas kini 29 Nov 2026. Semua PR hingga #50 sudah di-merge.
   pemilih masih sokong. `pos_items_before_write` tetapkan nama + harga dari pilihan. Ujian tempatan 0 gagal.
   Aktif di production 29 Nov (migration dijalankan pengguna; disahkan: RLS + 6 policy, anon tiada akses, lajur `variant_id` + grant,
   `menu_item_id` pada kumpulan, indeks nama baru, constraint lama dibuang, trigger + fungsi baru).
+- **POS Summary & Today ikut masa bayar (30 Nov, terus ke `main`)**: tab Summary (4 pecahan jualan hari ini + jumlah) dan tab Today
+  tapis `paid_at`/`voided_at` waktu KL (bukan `order_date` = tarikh bil dibuka, yang tak sama dengan Rekod/shift). Tab Summary
+  hanya untuk manager ke atas (paparan sahaja). **Fasa 29 (`20261130_fasa29_staff_baca_order_sendiri.sql`) BELUM dijalankan di production**:
+  polisi `baca order pos` supaya staff nampak bil terbuka + order hari ini yang dia cipta/bayar/batal sahaja; manager semua hari ini.
+  Ujian tempatan 0 gagal (skema minimum tiruan production; ujian production belum dijalankan). Sebelum itu staff masih nampak semua order hari ini.
 - **Menu dikemas (28 Nov)**: kad akaun satu baris, Outlet & Akaun pengguna boleh dilipat, tajuk kumpulan Business/Tools/Settings.
 
 ### Perlu disahkan pengguna (belum diuji dengan login sebenar)
@@ -232,7 +237,7 @@ antara fasa; tanya soalan "Perlu ditanya" di awal setiap fasa). Item POS di bawa
    - Ujian Fasa 15 belum dijalankan; staging kosong; tiada CI untuk ujian DB.
    - Kod wang bercampur (`cents()` dalam pekerja.js, `sen()` dalam format.js, `Math.round(x*100)` di rekod.js).
    - `pekerja.js` besar (~900 baris): pertimbang pecahkan bahagian gaji.
-- Fasa 14 (off day, elaun/potongan tetap, advance ansuran): draf lama, belum di repo; nombor fasa seterusnya 29.
+- Fasa 14 (off day, elaun/potongan tetap, advance ansuran): draf lama, belum di repo; nombor fasa seterusnya 30.
 
 ### Nota kerja untuk sesi baru
 - Pengguna guna PHONE. Kotak pengesahan tool Supabase tak muncul di phone: beri SQL dalam blok kod (```sql) untuk
