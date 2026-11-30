@@ -147,6 +147,7 @@ function loadDrafts(menu) {
   vDraft = vs.map(v => ({ id: v.id, name: v.name, price: v.price.toFixed(2), available: v.available }));
   aDraft = (g?.options || []).map(o => ({ id: o.id, name: o.name, price: o.price.toFixed(2), available: o.available }));
   origV = vDraft.map(x => x.id); origA = aDraft.map(x => x.id);
+  $('meAddonOne').checked = g ? g.multi === false : false;   // add-on tak wajib; hidup = hanya satu boleh dipilih (multi=false)
 }
 const named = list => list.filter(x => x.name.trim());
 function paintLists() {
@@ -196,17 +197,21 @@ async function saveLists(menuId) {
   let err = await syncRows('menu_variants', vDraft, editingMenu ? origV : [], { menu_item_id: menuId });
   if (err) return err;
   let g = editingMenu ? st.menuAddonGroup.get(menuId) : null;
+  const one = $('meAddonOne').checked;
   if (!named(aDraft).length) {   // tiada add-on lagi: buang kumpulan (pilihan & lekatan ikut terpadam)
     if (g) { const { error } = await sb.from('menu_modifier_groups').delete().eq('id', g.id); if (error) return error; }
     return null;
   }
   if (!g) {
     const { data, error } = await sb.from('menu_modifier_groups')
-      .insert({ outlet_id: st.outletId, name: 'Add-on', multi: true, required: false, menu_item_id: menuId }).select('id').single();
+      .insert({ outlet_id: st.outletId, name: 'Add-on', multi: !one, required: false, menu_item_id: menuId }).select('id').single();
     if (error) return error;
     g = { id: data.id };
     const { error: e2 } = await sb.from('menu_modifier_links').insert({ menu_item_id: menuId, group_id: g.id });
     if (e2) return e2;
+  } else if (g.multi === one) {   // suis berubah: simpan (multi = boleh pilih banyak)
+    const { error } = await sb.from('menu_modifier_groups').update({ multi: !one }).eq('id', g.id);
+    if (error) return error;
   }
   return syncRows('menu_modifier_options', aDraft, editingMenu ? origA : [], { group_id: g.id });
 }
@@ -372,7 +377,9 @@ export function setupMenuEdit(c) {
         <div id="meVariants"></div><button type="button" class="btn ghost ed-add" data-addrow="v">${t('+ Add choice')}</button></div>
       <div class="ed-sec"><h3>${t('Add-ons')}</h3>
         <p class="muted small">${t('Extras customers can add, as many as they like. The receipt shows "+ Extra egg" under the item.')}</p>
-        <div id="meOwnAddons"></div><button type="button" class="btn ghost ed-add" data-addrow="a">${t('+ Add add-on')}</button></div>
+        <div id="meOwnAddons"></div><button type="button" class="btn ghost ed-add" data-addrow="a">${t('+ Add add-on')}</button>
+        <label class="check"><input type="checkbox" id="meAddonOne"> <span>${t('Customers can pick only one')}</span></label>
+        <p class="muted small">${t('Optional. Turn on for choices like Hot / Iced where only one makes sense.')}</p></div>
     </div>
     <details class="field" id="meModsBox" hidden><summary>${t('More options (shared, e.g. Ice level)')}</summary>
       <div id="meMods" class="mm-menus"></div>

@@ -248,6 +248,10 @@ Dikemas kini 30 Nov 2026. Fasa 29, 30, 31 aktif di production; Fasa 32 (diskaun 
   Dialog baharu yang dibina melalui JS: guna `inject()` dan daftar dalam `setupDialogs()`. Tukar bahasa di tab/app lain TIDAK terus sampai ke POS yang sedang terbuka (muat semula POS).
 - **POS Edit menu: kategori tak boleh ditambah di phone (30 Nov, laporan pengguna)**: dalam mod edit pil kategori `touch-action: none` (boleh diseret) jadi baris tak boleh digeser dan "+ Category" di hujung tersorok.
   Kini "+ Category" di DEPAN senarai, baris kategori di phone dilipat ke baris baru dalam mod edit, pil lebih kecil di tablet; chip bar atas `nowrap` + boleh lipat (☰ tak terpotong).
+- **POS Add-on "pilih satu sahaja" (30 Nov, laporan pengguna)**: "Pilih satu (harga penuh)" (`menu_variants`) WAJIB dipilih, dikuatkuasa di app DAN trigger `pos_items_before_write`
+  (menolak order jika menu ada pilihan tersedia tapi `variant_id` kosong). Pengguna mahu pilihan bebas tapi satu sahaja: Edit menu → bahagian Add-on ada suis "Customers can pick only one"
+  (`menu_modifier_groups.multi=false`, `required=false`; DB sedia tolak >1 pilihan untuk kumpulan `multi=false`), tanpa migration. Item sheet papar "Pilih satu (tak wajib)"; tekan pilihan lain
+  menggantikan, tekan semula membatalkan. Menjadikan variants tak wajib perlu migration (ubah trigger + `needV` di `modifiers.js`): belum, tunggu pengguna minta.
 - **Menu dikemas (28 Nov)**: kad akaun satu baris, Outlet & Akaun pengguna boleh dilipat, tajuk kumpulan Business/Tools/Settings.
 
 ### Perlu disahkan pengguna (belum diuji dengan login sebenar)

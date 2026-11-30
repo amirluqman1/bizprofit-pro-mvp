@@ -119,7 +119,7 @@ export function pickItem(st, menu) {
         (variants.length ? section(t('Choose one'), t('Required'), variants.map(v => card(`data-v="${esc(v.id)}"`, variant?.id === v.id, v.name, rm(v.price), !v.available)).join('')) : '')
         + shared.map(g => section(g.name, g.required ? t('Required') : g.multi ? t('Pick any') : t('Optional'),
             g.options.filter(o => o.available).map(o => card(`data-g="${esc(g.id)}" data-o="${esc(o.id)}"`, sel.has(o.id), o.name, o.price > 0 ? '+' + rm(o.price) : '')).join(''))).join('')
-        + (own || menuAddons.length ? section(t('Add-ons'), t('Pick any'),
+        + (own || menuAddons.length ? section(t('Add-ons'), own && !own.multi ? t('Pick one (optional)') : t('Pick any'),
             (own ? own.options.filter(o => o.available).map(o => card(`data-g="${esc(own.id)}" data-o="${esc(o.id)}"`, sel.has(o.id), o.name, '+' + rm(o.price))).join('') : '')
             + menuAddons.map(a => card(`data-a="${esc(a.id)}"`, addSel.has(a.id), a.name, '+' + rm(a.selling_price), !a.available)).join('')) : '');
       const base = variant ? sen(variant.price) : needV ? 0 : sen(menu.selling_price);
