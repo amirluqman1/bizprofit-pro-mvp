@@ -595,11 +595,12 @@ async function loadSummaryRows(query) {
   }
 }
 
-function salesSection(title, groups) {
-  return `<section><h2>${t(title)}</h2>
-    ${[...groups].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([label, amount]) =>
-      `<div class="row"><div class="main">${esc(label)}</div><span class="amt">${rm(amount / 100)}</span></div>`).join('')}
-  </section>`;
+// Penapis Summary: satu senarai pada satu masa (kategori / item / bayaran / staf).
+const SUMMARY_TABS = [['category', 'Category'], ['item', 'Item'], ['payment', 'Payment'], ['staff', 'Staff']];
+
+function salesList(groups) {
+  return [...groups].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([label, amount]) =>
+    `<div class="row"><div class="main">${esc(label)}</div><span class="amt">${rm(amount / 100)}</span></div>`).join('');
 }
 
 async function renderSummary() {
@@ -649,12 +650,22 @@ async function renderSummary() {
   }
 
   const totalSen = orders.reduce((a, o) => a + sen(o.total), 0);
-  box.innerHTML = `<div class="summary"><div><b>${rm(totalSen / 100)}</b><span>${t('{n} paid orders', { n: orders.length })}</span></div></div>
-    <p class="muted">${t('Sales before refunds')}</p>
-    ${salesSection('Sales by category', categories)}
-    ${salesSection('Sales by item', products)}
-    ${salesSection('Sales by payment method', methods)}
-    ${salesSection('Sales by staff', staff)}`;
+  const groups = { category: categories, item: products, payment: methods, staff };
+  const paint = () => {
+    const tab = groups[st.sumTab] ? st.sumTab : 'category';
+    box.innerHTML = `<div class="summary"><div><b>${rm(totalSen / 100)}</b><span>${t('{n} paid orders', { n: orders.length })}</span></div></div>
+      <div class="seg" role="tablist">${SUMMARY_TABS.map(([k, label]) =>
+        `<button type="button" role="tab" class="seg-opt ${k === tab ? 'on' : ''}" aria-selected="${k === tab}" data-sum="${k}">${t(label)}</button>`).join('')}</div>
+      <p class="muted">${t('Sales before refunds')}</p>
+      ${salesList(groups[tab])}`;
+  };
+  paint();
+  box.onclick = e => {
+    const b = e.target.closest('[data-sum]');
+    if (!b) return;
+    st.sumTab = b.dataset.sum;
+    paint();
+  };
 }
 
 async function renderToday() {

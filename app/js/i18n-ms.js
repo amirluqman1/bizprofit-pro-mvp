@@ -66,6 +66,7 @@ export const MS = {
   'Uncategorised': 'Tanpa kategori',
   'Sales before refunds': 'Jualan sebelum refund',
   'Sales by staff': 'Jualan ikut staf',
+  'Item': 'Item', 'Payment': 'Bayaran',
   'Sales by item': 'Jualan ikut item',
   'Sales by category': 'Jualan ikut kategori',
   'Unknown': 'Tidak diketahui',
