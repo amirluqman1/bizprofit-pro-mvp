@@ -95,6 +95,7 @@ async function enter() {
   $('whoami').textContent = `${session.user.email} · ${session.outlets.find(o => o.id === st.outletId)?.name || ''}`;
   st.cart = newCart();
   if (!menuEditReady) { setupMenuEdit({ st, reload: loadMenus, render: renderOrder }); setupModifiers({ st, reload: loadMenus, render: renderOrder }, canEdit()); setupShift({ st }); setupRefund(); menuEditReady = true; }
+  document.querySelector('[data-view="summary"]').hidden = !session.isManagerUp;   // tab Summary: manager ke atas
   $('editMenuBtn').hidden = !canEdit();
   await Promise.all([loadSettings(), loadMenus(), loadMethods(), loadShift()]);
   renderOrder();
@@ -127,6 +128,10 @@ async function loadMethods() {
 // ================= Navigasi =================
 document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => showView(b.dataset.view)));
 function showView(v) {
+  // Summary: manager ke atas sahaja (staff tak patut nampak jualan keseluruhan). Hanya paparan; data dilindungi RLS.
+  const canSummary = session.isManagerUp;
+  document.querySelector('[data-view="summary"]').hidden = !canSummary;
+  if (v === 'summary' && !canSummary) v = 'order';
   st.view = v;
   document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === v));
   $('viewOrder').hidden = v !== 'order';
