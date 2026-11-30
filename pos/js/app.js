@@ -577,50 +577,75 @@ async function renderBills() {
 
 // ================= Hari ini =================
 let summaryRequest = 0;
+
+async function loadSummaryRows(query) {
+  const rows = [];
+  const ordered = query.order('id');
+  const pageSize = 1000;
+  for (let start = 0; ; start += pageSize) {
+    const { data, error } = await ordered.range(start, start + pageSize - 1);
+    if (error) return null;
+    rows.push(...data);
+    if (data.length < pageSize) return rows;
+  }
+}
+
+function salesSection(title, groups) {
+  return `<section><h2>${t(title)}</h2>
+    ${[...groups].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([label, amount]) =>
+      `<div class="row"><div class="main">${esc(label)}</div><span class="amt">${rm(amount / 100)}</span></div>`).join('')}
+  </section>`;
+}
+
 async function renderSummary() {
   const request = ++summaryRequest;
   const box = $('viewSummary');
   const outlet = st.outletId;
   const today = todayKL();
-  const pageSize = 100;
-  const byMethod = new Map();
-  let gross = 0, count = 0, refunded = 0;
-  let showRefunds = session.isAdminUp;
-
   box.innerHTML = `<div class="empty">${t('Loading…')}</div>`;
-  while (true) {
-    const { data, error } = await sb.from('pos_orders').select('id,total,payment_method')
-      .eq('outlet_id', outlet).eq('order_date', today).eq('status', 'dibayar')
-      .order('id').range(count, count + pageSize - 1);
-    if (request !== summaryRequest || st.outletId !== outlet || st.view !== 'summary') return;
-    if (error) {
-      box.innerHTML = `<div class="empty" role="alert">${t('Could not load summary')}</div>`;
-      return;
-    }
-    for (const order of data) {
-      const amount = sen(order.total);
-      gross += amount;
-      const method = order.payment_method || '';
-      byMethod.set(method, (byMethod.get(method) || 0) + amount);
-    }
-    if (showRefunds && data.length) {
-      const refunds = await refundTotals(data.map(o => o.id));
-      if (refunds) refunded += [...refunds.values()].reduce((sum, amount) => sum + amount, 0);
-      else showRefunds = false;
-    }
-    count += data.length;
-    if (data.length < pageSize) break;
-  }
+
+  const [orders, items, members] = await Promise.all([
+    loadSummaryRows(sb.from('pos_orders').select('id,total,payment_method,paid_by')
+      .eq('outlet_id', outlet).eq('order_date', today).eq('status', 'dibayar')),
+    loadSummaryRows(sb.from('pos_order_items')
+      .select('id,name,line_total,menu_items(category),pos_orders!inner(id)')
+      .eq('pos_orders.outlet_id', outlet).eq('pos_orders.order_date', today)
+      .eq('pos_orders.status', 'dibayar').is('removed_at', null)),
+    session.isAdminUp ? sb.rpc('list_members') : null,
+  ]);
   if (request !== summaryRequest || st.outletId !== outlet || st.view !== 'summary') return;
-  box.innerHTML = `<div class="summary">
-      <div><b>${rm(gross / 100)}</b><span>${t('Gross sales')}</span></div>
-      <div><b>${count}</b><span>${t('Paid orders')}</span></div>
-      ${showRefunds ? `<div><b>${rm(refunded / 100)}</b><span>${t('Refunds')}</span></div>
-        <div><b>${rm((gross - refunded) / 100)}</b><span>${t('Net sales')}</span></div>` : ''}
-    </div>
-    ${byMethod.size ? `<h2>${t('Payment breakdown')}</h2><div class="summary">
-      ${[...byMethod].map(([method, amount]) => `<div><b>${rm(amount / 100)}</b><span>${esc(method || t('Unknown'))}</span></div>`).join('')}
-    </div>` : `<div class="empty">${t('No orders yet today.')}</div>`}`;
+  if (!orders || !items) {
+    box.innerHTML = `<div class="empty" role="alert">${t('Could not load summary')}</div>`;
+    return;
+  }
+  if (!orders.length) {
+    box.innerHTML = `<div class="empty">${t('No orders yet today.')}</div>`;
+    return;
+  }
+
+  const categories = new Map(), products = new Map(), methods = new Map(), staff = new Map();
+  const names = new Map((members?.data || []).map(member => [member.user_id, member.email]));
+  if (session.user?.id && session.user.email) names.set(session.user.id, session.user.email);
+  const add = (groups, key, amount) => groups.set(key, (groups.get(key) || 0) + sen(amount));
+  let unnamedStaff = 0;
+  for (const order of orders) {
+    const cashier = order.paid_by;
+    if (cashier && !names.get(cashier)) names.set(cashier, t('Staff {n}', { n: ++unnamedStaff }));
+    add(methods, order.payment_method || t('Unknown'), order.total);
+    add(staff, names.get(cashier) || t('Unknown'), order.total);
+  }
+  const paidIds = new Set(orders.map(order => order.id));
+  for (const item of items) {
+    if (!paidIds.has(item.pos_orders.id)) continue;
+    add(categories, item.menu_items?.category?.trim() || t('Uncategorised'), item.line_total);
+    add(products, item.name, item.line_total);
+  }
+
+  box.innerHTML = `<p class="muted">${t('Sales before refunds')}</p>
+    ${salesSection('Sales by category', categories)}
+    ${salesSection('Sales by item', products)}
+    ${salesSection('Sales by payment method', methods)}
+    ${salesSection('Sales by staff', staff)}`;
 }
 
 async function renderToday() {
