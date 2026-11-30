@@ -3,7 +3,7 @@
 // App ini hanya papar anggaran dan menghantar menu + kuantiti.
 import { $, esc, toast, store } from '../../app/js/ui.js';
 import { sb, session, loadAccount, NO_PROFILE } from '../../app/js/session.js';
-import { rm } from '../../app/js/format.js';
+import { rm, todayKL } from '../../app/js/format.js';
 import { t, getLang, setLang, applyStatic, locale } from '../../app/js/i18n.js';
 import * as printer from './printer.js';
 import { setupShift, loadShift, needsShift, renderShiftToday } from './shift.js';
@@ -132,9 +132,11 @@ function showView(v) {
   $('viewOrder').hidden = v !== 'order';
   $('viewBills').hidden = v !== 'bills';
   $('viewToday').hidden = v !== 'today';
+  $('viewSummary').hidden = v !== 'summary';
   $('shiftGate').hidden = v !== 'order' || !needsShift();
   if (v === 'bills') renderBills();
   if (v === 'today') renderToday();
+  if (v === 'summary') renderSummary();
 }
 
 // ================= Menu & troli =================
@@ -574,10 +576,57 @@ async function renderBills() {
 }
 
 // ================= Hari ini =================
+let summaryRequest = 0;
+async function renderSummary() {
+  const request = ++summaryRequest;
+  const box = $('viewSummary');
+  const outlet = st.outletId;
+  const today = todayKL();
+  const pageSize = 100;
+  const byMethod = new Map();
+  let gross = 0, count = 0, refunded = 0;
+  let showRefunds = session.isAdminUp;
+
+  box.innerHTML = `<div class="empty">${t('Loading…')}</div>`;
+  while (true) {
+    const { data, error } = await sb.from('pos_orders').select('id,total,payment_method')
+      .eq('outlet_id', outlet).eq('order_date', today).eq('status', 'dibayar')
+      .order('id').range(count, count + pageSize - 1);
+    if (request !== summaryRequest || st.outletId !== outlet || st.view !== 'summary') return;
+    if (error) {
+      box.innerHTML = `<div class="empty" role="alert">${t('Could not load summary')}</div>`;
+      return;
+    }
+    for (const order of data) {
+      const amount = sen(order.total);
+      gross += amount;
+      const method = order.payment_method || '';
+      byMethod.set(method, (byMethod.get(method) || 0) + amount);
+    }
+    if (showRefunds && data.length) {
+      const refunds = await refundTotals(data.map(o => o.id));
+      if (refunds) refunded += [...refunds.values()].reduce((sum, amount) => sum + amount, 0);
+      else showRefunds = false;
+    }
+    count += data.length;
+    if (data.length < pageSize) break;
+  }
+  if (request !== summaryRequest || st.outletId !== outlet || st.view !== 'summary') return;
+  box.innerHTML = `<div class="summary">
+      <div><b>${rm(gross / 100)}</b><span>${t('Gross sales')}</span></div>
+      <div><b>${count}</b><span>${t('Paid orders')}</span></div>
+      ${showRefunds ? `<div><b>${rm(refunded / 100)}</b><span>${t('Refunds')}</span></div>
+        <div><b>${rm((gross - refunded) / 100)}</b><span>${t('Net sales')}</span></div>` : ''}
+    </div>
+    ${byMethod.size ? `<h2>${t('Payment breakdown')}</h2><div class="summary">
+      ${[...byMethod].map(([method, amount]) => `<div><b>${rm(amount / 100)}</b><span>${esc(method || t('Unknown'))}</span></div>`).join('')}
+    </div>` : `<div class="empty">${t('No orders yet today.')}</div>`}`;
+}
+
 async function renderToday() {
   const box = $('viewToday');
   box.innerHTML = `<div class="empty">${t('Loading…')}</div>`;
-  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Kuala_Lumpur' });
+  const today = todayKL();
   const { data: orders, error } = await sb.from('pos_orders').select('*').eq('outlet_id', st.outletId).eq('order_date', today).neq('status', 'terbuka').order('created_at', { ascending: false });
   if (error) { box.innerHTML = `<div class="empty">${t('Could not load orders.')}</div>`; return; }
   const paid = orders.filter(o => o.status === 'dibayar');
