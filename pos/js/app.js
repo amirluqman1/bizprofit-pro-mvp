@@ -3,7 +3,7 @@
 // App ini hanya papar anggaran dan menghantar menu + kuantiti.
 import { $, esc, toast, store } from '../../app/js/ui.js';
 import { sb, session, loadAccount, NO_PROFILE } from '../../app/js/session.js';
-import { rm } from '../../app/js/format.js';
+import { rm, todayKL } from '../../app/js/format.js';
 import { t, getLang, setLang, applyStatic, locale } from '../../app/js/i18n.js';
 import * as printer from './printer.js';
 import { setupShift, loadShift, needsShift, renderShiftToday } from './shift.js';
@@ -132,9 +132,11 @@ function showView(v) {
   $('viewOrder').hidden = v !== 'order';
   $('viewBills').hidden = v !== 'bills';
   $('viewToday').hidden = v !== 'today';
+  $('viewSummary').hidden = v !== 'summary';
   $('shiftGate').hidden = v !== 'order' || !needsShift();
   if (v === 'bills') renderBills();
   if (v === 'today') renderToday();
+  if (v === 'summary') renderSummary();
 }
 
 // ================= Menu & troli =================
@@ -433,10 +435,13 @@ async function fetchReceipt(orderId) {
 
 // ================= Resit (ESC/POS) =================
 const W = printer.WIDTH;
-function itemLines(p, left, right) {
-  const room = W - right.length - 1;
-  const parts = printer.wrap(left, room);
-  parts.forEach((s, i) => p.text(i === parts.length - 1 ? printer.lr(s, right) : s));
+const receiptAmount = n => rm(n).replace('RM ', 'RM').replace('−', '-');
+
+function itemLines(p, name, amount, indent = '') {
+  const parts = printer.wrap(name, Math.min(W - 3, W - indent.length - (amount ? amount.length + 1 : 0)));
+  const first = indent + (parts[0] || '');
+  p.text(amount ? printer.lr(first, amount) : first);
+  parts.slice(1).forEach(line => p.text('   ' + line));
 }
 function receiptBytes({ order, items }, { drawer = false } = {}) {
   const outlet = session.outlets.find(o => o.id === order.outlet_id) || {};
@@ -445,25 +450,39 @@ function receiptBytes({ order, items }, { drawer = false } = {}) {
   if (drawer) p.drawer();          // laci terbuka semasa resit dicetak (cetak semula: tidak)
   p.align('center');
   p.bold(true).size(1, 2); printer.wrap(company).forEach(l => p.text(l)); p.size(1, 1).bold(false);
-  if (outlet.name && outlet.name !== company) p.text(outlet.name);
-  if (outlet.company_reg_no) p.text(outlet.company_reg_no);
+  if (outlet.name && outlet.name !== company) printer.wrap(outlet.name).forEach(l => p.text(l));
+  if (outlet.company_reg_no) printer.wrap(outlet.company_reg_no).forEach(l => p.text(l));
   if (st.settings.receipt_header) st.settings.receipt_header.split('\n').forEach(r => printer.wrap(r).forEach(l => p.text(l)));
-  if (order.order_no) { p.feed(1).bold(true).size(2, 2).text('#' + order.order_no).size(1, 1).bold(false); }
+  const number = order.order_no ? '#' + order.order_no : '';
+  const date = new Date(order.paid_at || order.created_at);
+  const stamp = date.toLocaleDateString('en-GB', { timeZone: 'Asia/Kuala_Lumpur' })
+    + ' ' + date.toLocaleTimeString('en-GB', { timeZone: 'Asia/Kuala_Lumpur', hour12: false, hour: '2-digit', minute: '2-digit' });
   const tags = [order.order_type === 'bungkus' ? t('Takeaway') : t('Dine in'), order.table_no ? `${t('Table')} ${order.table_no}` : '', order.label || ''].filter(Boolean).join(' / ');
-  p.text(tags);
-  p.text(new Date(order.paid_at || order.created_at).toLocaleString('en-GB', { timeZone: 'Asia/Kuala_Lumpur', hour12: false }));
-  p.align('left').line();
+  p.feed(1).align('left').bold(true);
+  if (number && number.length + stamp.length + 1 <= W) {
+    p.text(printer.lr(number, stamp));
+  } else {
+    printer.wrap(number).forEach(l => p.text(l));
+    p.text(stamp);
+  }
+  p.bold(false);
+  printer.wrap(tags).forEach(l => p.text(l));
+  p.line();
   nested(items, 'parent_item_id').forEach(it => {
-    const mods = it.modifiers || [], amt = n => rm(n).replace('RM ', '');
-    itemLines(p, it.parent_item_id ? `  + ${it.name}` : `${it.qty} x ${it.name}`, amt(mods.length ? Number(it.unit_price) * it.qty : it.line_total));
-    mods.forEach(md => itemLines(p, `  + ${md.name}`, Number(md.price) > 0 ? amt(Number(md.price) * it.qty) : ''));
-    if (it.note) printer.wrap('  * ' + it.note).forEach(l => p.text(l));
+    const mods = it.modifiers || [];
+    const amount = receiptAmount(mods.length ? Number(it.unit_price) * it.qty : it.line_total);
+    const qtyName = `${it.qty}x ${it.name}`;
+    itemLines(p, it.parent_item_id && Number(it.qty) === 1 ? it.name : qtyName, amount, it.parent_item_id ? '  + ' : '');
+    if (Number(it.qty) > 1) p.text(`   ${it.qty} x ${receiptAmount(it.unit_price)}`);
+    mods.forEach(md => itemLines(p, md.name, Number(md.price) > 0 ? receiptAmount(Number(md.price) * it.qty) : '', '  + '));
+    if (it.note) itemLines(p, it.note, '', '  * ');
   });
-  p.line().bold(true).text(printer.lr(t('TOTAL'), rm(order.total))).bold(false);
-  p.text(printer.lr(order.payment_method || '', rm(order.cash_received ?? order.total)));
-  if (order.change_amount != null) p.text(printer.lr(t('Change'), rm(order.change_amount)));
+  p.line().bold(true).size(1, 2).text(printer.lr(t('TOTAL'), receiptAmount(order.total))).size(1, 1).bold(false);
+  p.text(printer.lr(t(order.payment_method || ''), receiptAmount(order.cash_received ?? order.total)));
+  if (order.change_amount != null) p.text(printer.lr(t('Change'), receiptAmount(order.change_amount)));
   p.line().align('center');
-  if (st.settings.receipt_footer) st.settings.receipt_footer.split('\n').forEach(r => printer.wrap(r).forEach(l => p.text(l)));
+  const footer = st.settings.receipt_footer?.trim() || (getLang() === 'ms' ? 'Terima kasih!' : 'Thank you!');
+  footer.split('\n').forEach(r => printer.wrap(r).forEach(l => p.text(l)));
   p.text(`Ref ${order.id.slice(0, 8).toUpperCase()}`);
   return p.feed(4).cut().bytes();
 }
@@ -557,10 +576,57 @@ async function renderBills() {
 }
 
 // ================= Hari ini =================
+let summaryRequest = 0;
+async function renderSummary() {
+  const request = ++summaryRequest;
+  const box = $('viewSummary');
+  const outlet = st.outletId;
+  const today = todayKL();
+  const pageSize = 100;
+  const byMethod = new Map();
+  let gross = 0, count = 0, refunded = 0;
+  let showRefunds = session.isAdminUp;
+
+  box.innerHTML = `<div class="empty">${t('Loading…')}</div>`;
+  while (true) {
+    const { data, error } = await sb.from('pos_orders').select('id,total,payment_method')
+      .eq('outlet_id', outlet).eq('order_date', today).eq('status', 'dibayar')
+      .order('id').range(count, count + pageSize - 1);
+    if (request !== summaryRequest || st.outletId !== outlet || st.view !== 'summary') return;
+    if (error) {
+      box.innerHTML = `<div class="empty" role="alert">${t('Could not load summary')}</div>`;
+      return;
+    }
+    for (const order of data) {
+      const amount = sen(order.total);
+      gross += amount;
+      const method = order.payment_method || '';
+      byMethod.set(method, (byMethod.get(method) || 0) + amount);
+    }
+    if (showRefunds && data.length) {
+      const refunds = await refundTotals(data.map(o => o.id));
+      if (refunds) refunded += [...refunds.values()].reduce((sum, amount) => sum + amount, 0);
+      else showRefunds = false;
+    }
+    count += data.length;
+    if (data.length < pageSize) break;
+  }
+  if (request !== summaryRequest || st.outletId !== outlet || st.view !== 'summary') return;
+  box.innerHTML = `<div class="summary">
+      <div><b>${rm(gross / 100)}</b><span>${t('Gross sales')}</span></div>
+      <div><b>${count}</b><span>${t('Paid orders')}</span></div>
+      ${showRefunds ? `<div><b>${rm(refunded / 100)}</b><span>${t('Refunds')}</span></div>
+        <div><b>${rm((gross - refunded) / 100)}</b><span>${t('Net sales')}</span></div>` : ''}
+    </div>
+    ${byMethod.size ? `<h2>${t('Payment breakdown')}</h2><div class="summary">
+      ${[...byMethod].map(([method, amount]) => `<div><b>${rm(amount / 100)}</b><span>${esc(method || t('Unknown'))}</span></div>`).join('')}
+    </div>` : `<div class="empty">${t('No orders yet today.')}</div>`}`;
+}
+
 async function renderToday() {
   const box = $('viewToday');
   box.innerHTML = `<div class="empty">${t('Loading…')}</div>`;
-  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Kuala_Lumpur' });
+  const today = todayKL();
   const { data: orders, error } = await sb.from('pos_orders').select('*').eq('outlet_id', st.outletId).eq('order_date', today).neq('status', 'terbuka').order('created_at', { ascending: false });
   if (error) { box.innerHTML = `<div class="empty">${t('Could not load orders.')}</div>`; return; }
   const paid = orders.filter(o => o.status === 'dibayar');
