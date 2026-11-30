@@ -76,7 +76,7 @@ Setiap kali ubah fail dalam `app/`:
   keluarkan sebagai ralat "HASIL UJIAN" supaya semuanya rollback.
 - Ujian mesti uji pengasingan antara syarikat (`business_id` lain) setiap kali ada table/policy baru.
 - Fasa 14 (off day, elaun/potongan tetap, advance ansuran) ada draf tapi **belum** di repo/database;
-  tunggu bahagian app siap dulu. Nombor fasa seterusnya: 32 (12b, 15–31 sudah digunakan).
+  tunggu bahagian app siap dulu. Nombor fasa seterusnya: 33 (12b, 15–32 sudah digunakan).
 - Tarikh fail tak ikut susunan nombor fasa (cth. `20261123_fasa15` sebelum `20261124_fasa13`). Fasa 12b,
   15, 16, 17 asalnya dari PR #25 dan dinamakan semula supaya tak bertembung dengan draf Fasa 14.
 - Sejarah migration dalam Supabase tak lengkap (ada yang dijalankan terus di SQL Editor). Untuk tahu
@@ -86,6 +86,13 @@ Setiap kali ubah fail dalam `app/`:
   dalam container. Tarik STRUKTUR sahaja dari production (baca: `pg_get_functiondef`, `pg_get_constraintdef`,
   `pg_policies`, `pg_get_triggerdef`, kolum + grant), stub `auth.uid()`/`auth.users`/peranan `anon`,`authenticated`,
   isi data palsu, kemudian jalankan migration + ujian. Jangan simpan dump dalam repo.
+- **Bina DB ujian tempatan dari repo (terbukti 30 Nov, tanpa dump production)**: Postgres 16 (`/usr/lib/postgresql/16/bin`, jalankan sebagai user `postgres`,
+  data di luar scratchpad cth. `/var/tmp`). Ulang SEMUA `supabase/migrations/*.sql` ikut nama fail, di atas stub `auth` (users, `uid()`, `role()`, `jwt()`), stub `storage`
+  (`buckets`, `objects`, `foldername`), skema `extensions` (`gen_random_bytes`), peranan `anon`/`authenticated`, dan jadual asas MVP yang TIADA dalam repo
+  (`outlets`, `staff_profiles`, `categories`, `payment_methods`, `transactions`, `inventory_items`, `inventory_stock_logs` ikut struktur sebelum Fasa 0 + polisi
+  `baca transaksi outlet sendiri`, `inventory_read_access`, `inventory_logs_read_access`, fungsi `is_owner()`, trigger inventori palsu). Fasa 0 perlukan nama constraint
+  asal (`categories_name_key`, dll). Sahkan harness dulu dengan menjalankan ujian Fasa 30/31 (mesti 0 gagal), kemudian migration baharu + ujian + ujian mutasi.
+  Nama constraint auto: `add column x ... check (...)` bernama `<table>_<kolum>_check`, jangan namakan constraint lain sama.
 - Jalankan ujian melalui `execute_sql`: hasil keluar sebagai "error" `HASIL UJIAN (n gagal)`, itu normal.
   Data ujian tak boleh guna syarikat B tanpa kategori & kaedah bayaran (FK), dan `created_by` wajib.
 - Tool Supabase (apply migration / SQL yang ubah data) minta pengesahan pengguna dalam app. Di app phone
@@ -119,7 +126,7 @@ Setiap kali ubah fail dalam `app/`:
 - Satu commit satu perubahan yang logik.
 
 ## Status semasa (kemas kini atau buang bahagian ini bila selesai)
-Dikemas kini 30 Nov 2026. Fasa 29, 30, 31 aktif di production; kerja POS/kategori terus ke `main` (tanpa PR). Ujian SQL production Fasa 30 & 31 dijalankan 30 Nov: 0 gagal kedua-duanya (rollback disahkan bersih).
+Dikemas kini 30 Nov 2026. Fasa 29, 30, 31 aktif di production; Fasa 32 (diskaun POS) siap tapi BELUM dijalankan di production; kerja POS/kategori terus ke `main` (tanpa PR). Ujian SQL production Fasa 30 & 31 dijalankan 30 Nov: 0 gagal kedua-duanya (rollback disahkan bersih).
 
 ### Sudah siap & aktif di production
 - **Gaji (PR #41, Fasa 18)**: gaji bulanan pro-rata ikut hari kalendar (sebulan penuh = gaji penuh; "Minggu ini"
@@ -213,11 +220,23 @@ Dikemas kini 30 Nov 2026. Fasa 29, 30, 31 aktif di production; kerja POS/kategor
   dalam `category_locked()` DAN `LOCKED_*` di kategori.js, ubah kedua-dua). Masuk/Keluar tak boleh ditukar. Cache senarai kategori Rekod/Laporan
   dikosongkan melalui event `bp:categories`. App tahan DB lama (lajur `active` dicuba dulu, jatuh balik). Ujian tempatan 0 gagal (+ mutasi 4 gagal).
   **Aktif di production 30 Nov** (`20261130_fasa31_urus_kategori.sql`, dijalankan pengguna; disahkan: lajur `active`, FK `ON UPDATE CASCADE`, 6 fungsi `category_*`/`can_manage_categories` (anon tiada akses), `category_audit`, grant tulis `categories` = tiada; ujian production 30 Nov: 0 gagal; 27 kategori sedia ada, semua aktif).
+- **Fasa 32: Diskaun POS ikut bil (30 Nov, keputusan pengguna)**: satu diskaun setiap bil, RM atau %, semua staf boleh beri tetapi SEBAB WAJIB (maks 100 aksara) dan
+  siapa yang beri direkod; tiada had peratus untuk staf; Rekod kekal satu transaksi jumlah bersih (keterangan tambah " · Diskaun RM x"). `pos_orders` tambah
+  `subtotal`, `discount_type` ('rm'/'peratus'), `discount_value`, `discount_amount`, `discount_reason`, `discount_by` (tiada grant tulis; hanya `pos_pay_order` mengisi).
+  `pos_pay_order(order, kaedah, tunai, jenis, nilai, sebab)` (3 parameter lama masih jalan): DB kira `total = subtotal - diskaun`; diskaun mesti > 0 dan < subtotal
+  (bil percuma = batalkan bil). Peratus dibundar ke sen (separuh ke atas), `floor((2*sub*v+10000)/20000)` dalam sen di tablet = `round()` di DB. **Refund bil berdiskaun
+  ikut KADAR** (jumlah dibayar / subtotal, bukan harga penuh item) dan refund yang menghabiskan semua item menutup baki tepat (jumlah refund = jumlah dibayar, 0 sen
+  tertinggal); anggaran di `refund.js` mesti sama dengan `pos_refund_order`. Jangkaan laci / `pos_void_order` tak berubah (guna `total` yang sudah bersih).
+  App: butang "+ Discount" di skrin bayar (`#discBox`), resit tambah Subtotal + Discount, Today papar diskaun + sebab, Today/Summary ada kotak "Discounts given".
+  App tahan DB lama (`st.hasDiscount`; butang disembunyi dan tiada parameter diskaun dihantar sebelum migration). Kaedah ujian migration baharu (lihat bawah):
+  `supabase/tests/20261130_fasa32_ujian.sql` 0 gagal tempatan (+ ujian mutasi: 5 daripada 7 mutasi ditangkap terus; 2 lagi (sebab wajib, diskaun >= bil) dilindungi dua lapis, kekangan DB menolak walaupun fungsi dilumpuhkan, dan ujian menangkap bila kedua-dua lapis dibuang), UI Playwright 47/47.
+  **Belum dijalankan di production** (`20261130_fasa32_diskaun_pos.sql` perlu izin pengguna; kemudian jalankan ujian). Belum ada: laporan shift tak papar jumlah diskaun, caj servis / SST.
 - **Menu dikemas (28 Nov)**: kad akaun satu baris, Outlet & Akaun pengguna boleh dilipat, tajuk kumpulan Business/Tools/Settings.
 
 ### Perlu disahkan pengguna (belum diuji dengan login sebenar)
 - Fasa 31 (selepas dijalankan): Menu → Categories: tambah 'Kopi', tukar nama satu kategori yang dah dipakai (semak Rekod lama ikut nama baru), sembunyi (hilang dari Key In), padam yang tak dipakai; kategori POS/Gaji dikunci.
 - POS Fasa 30 (selepas dijalankan): bayar order, Rekod TIADA jualan; tutup shift, Rekod ada satu transaksi setiap order + cash out; refund sebelum tutup (jumlah bersih), tutup paksa oleh owner/admin.
+- POS Fasa 32 (selepas dijalankan): bayar bil dengan diskaun RM dan % (sebab wajib), semak resit tercetak (Subtotal, Discount, TOTAL), Today papar diskaun, tutup shift lalu semak Rekod (jumlah bersih + nota "Diskaun RM x"), refund satu item bil berdiskaun (jumlah ikut kadar), laci tunai betul.
 - POS Fasa 29: dua akaun staff (S1 bayar, S2 tak nampak order S1 di Today), manager nampak semua + tab Summary, bil dibuka semalam & dibayar hari ini muncul.
 - POS Fasa 28: setup Nasi Lemak (pilihan + add-on) di Edit menu, order melalui skrin penuh, semak resit & slip dapur.
 - POS modifier & refund: buat kumpulan wajib + extra, order & semak resit/slip dapur; refund tunai (laci terbuka, "Refund POS" di Rekod,
@@ -246,7 +265,7 @@ antara fasa; tanya soalan "Perlu ditanya" di awal setiap fasa). Item POS di bawa
    `pos/`, menu disimpan, order beratur dalam IndexedDB, hantar semula guna ID sama (DB dah sedia: upsert
    ignoreDuplicates + `pos_pay_order` idempotent).
 5. **Had pakej POS**: pengguna kata tunggu SaaS lengkap. Nota: `menu_items` tambah/ubah dikunci Pro ke atas (Fasa 12).
-6. POS kemudian: diskaun / caj servis / SST, skrin dapur (tablet kedua, ganti slip dapur), PIN tukar staf,
+6. POS kemudian: caj servis / SST (diskaun siap Fasa 32), skrin dapur (tablet kedua, ganti slip dapur), PIN tukar staf,
    tolak stok automatik ikut `menu_ingredients`, e-Invois (bawah RM3 juta setahun dikecualikan mulai
    1 Sep 2026 menurut sumber sekunder; sahkan di laman LHDN).
 7. **Baki kritik app (dari audit 26 Nov)**:
@@ -257,7 +276,7 @@ antara fasa; tanya soalan "Perlu ditanya" di awal setiap fasa). Item POS di bawa
    - Ujian Fasa 15 belum dijalankan; staging kosong; tiada CI untuk ujian DB.
    - Kod wang bercampur (`cents()` dalam pekerja.js, `sen()` dalam format.js, `Math.round(x*100)` di rekod.js).
    - `pekerja.js` besar (~900 baris): pertimbang pecahkan bahagian gaji.
-- Fasa 14 (off day, elaun/potongan tetap, advance ansuran): draf lama, belum di repo; nombor fasa seterusnya 32.
+- Fasa 14 (off day, elaun/potongan tetap, advance ansuran): draf lama, belum di repo; nombor fasa seterusnya 33.
 
 ### Nota kerja untuk sesi baru
 - Pengguna guna PHONE. Kotak pengesahan tool Supabase tak muncul di phone: beri SQL dalam blok kod (```sql) untuk

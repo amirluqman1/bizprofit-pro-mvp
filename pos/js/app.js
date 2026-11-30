@@ -97,7 +97,7 @@ async function enter() {
   if (!menuEditReady) { setupMenuEdit({ st, reload: loadMenus, render: renderOrder }); setupModifiers({ st, reload: loadMenus, render: renderOrder }, canEdit()); setupShift({ st }); setupRefund(); menuEditReady = true; }
   document.querySelector('[data-view="summary"]').hidden = !session.isManagerUp;   // tab Summary: manager ke atas
   $('editMenuBtn').hidden = !canEdit();
-  await Promise.all([loadSettings(), loadMenus(), loadMethods(), loadShift()]);
+  await Promise.all([loadSettings(), loadMenus(), loadMethods(), loadShift(), loadDiscountSupport()]);
   renderOrder();
   refreshOpenCount();
   printer.reconnect().then(paintPrinter);
@@ -118,6 +118,11 @@ async function loadMenus() {
   st.menus = data || [];
   st.categories = cats.error ? [] : (cats.data || []);   // sebelum Fasa 22: tiada warna/susunan kategori
   await loadModifiers(st);                                // sebelum Fasa 25: tiada modifier
+}
+// Fasa 32 (diskaun): lajur pos_orders.discount_amount wujud? Kalau belum, butang diskaun disembunyi.
+async function loadDiscountSupport() {
+  const { error } = await sb.from('pos_orders').select('discount_amount').limit(1);
+  st.hasDiscount = !error;
 }
 async function loadMethods() {
   const { data } = await sb.from('payment_methods').select('name').order('name');
@@ -369,17 +374,46 @@ $('voidBill').onclick = async () => {
 
 // ================= Bayar =================
 let payMethod = null;
+// Diskaun bil (Fasa 32). Tablet hanya anggar untuk paparan; DATABASE mengira jumlah muktamad (pos_pay_order).
+const disc = { on: false, type: 'rm' };
 $('payBtn').onclick = () => {
   if (!activeLines().length) return;
   payMethod = st.methods[0] || null;
-  $('payTotal').textContent = rm(cartTotalSen() / 100);
+  Object.assign(disc, { on: false, type: 'rm' });
+  $('discValue').value = ''; $('discReason').value = '';
+  $('discBox').hidden = !st.hasDiscount;
+  $('discForm').hidden = true; $('discToggle').hidden = false;
   $('payMethods').innerHTML = st.methods.map(m => `<button type="button" data-method="${esc(m)}">${esc(m)}</button>`).join('');
   $('cashIn').value = '';
   paintPay();
   $('payDialog').showModal();
 };
+
+// Anggaran diskaun dalam sen (integer, bundar separuh ke atas, sama dengan round() database).
+// { sen, ok, msg }: ok = sah untuk dihantar; msg = sebab tak sah (kosong kalau belum diisi).
+function discountCalc(subSen) {
+  if (!disc.on) return { sen: 0, ok: true, msg: '' };
+  const v = Math.round(Number($('discValue').value) * 100);            // nilai dalam 1/100 (sen atau 1/100 %)
+  if (!(v > 0)) return { sen: 0, ok: false, msg: '' };
+  if (disc.type === 'peratus' && v > 10000) return { sen: 0, ok: false, msg: t('Discount cannot be more than 100%') };
+  const d = disc.type === 'rm' ? v : Math.floor((2 * subSen * v + 10000) / 20000);
+  if (d <= 0) return { sen: 0, ok: false, msg: t('Discount is too small') };
+  if (d >= subSen) return { sen: 0, ok: false, msg: t('Discount must be less than the bill') };
+  if (!$('discReason').value.trim()) return { sen: d, ok: false, msg: '' };
+  return { sen: d, ok: true, msg: '' };
+}
+
 function paintPay() {
-  const total = cartTotalSen();
+  const sub = cartTotalSen();
+  const dc = discountCalc(sub);
+  const total = sub - dc.sen;
+  $('payTotal').textContent = rm(total / 100);
+  $('discToggle').hidden = disc.on;
+  $('discValueLabel').textContent = disc.type === 'rm' ? t('Discount (RM)') : t('Discount (%)');
+  document.querySelectorAll('[data-dtype]').forEach(b => { b.classList.toggle('on', b.dataset.dtype === disc.type); b.setAttribute('aria-selected', b.dataset.dtype === disc.type); });
+  $('discSum').innerHTML = disc.on
+    ? `<div><span>${t('Subtotal')}</span><b>${rm(sub / 100)}</b></div><div><span>${t('Discount')}</span><b class="neg">−${rm(dc.sen / 100)}</b></div>${dc.msg ? `<div class="bad">${esc(dc.msg)}</div>` : ''}`
+    : '';
   document.querySelectorAll('[data-method]').forEach(b => b.classList.toggle('on', b.dataset.method === payMethod));
   const cash = isCash(payMethod);
   $('cashBox').hidden = !cash;
@@ -388,12 +422,28 @@ function paintPay() {
     $('quickCash').innerHTML = [`<button type="button" data-cash="${total}">${t('Exact')}</button>`, ...notes.map(v => `<button type="button" data-cash="${v}">${rm(v / 100)}</button>`)].join('');
     const got = sen($('cashIn').value);
     $('changeOut').textContent = $('cashIn').value === '' ? '—' : got >= total ? rm((got - total) / 100) : t('Not enough');
-    $('payConfirm').disabled = !($('cashIn').value !== '' && got >= total);
-  } else $('payConfirm').disabled = !payMethod;
+    $('payConfirm').disabled = !dc.ok || !($('cashIn').value !== '' && got >= total);
+  } else $('payConfirm').disabled = !dc.ok || !payMethod;
 }
 $('payMethods').addEventListener('click', e => { const b = e.target.closest('[data-method]'); if (b) { payMethod = b.dataset.method; paintPay(); } });
 $('quickCash').addEventListener('click', e => { const b = e.target.closest('[data-cash]'); if (b) { $('cashIn').value = (Number(b.dataset.cash) / 100).toFixed(2); paintPay(); } });
 $('cashIn').addEventListener('input', paintPay);
+$('discToggle').onclick = () => { disc.on = true; $('discForm').hidden = false; paintPay(); $('discValue').focus(); };
+$('discRemove').onclick = () => {
+  Object.assign(disc, { on: false, type: 'rm' });
+  $('discValue').value = ''; $('discReason').value = '';
+  $('discForm').hidden = true;
+  // Duit diterima yang dah ditaip untuk jumlah lama tak lagi sesuai: kosongkan supaya kasir taip semula.
+  $('cashIn').value = '';
+  paintPay();
+};
+$('discType').addEventListener('click', e => {
+  const b = e.target.closest('[data-dtype]');
+  if (!b || b.dataset.dtype === disc.type) return;
+  disc.type = b.dataset.dtype; $('discValue').value = ''; paintPay();
+});
+$('discValue').addEventListener('input', () => { $('cashIn').value = ''; paintPay(); });
+$('discReason').addEventListener('input', paintPay);
 
 $('payConfirm').onclick = async () => {
   $('payConfirm').disabled = true;
@@ -402,7 +452,11 @@ $('payConfirm').onclick = async () => {
   const cash = isCash(payMethod) ? Math.round(Number($('cashIn').value) * 100) / 100 : null;
   try {
     const kitchen = await syncCart();
-    const { data, error } = await sb.rpc('pos_pay_order', { p_order: st.cart.id, p_payment_method: payMethod, p_cash_received: cash });
+    const args = { p_order: st.cart.id, p_payment_method: payMethod, p_cash_received: cash };
+    if (disc.on && st.hasDiscount) {   // diskaun bil: jenis + nilai + sebab (DB kira jumlah muktamad)
+      Object.assign(args, { p_discount_type: disc.type, p_discount_value: Math.round(Number($('discValue').value) * 100) / 100, p_discount_reason: $('discReason').value.trim() });
+    }
+    const { data, error } = await sb.rpc('pos_pay_order', args);
     if (error) throw error;
     $('payDialog').close();
     const receipt = await fetchReceipt(st.cart.id);
@@ -423,6 +477,8 @@ $('payConfirm').onclick = async () => {
 
 function showDone(res, receipt) {
   $('doneTotal').textContent = rm(res.total);
+  $('doneDisc').hidden = !(Number(res.discount) > 0);
+  $('doneDisc').textContent = Number(res.discount) > 0 ? `${t('Discount')} −${rm(res.discount)} · ${t('Subtotal')} ${rm(res.subtotal)}` : '';
   $('doneChange').textContent = res.change != null ? `${t('Change')}: ${rm(res.change)}` : receipt.order.payment_method;
   $('donePrint').textContent = '';
   $('doneDialog').showModal();
@@ -482,7 +538,13 @@ function receiptBytes({ order, items }, { drawer = false } = {}) {
     mods.forEach(md => itemLines(p, md.name, Number(md.price) > 0 ? receiptAmount(Number(md.price) * it.qty) : '', '  + '));
     if (it.note) itemLines(p, it.note, '', '  * ');
   });
-  p.line().bold(true).size(1, 2).text(printer.lr(t('TOTAL'), receiptAmount(order.total))).size(1, 1).bold(false);
+  p.line();
+  if (Number(order.discount_amount) > 0) {   // Fasa 32: subjumlah + diskaun sebelum JUMLAH
+    const pct = order.discount_type === 'peratus' ? ` ${Number(order.discount_value)}%` : '';
+    p.text(printer.lr(t('Subtotal'), receiptAmount(order.subtotal)));
+    p.text(printer.lr(t('Discount') + pct, '-' + receiptAmount(order.discount_amount)));
+  }
+  p.bold(true).size(1, 2).text(printer.lr(t('TOTAL'), receiptAmount(order.total))).size(1, 1).bold(false);
   p.text(printer.lr(t(order.payment_method || ''), receiptAmount(order.cash_received ?? order.total)));
   if (order.change_amount != null) p.text(printer.lr(t('Change'), receiptAmount(order.change_amount)));
   p.line().align('center');
@@ -613,7 +675,7 @@ async function renderSummary() {
   box.innerHTML = `<div class="empty">${t('Loading…')}</div>`;
 
   const [orders, items, members] = await Promise.all([
-    loadSummaryRows(sb.from('pos_orders').select('id,total,payment_method,paid_by')
+    loadSummaryRows(sb.from('pos_orders').select('id,total,payment_method,paid_by' + (st.hasDiscount ? ',discount_amount' : ''))
       .eq('outlet_id', outlet).eq('status', 'dibayar').gte('paid_at', from).lt('paid_at', to)),
     loadSummaryRows(sb.from('pos_order_items')
       .select('id,name,line_total,menu_items(category),pos_orders!inner(id)')
@@ -650,6 +712,7 @@ async function renderSummary() {
   }
 
   const totalSen = orders.reduce((a, o) => a + sen(o.total), 0);
+  const discountSen = orders.reduce((a, o) => a + sen(o.discount_amount), 0);   // Fasa 32
   // Refund (owner/admin sahaja, sama sumber dengan tab Today): null = tiada akses / Fasa 26 belum dijalankan.
   const refunds = session.isAdminUp ? await refundTotals(orders.map(o => o.id)) : null;
   if (request !== summaryRequest || st.outletId !== outlet || st.view !== 'summary') return;
@@ -658,11 +721,12 @@ async function renderSummary() {
   const paint = () => {
     const tab = groups[st.sumTab] ? st.sumTab : 'category';
     box.innerHTML = `<div class="summary"><div><b>${rm(totalSen / 100)}</b><span>${t('{n} paid orders', { n: orders.length })}</span></div>
+        ${discountSen ? `<div><b>${rm(discountSen / 100)}</b><span>${t('Discounts given')}</span></div>` : ''}
         ${refundSen ? `<div><b class="neg">−${rm(refundSen / 100)}</b><span>${t('Refunds')}</span></div>
         <div><b>${rm((totalSen - refundSen) / 100)}</b><span>${t('Net sales')}</span></div>` : ''}</div>
       <div class="seg" role="tablist">${SUMMARY_TABS.map(([k, label]) =>
         `<button type="button" role="tab" class="seg-opt ${k === tab ? 'on' : ''}" aria-selected="${k === tab}" data-sum="${k}">${t(label)}</button>`).join('')}</div>
-      <p class="muted">${t('Sales before refunds')}</p>
+      <p class="muted">${t(discountSen ? 'Sales before refunds and discounts' : 'Sales before refunds')}</p>
       ${salesList(groups[tab])}`;
   };
   paint();
@@ -689,14 +753,16 @@ async function renderToday() {
   const byMethod = {};
   paid.forEach(o => { byMethod[o.payment_method] = (byMethod[o.payment_method] || 0) + sen(o.total); });
   const sum = paid.reduce((a, o) => a + sen(o.total), 0);
+  const discSum = paid.reduce((a, o) => a + sen(o.discount_amount), 0);   // Fasa 32 (undefined sebelum migration = 0)
   // Refund (Fasa 26, owner/admin): null = belum dijalankan, butang Refund disembunyi.
   const refunds = session.isAdminUp ? await refundTotals(paid.map(o => o.id)) : null;
   const refundSum = refunds ? [...refunds.values()].reduce((a, v) => a + v, 0) : 0;
   box.innerHTML = `<div id="todayShift"></div><div class="summary"><div><b>${rm(sum / 100)}</b><span>${t('{n} paid orders', { n: paid.length })}</span></div>
       ${Object.entries(byMethod).map(([m, v]) => `<div><b>${rm(v / 100)}</b><span>${esc(m)}</span></div>`).join('')}
+      ${discSum ? `<div><b>${rm(discSum / 100)}</b><span>${t('Discounts given')}</span></div>` : ''}
       ${refundSum ? `<div><b class="neg">−${rm(refundSum / 100)}</b><span>${t('Refunds')}</span></div>` : ''}</div>
     ${orders.length ? orders.map(o => `<div class="row ${o.status === 'batal' ? 'void' : ''}"><div class="main"><b>${esc(orderTitle(o))}</b>
-        <small>${timeOf(when(o))} · ${o.status === 'batal' ? `${t('Cancelled')}${o.void_reason ? ': ' + esc(o.void_reason) : ''}` : esc(o.payment_method || '')}</small></div>
+        <small>${timeOf(when(o))} · ${o.status === 'batal' ? `${t('Cancelled')}${o.void_reason ? ': ' + esc(o.void_reason) : ''}` : esc(o.payment_method || '')}${Number(o.discount_amount) > 0 && o.status !== 'batal' ? ` · ${t('Discount')} −${rm(o.discount_amount)}${o.discount_reason ? ' (' + esc(o.discount_reason) + ')' : ''}` : ''}</small></div>
         <span class="amt">${rm(o.total)}${refunds?.get(o.id) ? `<small class="neg">−${rm(refunds.get(o.id) / 100)}</small>` : ''}</span>
         ${o.status === 'dibayar' ? `<button type="button" class="btn ghost" data-print="${esc(o.id)}">${t('Print')}</button>${refunds ? `<button type="button" class="btn ghost" data-refund="${esc(o.id)}">${t('Refund')}</button>` : ''}${session.isAdminUp && !refunds?.get(o.id) ? `<button type="button" class="btn link danger" data-void="${esc(o.id)}">${t('Cancel')}</button>` : ''}` : ''}
       </div>`).join('') : `<div class="empty">${t('No orders yet today.')}</div>`}`;

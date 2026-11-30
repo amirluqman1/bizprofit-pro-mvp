@@ -47,6 +47,8 @@ Butang "Buka laci" di POS. Setiap kali ditekan direkod (siapa, bila, sebab) dala
   Log dipapar di mana (Rekod / halaman POS di BizProfit)?
 
 ### P3. Diskaun / caj servis / SST
+> **Status (30 Nov): DISKAUN siap sebagai Fasa 32** (ikut bil, RM atau %, semua staf, sebab wajib, Rekod = jumlah bersih; belum dijalankan di production).
+> Caj servis dan SST belum dibuat; soalan untuk keduanya di bawah masih terpakai. Diskaun ikut item dan had peratus staf tidak diminta (boleh ditambah kemudian).
 Jumlah dikira oleh database (`pos_pay_order`), bukan tablet, sama prinsip dengan gaji Fasa 20.
 Resit papar pecahan: subjumlah, diskaun, caj servis, SST, jumlah.
 - Perlu ditanya: diskaun ikut item, ikut bil, atau dua-dua? RM atau %? Siapa boleh beri diskaun

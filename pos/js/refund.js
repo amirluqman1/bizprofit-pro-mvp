@@ -25,27 +25,39 @@ export async function refundTotals(orderIds) {
 export async function openRefund(order, { onDone, print }) {
   const [{ data: items, error }, { data: refs, error: e2 }] = await Promise.all([
     sb.from('pos_order_items').select('id,name,unit_price,mod_price,modifiers,qty').eq('order_id', order.id).is('removed_at', null).order('created_at'),
-    sb.from('pos_refunds').select('id').eq('order_id', order.id)
+    sb.from('pos_refunds').select('id,amount').eq('order_id', order.id)
   ]);
   if (error || e2) { toast(t('Could not load the order items.'), 'error'); return; }
   const ids = (refs || []).map(r => r.id);
   const { data: done } = ids.length ? await sb.from('pos_refund_items').select('order_item_id,qty').in('refund_id', ids) : { data: [] };
   const doneQty = new Map();
   (done || []).forEach(d => doneQty.set(d.order_item_id, (doneQty.get(d.order_item_id) || 0) + d.qty));
+  // Fasa 32: order berdiskaun = refund ikut kadar (jumlah dibayar / subtotal). priorSen = refund terdahulu.
+  const discounted = Number(order.discount_amount) > 0 && Number(order.subtotal) > 0;
   cur = {
-    order, onDone, print, refundId: crypto.randomUUID(),
+    order, onDone, print, refundId: crypto.randomUUID(), discounted,
+    priorSen: (refs || []).reduce((a, r) => a + sen(r.amount), 0),
+    ratioNum: sen(order.total), ratioDen: sen(order.subtotal),
     items: (items || []).map(i => ({ id: i.id, name: i.name, mods: i.modifiers || [], unitSen: sen(i.unit_price) + sen(i.mod_price), qty: i.qty, done: doneQty.get(i.id) || 0, pick: 0 }))
   };
   $('rfTitle').textContent = t('Refund {x}', { x: order.order_no ? '#' + order.order_no : '' }).trim();
   $('rfInfo').textContent = t('Paid {x} by {m}. Money goes back the same way.', { x: rm(order.total), m: order.payment_method || '' })
-    + (isCash(order.payment_method) ? ' ' + t('Cash is taken from the drawer (shift must be open).') : '');
+    + (isCash(order.payment_method) ? ' ' + t('Cash is taken from the drawer (shift must be open).') : '')
+    + (discounted ? ' ' + t('This bill had a discount, so refunds are in proportion to what was paid.') : '');
   $('rfReason').value = '';
   paint();
   $('refundDialog').showModal();
 }
 
 const left = i => i.qty - i.done;
-const totalSen = () => cur.items.reduce((a, i) => a + i.unitSen * i.pick, 0);
+const rawSen = () => cur.items.reduce((a, i) => a + i.unitSen * i.pick, 0);       // harga penuh item dipilih
+// Anggaran jumlah refund (DATABASE mengira muktamad). Berdiskaun: ikut kadar; kalau semua item dipulangkan = baki tepat.
+const totalSen = () => {
+  const raw = rawSen();
+  if (!cur.discounted || !raw) return raw;
+  if (cur.items.every(i => i.pick === left(i))) return sen(cur.order.total) - cur.priorSen;
+  return Math.floor((2 * raw * cur.ratioNum + cur.ratioDen) / (2 * cur.ratioDen));
+};
 
 function paint() {
   $('rfItems').innerHTML = cur.items.map((i, k) => `<div class="rf-row ${left(i) ? '' : 'off'}" data-k="${k}">
@@ -96,7 +108,10 @@ function slip(c, picks, res, reason) {
     parts.forEach((s, k) => p.text(k === parts.length - 1 ? printer.lr(s, amt) : s));
     if (i.mods.length) printer.wrap('  + ' + i.mods.map(m => m.name).join(', ')).forEach(l => p.text(l));
   });
-  p.line().bold(true).text(printer.lr(t('REFUND'), rm(res.amount))).bold(false);
+  const share = picks.reduce((a, i) => a + i.unitSen * i.pick, 0) / 100 - Number(res.amount);          // bahagian diskaun yang tak dipulangkan
+  p.line();
+  if (c.discounted && share > 0.004) p.text(printer.lr(t('Discount share'), '-' + rm(share).replace('RM ', '')));
+  p.bold(true).text(printer.lr(t('REFUND'), rm(res.amount))).bold(false);
   p.text(printer.lr(res.payment_method || '', rm(res.amount)));
   printer.wrap(t('Reason') + ': ' + reason).forEach(l => p.text(l));
   p.line().align('center').text(`Ref ${String(res.refund_id).slice(0, 8).toUpperCase()}`);

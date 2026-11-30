@@ -106,6 +106,19 @@
     <div class="stack">
       <h2><span data-i18n="Pay">Pay</span> <b id="payTotal" class="accent"></b></h2>
       <div id="payMethods" class="methods"></div>
+      <div id="discBox" class="stack" hidden>
+        <button type="button" class="btn ghost" id="discToggle" data-i18n="+ Discount">+ Discount</button>
+        <div id="discForm" class="stack disc-form" hidden>
+          <div class="seg" id="discType" role="tablist">
+            <button type="button" class="seg-opt on" data-dtype="rm" aria-selected="true">RM</button>
+            <button type="button" class="seg-opt" data-dtype="peratus" aria-selected="false">%</button>
+          </div>
+          <label class="field"><span id="discValueLabel" data-i18n="Discount (RM)">Discount (RM)</span><input id="discValue" type="number" inputmode="decimal" min="0" step="0.01"></label>
+          <label class="field"><span data-i18n="Reason (required)">Reason (required)</span><input id="discReason" maxlength="100" autocomplete="off"></label>
+          <div class="disc-sum" id="discSum"></div>
+          <button type="button" class="btn link danger" id="discRemove" data-i18n="Remove discount">Remove discount</button>
+        </div>
+      </div>
       <div id="cashBox" class="stack" hidden>
         <label class="field"><span data-i18n="Cash received (RM)">Cash received (RM)</span><input id="cashIn" type="number" inputmode="decimal" min="0" step="0.01"></label>
         <div id="quickCash" class="quick"></div>
@@ -123,6 +136,7 @@
     <div class="stack center">
       <p class="muted" data-i18n="Paid">Paid</p>
       <p id="doneTotal" class="done-total"></p>
+      <p id="doneDisc" class="muted small" hidden></p>
       <p id="doneChange" class="done-change"></p>
       <p id="donePrint" class="muted small"></p>
       <div class="dialog-actions">
