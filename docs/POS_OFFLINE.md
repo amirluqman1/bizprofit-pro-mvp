@@ -4,7 +4,7 @@ Keputusan pengguna 1 Dis 2026 (selepas soalan di awal fasa):
 
 | Perkara | Keputusan |
 |---|---|
-| Boleh buat tanpa internet | **Jual & bayar terus** (pilih menu, bayar, cetak resit). Bil terbuka, simpan bil, batal bil, refund, edit menu, Today/Summary, buka/tutup shift, cash in/out: PERLU internet. |
+| Boleh buat tanpa internet | **Jual & bayar terus** DAN **bil terbuka** (pindaan pengguna 1 Dis: pelanggan makan dulu, bayar kemudian). Simpan bil, buka semula, tambah item, slip dapur, bayar: boleh offline. Batal bil berisi (owner/admin + sebab), refund, edit menu, Today/Summary, buka/tutup shift, cash in/out: PERLU internet. Bil baharu offline yang belum dihantar boleh dibuang di tablet. |
 | Log masuk, buka shift | Perlu internet. Tablet mesti pernah dibuka dengan internet (menu & akaun disimpan di tablet). |
 | Had masa offline | **24 jam** tanpa hantar jualan, selepas itu POS dikunci sehingga disambung. |
 | Tutup shift | Hanya boleh bila SEMUA jualan offline sudah dihantar. |
@@ -22,6 +22,7 @@ Keputusan pengguna 1 Dis 2026 (selepas soalan di awal fasa):
 
 ## Bahagian B: jual & bayar offline (BELUM)
 App:
+0. Bil terbuka offline: simpan setiap bil (troli penuh, termasuk penanda `saved`) dalam IndexedDB; senarai "Open bills" offline = bil tersimpan di tablet + gambaran bil terbuka dari pelayan (dikemas kini bila ada talian). Hantar = ulang `syncCart` (idempotent: ID dijana di tablet, upsert abaikan salinan, kuantiti hantar nilai mutlak). Bil yang diubah di tablet lain semasa offline: gabung ikut ID item; nilai kuantiti terakhir menang. Risiko: bil offline hanya wujud di tablet itu sehingga dihantar (tablet rosak = hilang), kerana itu had 24 jam + amaran.
 1. Bayar offline: bina jumlah di tablet (sen integer, kiraan diskaun sama dengan `discountCalc`), cetak resit dari data tablet
    (tanpa nombor order), simpan jualan dalam IndexedDB: `{ orderId, lines (id, menuId, qty, note, mods, variantId, parentId), meta, method, cash,
    discount, paidAt, expectedTotal }`. ID order/item dijana di tablet (sudah begitu), jadi hantar semula tak mencipta salinan.
