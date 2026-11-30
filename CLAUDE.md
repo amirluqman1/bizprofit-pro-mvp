@@ -76,7 +76,7 @@ Setiap kali ubah fail dalam `app/`:
   keluarkan sebagai ralat "HASIL UJIAN" supaya semuanya rollback.
 - Ujian mesti uji pengasingan antara syarikat (`business_id` lain) setiap kali ada table/policy baru.
 - Fasa 14 (off day, elaun/potongan tetap, advance ansuran) ada draf tapi **belum** di repo/database;
-  tunggu bahagian app siap dulu. Nombor fasa seterusnya: 30 (12b, 15–29 sudah digunakan).
+  tunggu bahagian app siap dulu. Nombor fasa seterusnya: 31 (12b, 15–30 sudah digunakan).
 - Tarikh fail tak ikut susunan nombor fasa (cth. `20261123_fasa15` sebelum `20261124_fasa13`). Fasa 12b,
   15, 16, 17 asalnya dari PR #25 dan dinamakan semula supaya tak bertembung dengan draf Fasa 14.
 - Sejarah migration dalam Supabase tak lengkap (ada yang dijalankan terus di SQL Editor). Untuk tahu
@@ -196,9 +196,18 @@ Dikemas kini 29 Nov 2026. Semua PR hingga #50 sudah di-merge.
   hanya untuk manager ke atas (paparan sahaja); penapis Category/Item/Payment/Staff (satu senarai sekali); owner/admin nampak kotak Refunds + Net sales (sumber `refundTotals`, sama dengan Today; pecahan di bawah kekal "sebelum refund"). **Fasa 29 (`20261130_fasa29_staff_baca_order_sendiri.sql`) aktif di production 30 Nov** (migration dijalankan pengguna; disahkan: polisi `baca order pos` baru + fungsi `pos_sees_all_orders`, anon tiada akses):
   polisi `baca order pos` supaya staff nampak bil terbuka + order hari ini yang dia cipta/bayar/batal sahaja; manager semua hari ini.
   Ujian tempatan DAN production 30 Nov: 0 gagal (16 semakan; `line_total` ialah lajur generated, jangan isi dalam data ujian).
+- **Fasa 30: Rekod selepas tutup shift (30 Nov, keputusan pengguna)**: selagi shift belum ditutup, jualan POS dan cash out TIDAK masuk Rekod; bila
+  `pos_close_shift` / `pos_force_close_shift` dipanggil, `pos_post_shift` (dalaman) cipta satu transaksi setiap order (jumlah bersih lepas refund,
+  order batal / penuh refund tiada; tarikh = tarikh bayar KL; created_by = juruwang) dan transaksi Out untuk cash out. Refund sebelum tutup = hanya
+  `pos_refunds`; selepas tutup = Out serta-merta macam dulu. Batal sebelum tutup = tiada transaksi untuk dipadam. Lupa tutup: owner/admin tutup paksa
+  (`pos_shifts.force_closed`, `counted_cash` kosong, sebab dalam `close_note`); POS tanda ⚠ bila shift terbuka >24 jam. Kiraan laci TAK terjejas
+  (dikira dari pos_orders/pos_refunds/pos_shift_moves). Laporan/Home/P&L tak nampak jualan POS hari ini sehingga tutup (sengaja). Ujian Fasa 23 &
+  26 mengandaikan transaksi serta-merta, jangan jalankan semula. App tahan DB lama (`pos_shift_summary.deferred`). Ujian tempatan 36 semakan 0 gagal
+  (+ ujian mutasi menangkap 6 kegagalan). **BELUM dijalankan di production** (`20261130_fasa30_rekod_selepas_tutup_shift.sql`).
 - **Menu dikemas (28 Nov)**: kad akaun satu baris, Outlet & Akaun pengguna boleh dilipat, tajuk kumpulan Business/Tools/Settings.
 
 ### Perlu disahkan pengguna (belum diuji dengan login sebenar)
+- POS Fasa 30 (selepas dijalankan): bayar order, Rekod TIADA jualan; tutup shift, Rekod ada satu transaksi setiap order + cash out; refund sebelum tutup (jumlah bersih), tutup paksa oleh owner/admin.
 - POS Fasa 29: dua akaun staff (S1 bayar, S2 tak nampak order S1 di Today), manager nampak semua + tab Summary, bil dibuka semalam & dibayar hari ini muncul.
 - POS Fasa 28: setup Nasi Lemak (pilihan + add-on) di Edit menu, order melalui skrin penuh, semak resit & slip dapur.
 - POS modifier & refund: buat kumpulan wajib + extra, order & semak resit/slip dapur; refund tunai (laci terbuka, "Refund POS" di Rekod,
@@ -238,7 +247,7 @@ antara fasa; tanya soalan "Perlu ditanya" di awal setiap fasa). Item POS di bawa
    - Ujian Fasa 15 belum dijalankan; staging kosong; tiada CI untuk ujian DB.
    - Kod wang bercampur (`cents()` dalam pekerja.js, `sen()` dalam format.js, `Math.round(x*100)` di rekod.js).
    - `pekerja.js` besar (~900 baris): pertimbang pecahkan bahagian gaji.
-- Fasa 14 (off day, elaun/potongan tetap, advance ansuran): draf lama, belum di repo; nombor fasa seterusnya 30.
+- Fasa 14 (off day, elaun/potongan tetap, advance ansuran): draf lama, belum di repo; nombor fasa seterusnya 31.
 
 ### Nota kerja untuk sesi baru
 - Pengguna guna PHONE. Kotak pengesahan tool Supabase tak muncul di phone: beri SQL dalam blok kod (```sql) untuk

@@ -35,15 +35,18 @@ function paint() {
   const st = ctx.st;
   $('shiftBtn').hidden = !st.shiftReady;
   $('shiftBtn').classList.toggle('ok', !!st.shift);
-  $('shiftLabel').textContent = st.shift ? t('Shift · {x}', { x: time(st.shift.opened_at) }) : t('Shop closed');
+  $('shiftLabel').textContent = st.shift ? t('Shift · {x}', { x: time(st.shift.opened_at) }) + (shiftTooLong(st.shift) ? ' ⚠' : '') : t('Shop closed');
   $('shiftGate').hidden = !needsShift() || st.view !== 'order';
   ctx.onChange?.();
 }
 
+// Shift terbuka lebih 24 jam: jualan belum masuk Rekod (Fasa 30), amaran supaya ditutup.
+const shiftTooLong = sh => !!sh?.opened_at && Date.now() - new Date(sh.opened_at).getTime() > 24 * 3600 * 1000;
+
 // ================= Buka shift =================
 async function prefillFloat() {
   const { data } = await sb.from('pos_shifts').select('counted_cash,closed_at').eq('outlet_id', ctx.st.outletId)
-    .not('closed_at', 'is', null).order('closed_at', { ascending: false }).limit(1).maybeSingle();
+    .not('closed_at', 'is', null).not('counted_cash', 'is', null).order('closed_at', { ascending: false }).limit(1).maybeSingle();
   $('gateFloat').value = data ? Number(data.counted_cash).toFixed(2) : '';
   $('gateLast').textContent = data ? t('Last shift closed with {x} in the drawer.', { x: money(data.counted_cash) }) : '';
 }
@@ -74,6 +77,7 @@ async function refreshShiftDialog() {
   if (error) { $('shiftBody').innerHTML = `<div class="empty">${esc(errText(error))}</div>`; return; }
   lastSummary = sum;
   $('shiftBody').innerHTML = summaryHTML(sum, moves || []);
+  $('smForce').hidden = !(session.isAdminUp && sum.deferred && sum.open);
 }
 
 function summaryHTML(s, moves) {
@@ -95,6 +99,9 @@ function summaryHTML(s, moves) {
       ${s.counted_cash != null ? row(t('Counted'), money(s.counted_cash)) + row(t('Difference'), (Number(s.difference) > 0 ? '+' : '') + money(s.difference), Number(s.difference) < 0 ? 'neg' : Number(s.difference) > 0 ? 'pos' : '') : ''}
     </div>
     ${s.open_bills ? `<p class="warn small">${t('{n} open bills not paid yet. They will be counted in the shift when they are paid.', { n: s.open_bills })}</p>` : ''}
+    ${s.open && s.deferred ? `<p class="muted small">${t('Sales and cash-outs are added to Records when the shift is closed.')}</p>` : ''}
+    ${s.open && s.deferred && shiftTooLong(s) ? `<p class="warn small">${t('This shift has been open for over a day. Close it so its sales reach Records.')}</p>` : ''}
+    ${s.force_closed ? `<p class="warn small">${t('Force closed: the drawer was not counted.')}</p>` : ''}
     ${moves.length ? `<h3 class="sub-h">${t('Cash in / out')}</h3>${moves.map(m => `<div class="kv small"><span>${time(m.created_at)} · ${esc(m.reason)}${m.category ? ' · ' + esc(m.category) : ''}</span>
       <b class="${m.kind === 'keluar' ? 'neg' : 'pos'}">${m.kind === 'keluar' ? '−' : '+'}${money(m.amount)}</b></div>`).join('')}` : ''}`;
 }
@@ -106,7 +113,9 @@ async function openMove(kind) {
   $('cmTitle').textContent = kind === 'keluar' ? t('Cash out (take money from the drawer)') : t('Cash in (put money into the drawer)');
   $('cmAmount').value = ''; $('cmReason').value = '';
   $('cmCatWrap').hidden = kind !== 'keluar';
-  $('cmHint').textContent = kind === 'keluar' ? t('Recorded as an expense in Records (cash).') : t('Not income: e.g. small change brought from home.');
+  $('cmHint').textContent = kind === 'keluar'
+    ? (lastSummary?.deferred ? t('Added to Records as an expense (cash) when the shift is closed.') : t('Recorded as an expense in Records (cash).'))
+    : t('Not income: e.g. small change brought from home.');
   if (kind === 'keluar') {
     if (!outCats) {
       const { data } = await sb.from('categories').select('name').eq('type', 'Out').order('name');
@@ -129,7 +138,9 @@ async function saveMove(e) {
   if (error) { toast(errText(error), 'error'); return; }
   $('cashMoveDialog').close();
   kickDrawer();
-  toast(moveKind === 'keluar' ? t('Cash out {x} recorded (also in Records).', { x: money(amt) }) : t('Cash in {x} recorded.', { x: money(amt) }));
+  toast(moveKind === 'keluar'
+    ? (lastSummary?.deferred ? t('Cash out {x} recorded (goes to Records when the shift closes).', { x: money(amt) }) : t('Cash out {x} recorded (also in Records).', { x: money(amt) }))
+    : t('Cash in {x} recorded.', { x: money(amt) }));
   refreshShiftDialog();
 }
 
@@ -147,6 +158,7 @@ async function confirmClose(e) {
   const raw = $('csCount').value.trim(), amt = Number(raw);
   if (raw === '' || !(amt >= 0)) { toast(t('Enter the cash counted in the drawer.'), 'error'); return; }
   if (!confirm(t('Close the shift with {x} counted in the drawer?', { x: money(amt) }))) return;
+  const wasDeferred = !!lastSummary?.deferred;
   $('csConfirm').disabled = true;
   const { data, error } = await sb.rpc('pos_close_shift', { p_shift: ctx.st.shift.id, p_counted: amt, p_note: $('csNote').value.trim() || null });
   $('csConfirm').disabled = false;
@@ -160,9 +172,24 @@ async function confirmClose(e) {
       <div class="kv total ${diff < 0 ? 'neg' : diff > 0 ? 'pos' : ''}"><span>${diff < 0 ? t('Short') : diff > 0 ? t('Over') : t('Exact')}</span><b>${(diff > 0 ? '+' : '') + money(diff)}</b></div>
     </div>`;
   $('csStep1').hidden = true; $('csStep2').hidden = false;
+  $('csRecords').hidden = !wasDeferred;
   $('shiftDialog').close();
   if (printer.status().connected) printReport(data);
   await loadShift();
+}
+
+// Tutup paksa (owner/admin): shift lupa ditutup. Laci tidak dikira; jualan & cash out masuk Rekod.
+async function forceClose() {
+  const reason = prompt(t('Why is this shift being force-closed? (the drawer will not be counted)'));
+  if (reason === null) return;
+  if (!reason.trim()) { toast(t('Write a reason.'), 'error'); return; }
+  if (!confirm(t('Force-close this shift without counting the drawer? Its sales and cash-outs will be added to Records.'))) return;
+  const { error } = await sb.rpc('pos_force_close_shift', { p_shift: ctx.st.shift.id, p_reason: reason.trim() });
+  if (error) { toast(errText(error), 'error'); return; }
+  $('shiftDialog').close();
+  toast(t('Shift force-closed. Sales and cash-outs are now in Records.'));
+  await loadShift();
+  ctx.onChange?.();
 }
 
 // ================= Cetak =================
@@ -189,6 +216,7 @@ export async function printReport(s = lastSummary) {
   p.text(printer.lr(t('Cash in'), money(s.cash_in)));
   p.text(printer.lr(t('Cash out'), '-' + money(s.cash_out)));
   if (s.show_expected) p.bold(true).text(printer.lr(t('Expected'), money(s.expected_cash))).bold(false);
+  if (s.force_closed) p.bold(true).text(t('FORCE CLOSED (not counted)')).bold(false);
   if (s.counted_cash != null) {
     p.text(printer.lr(t('Counted'), money(s.counted_cash)));
     p.bold(true).text(printer.lr(t('Difference'), money(s.difference))).bold(false);
@@ -210,7 +238,7 @@ export async function renderShiftToday(box) {
       <div class="shift-head"><b>${t('Shifts today')}</b>
         ${st.shift ? `<button type="button" class="btn ghost" data-shift-open>${t('Open shift details')}</button>` : `<button type="button" class="btn primary" data-shift-gate>${t('Open shop (open shift)')}</button>`}</div>
       ${list.length ? list.map(s => `<div class="kv small"><span>${time(s.opened_at)} – ${s.closed_at ? time(s.closed_at) : t('now')} · ${t('modal {x}', { x: money(s.opening_float) })}</span>
-        <b>${money(s.sales_total ?? 0)}${s.closed_at ? ` · <span class="${Number(s.difference) < 0 ? 'neg' : Number(s.difference) > 0 ? 'pos' : ''}">${t('diff')} ${(Number(s.difference) > 0 ? '+' : '') + money(s.difference)}</span>` : ` · <span class="pos">${t('open')}</span>`}</b></div>`).join('')
+        <b>${money(s.sales_total ?? 0)}${s.closed_at ? (s.difference == null ? ` · <span class="neg">${t('force closed')}</span>` : ` · <span class="${Number(s.difference) < 0 ? 'neg' : Number(s.difference) > 0 ? 'pos' : ''}">${t('diff')} ${(Number(s.difference) > 0 ? '+' : '') + money(s.difference)}</span>`) : ` · <span class="pos">${t('open')}</span>`}</b></div>`).join('')
         : `<p class="muted small">${t('No shift opened today yet.')}</p>`}
     </section>`;
   box.querySelector('[data-shift-open]')?.addEventListener('click', openShiftDialog);
@@ -233,6 +261,7 @@ export function setupShift(c) {
   $('smIn').onclick = () => openMove('masuk');
   $('smPrint').onclick = () => printReport();
   $('smClose').onclick = openClose;
+  $('smForce').onclick = forceClose;
   $('cmForm').addEventListener('submit', saveMove);
   $('csForm').addEventListener('submit', confirmClose);
   $('csPrint').onclick = () => printReport();

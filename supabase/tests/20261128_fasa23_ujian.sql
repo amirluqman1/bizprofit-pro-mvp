@@ -1,3 +1,5 @@
+-- NOTA (Fasa 30): ujian ini mengandaikan transaksi Rekod dicipta serta-merta (bayar/cash out/refund). Selepas Fasa 30 itu berubah
+-- (masuk Rekod bila shift ditutup), jadi bahagian Rekod ujian ini akan gagal. Jangan jalankan semula; lihat ujian Fasa 30.
 -- Ujian Fasa 23: shift POS (semua dibatalkan; hasil keluar sebagai ralat "HASIL UJIAN")
 -- Syarikat A: owner, admin outlet 1, staff outlet 1, staff outlet 2. Syarikat B: owner.
 do $$

@@ -169,6 +169,7 @@
       <div class="two-btn">
         <button type="button" class="btn ghost" id="smPrint" data-i18n="Print summary">Print summary</button>
         <button type="button" class="btn primary" id="smClose" data-i18n="Close shift">Close shift</button>
+        <button type="button" class="btn link danger" id="smForce" hidden data-i18n="Force close shift">Force close shift</button>
       </div>
       <button type="button" class="btn link" data-close="shiftDialog" data-i18n="Close">Close</button>
     </div>
@@ -202,6 +203,7 @@
       <div id="csStep2" class="stack" hidden>
         <h2 data-i18n="Shift closed">Shift closed</h2>
         <div id="csResult"></div>
+        <p id="csRecords" class="muted small" hidden data-i18n="Sales and cash-outs are now in Records.">Sales and cash-outs are now in Records.</p>
         <div class="dialog-actions">
           <button type="button" class="btn ghost" id="csPrint" data-i18n="Print report">Print report</button>
           <button type="button" class="btn primary" id="csDone" data-i18n="Done">Done</button>
