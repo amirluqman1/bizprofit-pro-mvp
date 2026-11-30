@@ -1,7 +1,7 @@
 // BizProfit POS: ambil order, bil terbuka, bayar, resit.
 // Semua harga, jumlah dan baki muktamad dikira oleh DATABASE (pos_pay_order, Fasa 19).
 // App ini hanya papar anggaran dan menghantar menu + kuantiti.
-import { $, esc, toast, store } from '../../app/js/ui.js';
+import { $, esc, toast } from '../../app/js/ui.js';
 import { sb, session, loadAccount, NO_PROFILE } from '../../app/js/session.js';
 import { rm, todayKL, addDays } from '../../app/js/format.js';
 import { t, getLang, setLang, applyStatic, locale } from '../../app/js/i18n.js';
@@ -13,6 +13,12 @@ import { setupTheme, renderThemeList } from './theme.js';
 import { setupMenuEdit, canEdit, categoryList, sortedMenus, catKey, colorOf, openMenuDialog, openCategoryDialog, OTHER } from './menu-edit.js';
 
 const OUTLET_KEY = 'bp.pos.outlet';
+// Outlet dipilih disimpan untuk sesi pelayar ini sahaja (sessionStorage): muat semula tak tanya semula, tapi buka POS
+// semula (tab/app ditutup) atau dari tablet lain TIDAK terus masuk outlet lama. Hanya akaun berbilang outlet (owner) terkesan.
+const pickedOutlet = {
+  get() { try { return sessionStorage.getItem(OUTLET_KEY); } catch { return null; } },
+  set(v) { try { sessionStorage.setItem(OUTLET_KEY, v || ''); } catch { /* abaikan */ } }
+};
 const isCash = name => /tunai|cash/i.test(name || '');
 const sen = n => Math.round(Number(n || 0) * 100);
 const uuid = () => crypto.randomUUID();
@@ -70,10 +76,14 @@ async function afterLogin(user) {
   const err = await loadAccount(user);
   if (err === NO_PROFILE) { showLogin(t('This account has no business yet. Open BizProfit to set it up first.')); return; }
   if (err) { showLogin(err); return; }
-  const saved = store.get(OUTLET_KEY);
+  // Keutamaan: akaun satu outlet (terkunci) > pautan dari BizProfit (?outlet=) > pilihan sesi ini > tanya.
+  const fromLink = new URLSearchParams(location.search).get('outlet');
+  const has = id => !!id && session.outlets.some(o => o.id === id);
   if (session.outlets.length === 1) st.outletId = session.outlets[0].id;
-  else if (session.outlets.some(o => o.id === saved)) st.outletId = saved;
+  else if (has(fromLink)) { st.outletId = fromLink; pickedOutlet.set(fromLink); }
+  else if (has(pickedOutlet.get())) st.outletId = pickedOutlet.get();
   else { pickOutlet(); return; }
+  if (fromLink) history.replaceState(null, '', location.pathname);   // buang ?outlet= supaya "Change outlet" tak melantun balik
   await enter();
 }
 
@@ -86,7 +96,7 @@ $('outletList').addEventListener('click', async e => {
   const b = e.target.closest('[data-outlet]');
   if (!b) return;
   st.outletId = b.dataset.outlet;
-  store.set(OUTLET_KEY, st.outletId);
+  pickedOutlet.set(st.outletId);
   await enter();
 });
 
@@ -792,7 +802,7 @@ $('moreBtn').onclick = () => {
   $('moreDialog').showModal();
 };
 document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { setLang(b.dataset.lang); renderThemeList(); $('moreDialog').close(); renderOrder(); paintPrinter(); if (st.view !== 'order') showView(st.view); });
-$('changeOutlet').onclick = () => { $('moreDialog').close(); store.set(OUTLET_KEY, ''); pickOutlet(); };
+$('changeOutlet').onclick = () => { $('moreDialog').close(); pickedOutlet.set(''); pickOutlet(); };
 $('logout').onclick = async () => {
   if (!confirm(t('Log out from this tablet?'))) return;
   await sb.auth.signOut({ scope: 'local' });

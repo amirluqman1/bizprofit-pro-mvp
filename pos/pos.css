@@ -51,7 +51,7 @@ input:focus { outline: 2px solid var(--blue); outline-offset: 0; }
 .top { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
 .brand { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .brand b { color: var(--mint); font-size: 18px; }
-.brand span { color: var(--muted); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 30vw; }
+.brand span { color: var(--text); font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 34vw; }
 .tabs { display: flex; gap: 4px; flex: 1; justify-content: center; }
 .tab { border: 0; background: none; color: var(--muted); padding: 10px 14px; border-radius: 10px; font-weight: 600; cursor: pointer; }
 .tab.on { background: var(--raise); color: var(--text); }

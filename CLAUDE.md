@@ -238,6 +238,11 @@ Dikemas kini 30 Nov 2026. Fasa 29, 30, 31 aktif di production; Fasa 32 (diskaun 
   bukan database. Semua gaya melalui pembolehubah CSS + blok `html[data-theme]` di hujung `pos/pos.css`; `pos/js/theme.js` (`THEMES`) pilih tema dan
   skrip kecil di `<head>` `pos/index.html` (regex id) elak kelipan: tambah/buang tema = ubah ketiga-tiga. Font Poppins/Nunito/Inter/Manrope dari Google
   Fonts (jatuh balik ke font sistem); **perlu masuk cache bila Offline POS dibuat**. Jangan guna warna terus (#hex) dalam CSS/JS POS, guna pembolehubah.
+- **POS pilih outlet (30 Nov, laporan pengguna: buka POS dari amirfood, keluar Lubok Sarapan)**: BUKAN bocor antara syarikat (disahkan di production: satu `business_id`
+  dengan 3 outlet; menyamar setiap akaun: owner nampak 3 outlet, admin/manager/staff nampak outlet sendiri sahaja, menu/order Lubok tak nampak pada outlet lain). Puncanya: POS
+  "mengingat" outlet terakhir dalam `localStorage` dan tak ikut outlet BizProfit. Kini: akaun satu outlet = terkunci; pautan Menu → POS bawa `?outlet=` (dibuang dari URL selepas guna);
+  tanpa itu akaun berbilang outlet (owner) WAJIB pilih, pilihan hanya untuk sesi pelayar itu (`sessionStorage`). Nama outlet di bar atas lebih jelas. Cadangan kepada pengguna:
+  tablet kaunter guna akaun admin/staff outlet itu, bukan owner.
 - **Menu dikemas (28 Nov)**: kad akaun satu baris, Outlet & Akaun pengguna boleh dilipat, tajuk kumpulan Business/Tools/Settings.
 
 ### Perlu disahkan pengguna (belum diuji dengan login sebenar)
