@@ -97,4 +97,5 @@ Kiraan jumlah di tablet mesti sama tepat dengan database (macam gaji Fasa 20: uj
 - [x] Modifier (Fasa 25) + Refund sebahagian (Fasa 26): permintaan pengguna 29 Nov, didahulukan; P1–P8 ditangguh atas arahan pengguna.
       Aktif di production 29 Nov (migration dijalankan pengguna); ujian tempatan 0 gagal. Menunggu ujian di kedai.
 - [x] Add-on dari menu sedia ada (Fasa 27): permintaan pengguna 29 Nov.
-- [ ] P1 · [ ] P2 · [ ] P3 · [ ] P4 · [ ] P5 · [ ] P6a · [ ] P6b · [ ] P7 · [ ] P8
+- [~] P8 Offline: Bahagian A siap (buka POS tanpa internet, 1 Dis); B dan C belum. Lihat `docs/POS_OFFLINE.md`.
+- [ ] P1 · [ ] P2 · [ ] P3 · [ ] P4 · [ ] P5 · [ ] P6a · [ ] P6b · [ ] P7

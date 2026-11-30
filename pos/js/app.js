@@ -6,10 +6,11 @@ import { sb, session, loadAccount, NO_PROFILE } from '../../app/js/session.js';
 import { rm, todayKL, addDays } from '../../app/js/format.js';
 import { t, getLang, setLang, applyStatic, locale } from '../../app/js/i18n.js';
 import * as printer from './printer.js';
-import { setupShift, loadShift, needsShift, renderShiftToday } from './shift.js';
+import { setupShift, loadShift, restoreShift, needsShift, renderShiftToday } from './shift.js';
 import { loadModifiers, needsSheet, pickItem, priceLabel, hasAddonPrice, modSig, modPriceSen, setupModifiers } from './modifiers.js';
 import { setupRefund, openRefund, refundTotals } from './refund.js';
 import { setupTheme, renderThemeList } from './theme.js';
+import { ping, saveAccount, loadAccount as loadAccountSnapshot, cachedUser, saveData, restoreData, clearSnapshots } from './offline.js';
 import { setupMenuEdit, canEdit, categoryList, sortedMenus, catKey, colorOf, openMenuDialog, openCategoryDialog, OTHER } from './menu-edit.js';
 
 const OUTLET_KEY = 'bp.pos.outlet';
@@ -26,6 +27,7 @@ const errText = e => e?.message || t('Unknown error.');
 
 const st = {
   outletId: null, settings: {}, menus: [], categories: [], cat: null, methods: [],
+  offline: false,      // tiada talian ke pelayan: guna gambaran tersimpan (offline.js)
   editing: false,      // mod Edit menu (owner/admin)
   view: 'order', openCount: 0,
   cart: null,          // lihat newCart()
@@ -52,9 +54,13 @@ boot();
 
 async function boot() {
   if (!sb) { $('boot').textContent = t('App configuration is missing.'); return; }
-  const { data } = await sb.auth.getSession();
-  if (data.session?.user) await afterLogin(data.session.user);
-  else showLogin();
+  st.offline = !(await ping());
+  let user = null;
+  // Tiada talian: jangan panggil sb.auth (ia cuba segarkan token dan boleh tergantung); guna sesi tersimpan.
+  if (st.offline) user = cachedUser();
+  else { const { data } = await sb.auth.getSession(); user = data.session?.user || null; }
+  if (user) await afterLogin(user);
+  else showLogin(st.offline ? t('Connect to the internet to log in.') : undefined);
 }
 
 function showLogin(msg) {
@@ -68,14 +74,21 @@ $('loginForm').addEventListener('submit', async e => {
   $('loginBtn').disabled = true;
   const { data, error } = await sb.auth.signInWithPassword({ email: $('loginEmail').value.trim(), password: $('loginPw').value });
   $('loginBtn').disabled = false;
-  if (error) { showLogin(t('Wrong email or password.')); return; }
+  if (error) { showLogin(/fetch|network/i.test(error.message || '') ? t('No internet connection.') : t('Wrong email or password.')); return; }
   await afterLogin(data.user);
 });
 
 async function afterLogin(user) {
-  const err = await loadAccount(user);
-  if (err === NO_PROFILE) { showLogin(t('This account has no business yet. Open BizProfit to set it up first.')); return; }
-  if (err) { showLogin(err); return; }
+  if (st.offline) {
+    const acc = loadAccountSnapshot(user.id);
+    if (!acc) { showLogin(t('Connect to the internet to log in.')); return; }
+    Object.assign(session, acc);
+  } else {
+    const err = await loadAccount(user);
+    if (err === NO_PROFILE) { showLogin(t('This account has no business yet. Open BizProfit to set it up first.')); return; }
+    if (err) { showLogin(err); return; }
+    saveAccount(session);
+  }
   // Keutamaan: akaun satu outlet (terkunci) > pautan dari BizProfit (?outlet=) > pilihan sesi ini > tanya.
   const fromLink = new URLSearchParams(location.search).get('outlet');
   const has = id => !!id && session.outlets.some(o => o.id === id);
@@ -106,14 +119,48 @@ async function enter() {
   $('topOutlet').textContent = session.outlets.find(o => o.id === st.outletId)?.name || '';
   $('whoami').textContent = `${session.user.email} · ${session.outlets.find(o => o.id === st.outletId)?.name || ''}`;
   st.cart = newCart();
-  if (!menuEditReady) { setupDialogs(); setupShift({ st }); menuEditReady = true; }
+  if (!menuEditReady) { setupDialogs(); setupShift({ st, onChange: () => saveData(st) }); menuEditReady = true; }
   document.querySelector('[data-view="summary"]').hidden = !session.isManagerUp;   // tab Summary: manager ke atas
   $('editMenuBtn').hidden = !canEdit();
-  await Promise.all([loadSettings(), loadMenus(), loadMethods(), loadShift(), loadDiscountSupport()]);
+  if (st.offline) {
+    if (!restoreData(st)) { toast(t('No offline data for this outlet yet. Open it once with internet.'), 'error'); pickOutlet(); return; }
+    restoreShift(st.shift, st.shiftReady);
+  } else {
+    await loadOutletData();
+  }
+  paintNet();
   renderOrder();
-  refreshOpenCount();
+  if (!st.offline) refreshOpenCount();
   printer.reconnect().then(paintPrinter);
 }
+
+async function loadOutletData() {
+  await Promise.all([loadSettings(), loadMenus(), loadMethods(), loadShift(), loadDiscountSupport()]);
+  saveData(st);   // gambaran untuk bila tiada talian
+}
+
+// ================= Talian: sambung semula automatik =================
+const needOnline = () => {
+  if (!st.offline) return false;
+  toast(t('You are offline. Connect to the internet to do this.'), 'error');
+  return true;
+};
+function paintNet() { $('netChip').hidden = !st.offline; }
+async function checkNet() {
+  const ok = await ping();
+  if (ok && st.offline) {
+    if ($('app').hidden) { location.reload(); return; }   // belum masuk (cth. belum log masuk): mula semula dengan talian
+    const before = { menus: st.menus };
+    st.offline = false; paintNet();
+    await loadOutletData();
+    if (!st.menus.length && before.menus.length) { st.menus = before.menus; toast(t('Could not load the menu.'), 'error'); }   // jangan kosongkan menu kalau muat semula gagal
+    renderOrder(); refreshOpenCount();
+    toast(t('Back online.'));
+  } else if (!ok && !st.offline && !$('app').hidden) { st.offline = true; paintNet(); toast(t('You are offline. Connect to the internet to do this.'), 'error'); }
+}
+addEventListener('offline', () => { if (!st.offline && !$('app').hidden) { st.offline = true; paintNet(); } });
+addEventListener('online', checkNet);
+setInterval(() => { if (st.offline) checkNet(); }, 10000);
 
 async function loadSettings() {
   const { data, error } = await sb.from('pos_settings').select('*').eq('outlet_id', st.outletId).maybeSingle();
@@ -138,6 +185,7 @@ async function loadMenus() {
   await loadModifiers(st);                                // sebelum Fasa 25: tiada modifier
   // Menu berharga RM0 (cth. Food Cost tanpa harga) disorok, kecuali ada add-on tersedia: harga datang dari add-on.
   st.menus = st.menus.filter(m => Number(m.selling_price) > 0 || hasAddonPrice(st, m.id));
+  if (menuEditReady) saveData(st);   // selepas edit menu: kemas kini gambaran offline
 }
 // Fasa 32 (diskaun): lajur pos_orders.discount_amount wujud? Kalau belum, butang diskaun disembunyi.
 async function loadDiscountSupport() {
@@ -153,6 +201,7 @@ async function loadMethods() {
 // ================= Navigasi =================
 document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => showView(b.dataset.view)));
 function showView(v) {
+  if (v !== 'order' && needOnline()) return;   // senarai bil / Today / Summary dibaca dari database
   // Summary: manager ke atas sahaja (staff tak patut nampak jualan keseluruhan). Hanya paparan; data dilindungi RLS.
   const canSummary = session.isManagerUp;
   document.querySelector('[data-view="summary"]').hidden = !canSummary;
@@ -212,7 +261,7 @@ $('cats').addEventListener('click', e => {
   st.cat = key;
   renderOrder();
 });
-$('editMenuBtn').onclick = () => { st.editing = !st.editing; renderOrder(); };
+$('editMenuBtn').onclick = () => { if (needOnline()) return; st.editing = !st.editing; renderOrder(); };
 $('editDone').onclick = () => { st.editing = false; renderOrder(); };
 
 $('menuGrid').addEventListener('click', async e => {
@@ -370,6 +419,7 @@ async function syncCart() {
 }
 
 $('saveBill').onclick = async () => {
+  if (needOnline()) return;
   $('saveBill').disabled = true;
   try {
     const kitchen = await syncCart();
@@ -382,6 +432,7 @@ $('saveBill').onclick = async () => {
 };
 
 $('voidBill').onclick = async () => {
+  if (needOnline()) return;
   const hasItems = st.cart.lines.some(l => l.saved);
   const reason = hasItems ? prompt(t('Reason for cancelling this bill (owner/admin only):')) : '';
   if (hasItems && reason === null) return;
@@ -398,6 +449,7 @@ let payMethod = null;
 const disc = { on: false, type: 'rm' };
 $('payBtn').onclick = () => {
   if (!activeLines().length) return;
+  if (needOnline()) return;   // Offline Bahagian B: jual & bayar tanpa talian
   payMethod = st.methods[0] || null;
   Object.assign(disc, { on: false, type: 'rm' });
   $('discValue').value = ''; $('discReason').value = '';
@@ -814,6 +866,10 @@ $('changeOutlet').onclick = () => { $('moreDialog').close(); pickedOutlet.set(''
 $('logout').onclick = async () => {
   if (!confirm(t('Log out from this tablet?'))) return;
   await sb.auth.signOut({ scope: 'local' });
+  clearSnapshots();
   location.reload();
 };
 document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => $(b.dataset.close).close()));
+
+// Service worker: simpan fail app supaya POS boleh dibuka tanpa internet (pos/sw.js).
+if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => { /* pelayar tak benarkan: POS jalan seperti biasa */ }));

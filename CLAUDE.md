@@ -67,6 +67,11 @@ Setiap kali ubah fail dalam `app/`:
 2. Fail JS/CSS **baru** mesti ditambah ke senarai `SHELL` dalam `sw.js`.
 3. Tukar versi supabase-js? Kemas kini di `app/index.html` DAN `CDN` dalam `sw.js`.
 
+## Service worker POS (`pos/sw.js`)
+Berasingan dari `app/sw.js`. Rangkaian dahulu, jatuh balik ke simpanan; tak menyentuh Supabase. Fail JS/CSS baharu dalam `pos/` atau `app/js` yang
+diimport POS: tambah ke `SHELL` dalam `pos/sw.js` dan naikkan `CACHE` (kalau tak, tak ada dalam simpanan bila tiada talian dan POS tak boleh dibuka).
+Ujian Playwright: dalam sandbox, `serviceWorkers: 'block'` untuk ujian biasa (SW tak boleh capai jsdelivr); guna `'allow'` + `PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS=1` + `context.route` untuk ujian offline.
+
 ## Migration & ujian database
 - Satu fasa = satu migration, dibungkus `begin; ... commit;` (gagal satu langkah, tiada apa berubah).
 - Mulakan dengan blok komen header (BM): apa berubah, siapa boleh buat apa, kes tepi.
@@ -260,6 +265,9 @@ Dikemas kini 30 Nov 2026. Fasa 29, 30, 31 aktif di production; Fasa 32 (diskaun 
   ralat/berjaya yang dicetuskan semasa dialog modal terbuka tersembunyi di belakangnya (pengguna nampak "Simpan tak buat apa-apa"). `toast()` dalam `app/js/ui.js` kini naik ke top layer (Popover API, `popover="manual"`,
   jatuh balik ke toast biasa); CSS `.toast[popover]` + `pointer-events: none` (toast tak halang butang). Juga: harga add-on kosong = RM0 (tak wajib), hanya harga negatif ditolak; ralat "Pilih satu" sebut nama baris
   dan fokus ke ruang harga. Dialog baharu: tak perlu apa-apa, toast sudah di atasnya.
+- **Offline POS Bahagian A (1 Dis, keputusan pengguna dalam `docs/POS_OFFLINE.md`)**: POS boleh dibuka dan dimuat tanpa internet (service worker `pos/sw.js` + gambaran akaun/data outlet dalam `localStorage`
+  `bp.pos.snap.*` melalui `pos/js/offline.js`). Tanpa talian: menu + troli jalan, chip "Offline", sambung semula automatik; Bayar, simpan/batal bil, bil terbuka, Today, Summary, edit menu, shift disekat
+  (`needOnline()`). Bahagian B (jual & bayar offline, IndexedDB + migration `p_paid_at`/jumlah dijangka) dan C belum; B perlukan izin migration. Belum diuji di tablet sebenar.
 - **Menu dikemas (28 Nov)**: kad akaun satu baris, Outlet & Akaun pengguna boleh dilipat, tajuk kumpulan Business/Tools/Settings.
 
 ### Perlu disahkan pengguna (belum diuji dengan login sebenar)
@@ -291,9 +299,7 @@ antara fasa; tanya soalan "Perlu ditanya" di awal setiap fasa). Item POS di bawa
    disarankan); Key In di BizProfit untuk manager ke atas sahaja (buang Key In staff HANYA selepas POS dipakai);
    Pro = maksimum 2 admin seoutlet, lebih perlu pakej lain. Perlu migration (sekarang `plan_limits` Pro = 10 akaun
    staf, kira semua peranan) + kemas kini `plan.js` + README jadual peranan.
-4. **Offline POS** (pengguna: tangguh sampai nak komersialkan, tapi WAJIB sebelum jual): service worker untuk
-   `pos/`, menu disimpan, order beratur dalam IndexedDB, hantar semula guna ID sama (DB dah sedia: upsert
-   ignoreDuplicates + `pos_pay_order` idempotent).
+4. **Offline POS** (WAJIB sebelum jual; pelan + keputusan dalam `docs/POS_OFFLINE.md`): Bahagian A siap; B (jual & bayar offline, IndexedDB, migration) dan C belum.
 5. **Had pakej POS**: pengguna kata tunggu SaaS lengkap. Nota: `menu_items` tambah/ubah dikunci Pro ke atas (Fasa 12).
 6. POS kemudian: caj servis / SST (diskaun siap Fasa 32), skrin dapur (tablet kedua, ganti slip dapur), PIN tukar staf,
    tolak stok automatik ikut `menu_ingredients`, e-Invois (bawah RM3 juta setahun dikecualikan mulai

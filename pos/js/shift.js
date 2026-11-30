@@ -30,6 +30,14 @@ export async function loadShift() {
 }
 
 export function needsShift() { return ctx.st.shiftReady && !ctx.st.shift; }
+// Tiada talian: pulihkan shift dari gambaran tersimpan (tanpa sentuh database).
+export function restoreShift(shift, ready) { ctx.st.shift = shift; ctx.st.shiftReady = ready; paint(); }
+// Semua tindakan shift menulis/membaca database: perlu talian.
+function offlineBlock() {
+  if (!ctx.st.offline) return false;
+  toast(t('You are offline. Connect to the internet to do this.'), 'error');
+  return true;
+}
 
 function paint() {
   const st = ctx.st;
@@ -51,6 +59,7 @@ async function prefillFloat() {
   $('gateLast').textContent = data ? t('Last shift closed with {x} in the drawer.', { x: money(data.counted_cash) }) : '';
 }
 async function openShift() {
+  if (offlineBlock()) return;
   const raw = $('gateFloat').value.trim(), amt = Number(raw);
   if (raw === '' || !(amt >= 0)) { toast(t('Enter the cash in the drawer now (RM 0 or more).'), 'error'); return; }
   $('gateOpen').disabled = true;
@@ -63,6 +72,7 @@ async function openShift() {
 
 // ================= Dialog shift =================
 export async function openShiftDialog() {
+  if (offlineBlock()) return;
   const st = ctx.st;
   if (!st.shift) { await loadShift(); if (!st.shift) { showGate(); return; } }
   $('shiftBody').innerHTML = `<div class="empty">${t('Loading…')}</div>`;
@@ -109,6 +119,7 @@ function summaryHTML(s, moves) {
 // ================= Cash in / out =================
 let moveKind = 'keluar';
 async function openMove(kind) {
+  if (offlineBlock()) return;
   moveKind = kind;
   $('cmTitle').textContent = kind === 'keluar' ? t('Cash out (take money from the drawer)') : t('Cash in (put money into the drawer)');
   $('cmAmount').value = ''; $('cmReason').value = '';
@@ -147,6 +158,7 @@ async function saveMove(e) {
 
 // ================= Tutup shift =================
 function openClose() {
+  if (offlineBlock()) return;
   $('csCount').value = ''; $('csNote').value = '';
   $('csStep1').hidden = false; $('csStep2').hidden = true;
   $('csBills').textContent = lastSummary?.open_bills ? t('{n} open bills not paid yet. They will be counted in the shift when they are paid.', { n: lastSummary.open_bills }) : '';
@@ -181,6 +193,7 @@ async function confirmClose(e) {
 
 // Tutup paksa (owner/admin): shift lupa ditutup. Laci tidak dikira; jualan & cash out masuk Rekod.
 async function forceClose() {
+  if (offlineBlock()) return;
   const reason = prompt(t('Why is this shift being force-closed? (the drawer will not be counted)'));
   if (reason === null) return;
   if (!reason.trim()) { toast(t('Write a reason.'), 'error'); return; }
