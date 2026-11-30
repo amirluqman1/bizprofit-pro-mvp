@@ -246,6 +246,8 @@ Dikemas kini 30 Nov 2026. Fasa 29, 30, 31 aktif di production; Fasa 32 (diskaun 
 - **POS bahasa dalam dialog (30 Nov)**: dialog Edit menu / pilih item / refund dibina melalui JS sekali dengan teks `t()` waktu itu, jadi tukar bahasa selepas POS dibuka
   tinggalkan teks tetap dalam bahasa lama. Kini dibina melalui `inject(owner, html)` (`pos/js/inject.js`) dan `setupDialogs()` dalam `app.js` dipanggil semula bila bahasa bertukar.
   Dialog baharu yang dibina melalui JS: guna `inject()` dan daftar dalam `setupDialogs()`. Tukar bahasa di tab/app lain TIDAK terus sampai ke POS yang sedang terbuka (muat semula POS).
+- **POS Edit menu: kategori tak boleh ditambah di phone (30 Nov, laporan pengguna)**: dalam mod edit pil kategori `touch-action: none` (boleh diseret) jadi baris tak boleh digeser dan "+ Category" di hujung tersorok.
+  Kini "+ Category" di DEPAN senarai, baris kategori di phone dilipat ke baris baru dalam mod edit, pil lebih kecil di tablet; chip bar atas `nowrap` + boleh lipat (☰ tak terpotong).
 - **Menu dikemas (28 Nov)**: kad akaun satu baris, Outlet & Akaun pengguna boleh dilipat, tajuk kumpulan Business/Tools/Settings.
 
 ### Perlu disahkan pengguna (belum diuji dengan login sebenar)

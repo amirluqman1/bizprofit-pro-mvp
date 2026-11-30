@@ -177,10 +177,10 @@ function renderOrder() {
   $('editMenuBtn').classList.toggle('on', ed);
   // Kategori: warna + (mod edit) seret untuk susun, tekan kategori terpilih untuk ubah, "+" untuk tambah.
   $('cats').innerHTML = (cats.length > 1 || ed)
-    ? [`<button type="button" class="cat ${st.cat ? '' : 'on'}" data-cat="">${t('All')}</button>`,
+    ? [...(ed ? [`<button type="button" class="cat add" data-addcat>${t('+ Category')}</button>`] : []),   // mod edit: "+" di DEPAN supaya sentiasa nampak (pil boleh diseret, tak boleh digeser)
+       `<button type="button" class="cat ${st.cat ? '' : 'on'}" data-cat="">${t('All')}</button>`,
        ...cats.map(c => `<button type="button" class="cat ${st.cat === c.key ? 'on' : ''}" data-cat="${esc(c.key)}"
-          ${ed && c.key !== OTHER ? `data-id="${esc(c.key)}"` : ''} ${c.color ? `style="--c:${c.color}"` : ''}>${c.color ? '<i class="sw"></i>' : ''}${esc(c.name)}${ed && st.cat === c.key && c.key !== OTHER ? ' <span class="pen">✎</span>' : ''}</button>`),
-       ...(ed ? [`<button type="button" class="cat add" data-addcat>${t('+ Category')}</button>`] : [])].join('')
+          ${ed && c.key !== OTHER ? `data-id="${esc(c.key)}"` : ''} ${c.color ? `style="--c:${c.color}"` : ''}>${c.color ? '<i class="sw"></i>' : ''}${esc(c.name)}${ed && st.cat === c.key && c.key !== OTHER ? ' <span class="pen">✎</span>' : ''}</button>`)].join('')
     : '';
   renderMenuGrid();
   renderCart();

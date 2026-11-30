@@ -56,8 +56,8 @@ input:focus { outline: 2px solid var(--blue); outline-offset: 0; }
 .tab { border: 0; background: none; color: var(--muted); padding: 10px 14px; border-radius: 10px; font-weight: 600; cursor: pointer; }
 .tab.on { background: var(--raise); color: var(--text); }
 .count { font-style: normal; background: var(--blue); color: #fff; border-radius: 99px; padding: 1px 7px; font-size: 12px; margin-left: 4px; }
-.top-actions { display: flex; gap: 6px; }
-.chip { border: 1px solid var(--line-2); background: var(--input); border-radius: 99px; padding: 8px 12px; font-size: 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.top-actions { display: flex; flex-wrap: wrap; gap: 6px; max-width: 100%; }
+.chip { white-space: nowrap; border: 1px solid var(--line-2); background: var(--input); border-radius: 99px; padding: 8px 12px; font-size: 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
 .chip .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--red); }
 .chip.ok .dot { background: var(--mint); }
 
@@ -150,6 +150,8 @@ dialog::backdrop { background: rgba(15, 23, 42, .55); }
   .cart-close { display: inline-flex; }
   .menu-pane { display: flex; flex-direction: column; }
   .cats { flex-direction: row; overflow-x: auto; overflow-y: hidden; padding: 10px 12px; background: transparent; border-right: 0; flex: none; }
+  .cats.editing { flex-wrap: wrap; overflow-x: visible; }
+  .cats .cat.add { border-color: var(--text); color: var(--text); background: var(--panel); }   /* phone: latar cerah, bukan rel gelap */   /* mod edit: pil tak boleh digeser (touch-action: none), jadi susun ke baris baru supaya semua nampak */
   .cat { min-height: 46px; padding: 10px 16px; white-space: nowrap; background: var(--panel); color: var(--muted); border: 1px solid var(--line-2); border-left: 6px solid var(--c, var(--line-2)); }
   .cat.on { border-color: var(--c, var(--text)); }
   .menu-grid { padding-bottom: 90px; }
@@ -157,6 +159,7 @@ dialog::backdrop { background: rgba(15, 23, 42, .55); }
   .brand span { max-width: 40vw; }
 }
 @media (prefers-reduced-motion: reduce) { .cart { transition: none; } }
+@media (min-width: 821px) { .cats.editing .cat { min-height: 50px; padding: 10px 12px; } }   /* mod edit di tablet: rel menegak tak boleh digulung dengan menyentuh pil, jadi muatkan lebih banyak */
 
 /* ---------- Warna kategori + mod Edit menu (Fasa 22) ---------- */
 .cat .sw { display: none; }   /* jalur warna kiri ganti titik */
