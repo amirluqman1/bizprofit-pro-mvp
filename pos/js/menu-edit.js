@@ -171,10 +171,15 @@ function paintPriceHint() {
   $('mePriceAuto').textContent = vs.length ? t('Price follows the choices below (from {x}).', { x: rm(Math.min(...vs)) }) : '';
 }
 function checkLists() {
-  for (const [list, needPrice] of [[vDraft, true], [aDraft, false]]) {
+  for (const [list, k] of [[vDraft, 'v'], [aDraft, 'a']]) {
     const n = named(list);
-    if (n.some(x => needPrice ? !(Number(x.price) > 0) : !(Number(x.price) >= 0) || x.price === '')) {
-      return needPrice ? t('Every choice needs a price above RM 0.') : t('Every add-on needs a price (RM 0 is fine).');
+    // Pilih satu: harga penuh wajib > 0. Add-on: harga kosong = RM0 (percuma), hanya harga negatif ditolak.
+    const bad = n.find(x => k === 'v' ? !(Number(x.price) > 0) : !(Number(x.price || 0) >= 0));
+    if (bad) {
+      const el = document.querySelector(`#meForm .ed-row[data-k="${k}"][data-i="${list.indexOf(bad)}"] [data-f="price"]`);
+      el?.focus(); el?.scrollIntoView({ block: 'center' });   // bawa pengguna terus ke baris yang bermasalah
+      const x = bad.name.trim();
+      return k === 'v' ? t('Choice "{x}" needs a price above RM 0.', { x }) : t('Add-on "{x}" cannot have a negative price.', { x });
     }
     if (new Set(n.map(x => x.name.trim().toLowerCase())).size !== n.length) return t('Two rows have the same name.');
   }
@@ -378,7 +383,7 @@ export function setupMenuEdit(c) {
         <p class="muted small">${t('e.g. Egg RM3, Chicken RM8. The receipt says "Nasi Lemak Egg". Leave empty if this menu has one price.')}</p>
         <div id="meVariants"></div><button type="button" class="btn ghost ed-add" data-addrow="v">${t('+ Add choice')}</button></div>
       <div class="ed-sec"><h3>${t('Add-ons')}</h3>
-        <p class="muted small">${t('Extras customers can add, as many as they like. The receipt shows "+ Extra egg" under the item.')}</p>
+        <p class="muted small">${t('Extras customers can add, as many as they like. The receipt shows "+ Extra egg" under the item.')} ${t('Leave the price empty for a free add-on.')}</p>
         <div id="meOwnAddons"></div><button type="button" class="btn ghost ed-add" data-addrow="a">${t('+ Add add-on')}</button>
         <label class="check"><input type="checkbox" id="meAddonOne"> <span>${t('Customers can pick only one')}</span></label>
         <p class="muted small">${t('Optional. Turn on for choices like Hot / Iced where only one makes sense.')}</p></div>

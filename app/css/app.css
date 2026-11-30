@@ -224,6 +224,8 @@ dialog h2 { margin: 0 0 4px; font-size: 17px; font-weight: 600; }
   max-width: min(520px, calc(100% - 32px)); padding: 10px 16px; border-radius: 10px;
   background: var(--text); color: var(--bg); font-size: 13.5px; font-weight: 500; box-shadow: 0 10px 30px rgba(0, 0, 0, .5);
 }
+.toast { pointer-events: none; }   /* toast tak boleh menghalang sentuhan pada butang di bawahnya */
+.toast[popover] { inset: auto; left: 50%; top: max(14px, env(safe-area-inset-top)); margin: 0; border: 0; overflow: visible; }   /* top layer: lihat toast() dalam ui.js */
 .toast.error { background: #3a1814; color: #ffc2b8; border: 1px solid rgba(255, 122, 107, .4); }
 
 @media (max-width: 370px) {

@@ -256,6 +256,10 @@ Dikemas kini 30 Nov 2026. Fasa 29, 30, 31 aktif di production; Fasa 32 (diskaun 
   selagi ada sekurang-kurangnya satu add-on tersedia (DB sudah benarkan `selling_price >= 0` dan `unit_price >= 0`: tiada migration). POS muat menu `selling_price >= 0` dan menapis di app: RM0 hanya dipapar
   kalau ada add-on tersedia (`hasAddonPrice`); menu RM0 tanpa add-on (cth. dari Food Cost) kekal tersorok. Grid papar "dari RM x" (add-on termurah). Item sheet: add-on jadi WAJIB (sekurang-kurangnya satu) bila
   harga asas RM0, butang Tambah dikunci "Pilih add-on dulu". Kekangan ini di app sahaja; trigger DB tak menolak item RM0 tanpa add-on (jumlah RM0 tak berbahaya, tapi jangan andaikan DB menjamin).
+- **Ralat dalam dialog tak nampak + harga add-on wajib (30 Nov, laporan pengguna: "tak boleh simpan, pepijat")**: `toast()` ialah elemen biasa, manakala `<dialog>.showModal()` duduk di "top layer", jadi SEMUA mesej
+  ralat/berjaya yang dicetuskan semasa dialog modal terbuka tersembunyi di belakangnya (pengguna nampak "Simpan tak buat apa-apa"). `toast()` dalam `app/js/ui.js` kini naik ke top layer (Popover API, `popover="manual"`,
+  jatuh balik ke toast biasa); CSS `.toast[popover]` + `pointer-events: none` (toast tak halang butang). Juga: harga add-on kosong = RM0 (tak wajib), hanya harga negatif ditolak; ralat "Pilih satu" sebut nama baris
+  dan fokus ke ruang harga. Dialog baharu: tak perlu apa-apa, toast sudah di atasnya.
 - **Menu dikemas (28 Nov)**: kad akaun satu baris, Outlet & Akaun pengguna boleh dilipat, tajuk kumpulan Business/Tools/Settings.
 
 ### Perlu disahkan pengguna (belum diuji dengan login sebenar)

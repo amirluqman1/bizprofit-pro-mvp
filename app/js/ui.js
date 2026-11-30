@@ -12,8 +12,15 @@ export function toast(text, kind = 'ok') {
   t.textContent = text;
   t.classList.toggle('error', kind === 'error');
   t.hidden = false;
+  // <dialog> modal duduk di "top layer" dan menutup elemen biasa (termasuk toast): mesej ralat dalam dialog tak nampak.
+  // Naikkan toast ke top layer juga (Popover API). Pelayar lama: kekal toast biasa.
+  try {
+    if (!t.hasAttribute('popover')) t.setAttribute('popover', 'manual');
+    if (t.matches(':popover-open')) t.hidePopover();
+    t.showPopover();
+  } catch { /* tak disokong */ }
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.hidden = true; }, 3500);
+  toastTimer = setTimeout(() => { t.hidden = true; try { t.hidePopover(); } catch { /* abaikan */ } }, 3500);
 }
 
 // localStorage boleh gagal (mod peribadi, storan disekat) — jangan biar app rosak.
