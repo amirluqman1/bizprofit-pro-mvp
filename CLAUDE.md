@@ -203,7 +203,7 @@ Dikemas kini 29 Nov 2026. Semua PR hingga #50 sudah di-merge.
   (`pos_shifts.force_closed`, `counted_cash` kosong, sebab dalam `close_note`); POS tanda ⚠ bila shift terbuka >24 jam. Kiraan laci TAK terjejas
   (dikira dari pos_orders/pos_refunds/pos_shift_moves). Laporan/Home/P&L tak nampak jualan POS hari ini sehingga tutup (sengaja). Ujian Fasa 23 &
   26 mengandaikan transaksi serta-merta, jangan jalankan semula. App tahan DB lama (`pos_shift_summary.deferred`). Ujian tempatan 36 semakan 0 gagal
-  (+ ujian mutasi menangkap 6 kegagalan). **BELUM dijalankan di production** (`20261130_fasa30_rekod_selepas_tutup_shift.sql`).
+  (+ ujian mutasi menangkap 6 kegagalan). **Aktif di production 30 Nov** (`20261130_fasa30_rekod_selepas_tutup_shift.sql`, dijalankan pengguna; disahkan: lajur `force_closed`, constraint baru, `pos_post_shift` + `pos_force_close_shift`, pay/cash_move tanpa transaksi, close panggil post, summary `deferred`; ujian production belum dijalankan). Semasa dijalankan ada 2 shift terbuka: order yang sudah dibayar sebelum itu kekal dalam Rekod.
 - **Menu dikemas (28 Nov)**: kad akaun satu baris, Outlet & Akaun pengguna boleh dilipat, tajuk kumpulan Business/Tools/Settings.
 
 ### Perlu disahkan pengguna (belum diuji dengan login sebenar)
