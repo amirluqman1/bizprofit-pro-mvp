@@ -433,10 +433,13 @@ async function fetchReceipt(orderId) {
 
 // ================= Resit (ESC/POS) =================
 const W = printer.WIDTH;
-function itemLines(p, left, right) {
-  const room = W - right.length - 1;
-  const parts = printer.wrap(left, room);
-  parts.forEach((s, i) => p.text(i === parts.length - 1 ? printer.lr(s, right) : s));
+const receiptAmount = n => rm(n).replace('RM ', 'RM').replace('−', '-');
+
+function itemLines(p, name, amount, indent = '') {
+  const parts = printer.wrap(name, Math.min(W - 3, W - indent.length - (amount ? amount.length + 1 : 0)));
+  const first = indent + (parts[0] || '');
+  p.text(amount ? printer.lr(first, amount) : first);
+  parts.slice(1).forEach(line => p.text('   ' + line));
 }
 function receiptBytes({ order, items }, { drawer = false } = {}) {
   const outlet = session.outlets.find(o => o.id === order.outlet_id) || {};
@@ -445,25 +448,39 @@ function receiptBytes({ order, items }, { drawer = false } = {}) {
   if (drawer) p.drawer();          // laci terbuka semasa resit dicetak (cetak semula: tidak)
   p.align('center');
   p.bold(true).size(1, 2); printer.wrap(company).forEach(l => p.text(l)); p.size(1, 1).bold(false);
-  if (outlet.name && outlet.name !== company) p.text(outlet.name);
-  if (outlet.company_reg_no) p.text(outlet.company_reg_no);
+  if (outlet.name && outlet.name !== company) printer.wrap(outlet.name).forEach(l => p.text(l));
+  if (outlet.company_reg_no) printer.wrap(outlet.company_reg_no).forEach(l => p.text(l));
   if (st.settings.receipt_header) st.settings.receipt_header.split('\n').forEach(r => printer.wrap(r).forEach(l => p.text(l)));
-  if (order.order_no) { p.feed(1).bold(true).size(2, 2).text('#' + order.order_no).size(1, 1).bold(false); }
+  const number = order.order_no ? '#' + order.order_no : '';
+  const date = new Date(order.paid_at || order.created_at);
+  const stamp = date.toLocaleDateString('en-GB', { timeZone: 'Asia/Kuala_Lumpur' })
+    + ' ' + date.toLocaleTimeString('en-GB', { timeZone: 'Asia/Kuala_Lumpur', hour12: false, hour: '2-digit', minute: '2-digit' });
   const tags = [order.order_type === 'bungkus' ? t('Takeaway') : t('Dine in'), order.table_no ? `${t('Table')} ${order.table_no}` : '', order.label || ''].filter(Boolean).join(' / ');
-  p.text(tags);
-  p.text(new Date(order.paid_at || order.created_at).toLocaleString('en-GB', { timeZone: 'Asia/Kuala_Lumpur', hour12: false }));
-  p.align('left').line();
+  p.feed(1).align('left').bold(true);
+  if (number && number.length + stamp.length + 1 <= W) {
+    p.text(printer.lr(number, stamp));
+  } else {
+    printer.wrap(number).forEach(l => p.text(l));
+    p.text(stamp);
+  }
+  p.bold(false);
+  printer.wrap(tags).forEach(l => p.text(l));
+  p.line();
   nested(items, 'parent_item_id').forEach(it => {
-    const mods = it.modifiers || [], amt = n => rm(n).replace('RM ', '');
-    itemLines(p, it.parent_item_id ? `  + ${it.name}` : `${it.qty} x ${it.name}`, amt(mods.length ? Number(it.unit_price) * it.qty : it.line_total));
-    mods.forEach(md => itemLines(p, `  + ${md.name}`, Number(md.price) > 0 ? amt(Number(md.price) * it.qty) : ''));
-    if (it.note) printer.wrap('  * ' + it.note).forEach(l => p.text(l));
+    const mods = it.modifiers || [];
+    const amount = receiptAmount(mods.length ? Number(it.unit_price) * it.qty : it.line_total);
+    const qtyName = `${it.qty}x ${it.name}`;
+    itemLines(p, it.parent_item_id && Number(it.qty) === 1 ? it.name : qtyName, amount, it.parent_item_id ? '  + ' : '');
+    if (Number(it.qty) > 1) p.text(`   ${it.qty} x ${receiptAmount(it.unit_price)}`);
+    mods.forEach(md => itemLines(p, md.name, Number(md.price) > 0 ? receiptAmount(Number(md.price) * it.qty) : '', '  + '));
+    if (it.note) itemLines(p, it.note, '', '  * ');
   });
-  p.line().bold(true).text(printer.lr(t('TOTAL'), rm(order.total))).bold(false);
-  p.text(printer.lr(order.payment_method || '', rm(order.cash_received ?? order.total)));
-  if (order.change_amount != null) p.text(printer.lr(t('Change'), rm(order.change_amount)));
+  p.line().bold(true).size(1, 2).text(printer.lr(t('TOTAL'), receiptAmount(order.total))).size(1, 1).bold(false);
+  p.text(printer.lr(t(order.payment_method || ''), receiptAmount(order.cash_received ?? order.total)));
+  if (order.change_amount != null) p.text(printer.lr(t('Change'), receiptAmount(order.change_amount)));
   p.line().align('center');
-  if (st.settings.receipt_footer) st.settings.receipt_footer.split('\n').forEach(r => printer.wrap(r).forEach(l => p.text(l)));
+  const footer = st.settings.receipt_footer?.trim() || (getLang() === 'ms' ? 'Terima kasih!' : 'Thank you!');
+  footer.split('\n').forEach(r => printer.wrap(r).forEach(l => p.text(l)));
   p.text(`Ref ${order.id.slice(0, 8).toUpperCase()}`);
   return p.feed(4).cut().bytes();
 }
