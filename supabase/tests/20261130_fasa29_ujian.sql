@@ -41,9 +41,10 @@ begin
       (oVoid,   bizA, out1, 'batal', 0, uS1, null, null, now(), uS1, current_date),
       (oOut2,   bizA, out2, 'dibayar', 60, uSo2, now(), uSo2, null, null, current_date),
       (oB,      bizB, outB, 'dibayar', 70, uB, now(), uB, null, null, current_date);
-    insert into public.pos_order_items (business_id, order_id, name, unit_price, qty, line_total, created_by) values
-      (bizA, oPaidS1, 'Item S1', 10, 1, 10, uS1), (bizA, oPaidS2, 'Item S2', 20, 1, 20, uS2),
-      (bizA, oOut2, 'Item A2', 60, 1, 60, uSo2), (bizB, oB, 'Item B', 70, 1, 70, uB);
+    -- line_total ialah lajur generated (tak boleh diisi tangan).
+    insert into public.pos_order_items (business_id, order_id, name, unit_price, qty, created_by) values
+      (bizA, oPaidS1, 'Item S1', 10, 1, uS1), (bizA, oPaidS2, 'Item S2', 20, 1, uS2),
+      (bizA, oOut2, 'Item A2', 60, 1, uSo2), (bizB, oB, 'Item B', 70, 1, uB);
 
     map := jsonb_build_object(oOpenS1::text, 'openS1', oOpenS2::text, 'openS2', oPaidS1::text, 'paidS1', oPaidS2::text, 'paidS2',
       oCross::text, 'cross', oOld::text, 'old', oYest::text, 'yest', oVoid::text, 'void', oOut2::text, 'out2', oB::text, 'B');

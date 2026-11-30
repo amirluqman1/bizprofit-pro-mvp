@@ -195,7 +195,7 @@ Dikemas kini 29 Nov 2026. Semua PR hingga #50 sudah di-merge.
   tapis `paid_at`/`voided_at` waktu KL (bukan `order_date` = tarikh bil dibuka, yang tak sama dengan Rekod/shift). Tab Summary
   hanya untuk manager ke atas (paparan sahaja); penapis Category/Item/Payment/Staff (satu senarai sekali); owner/admin nampak kotak Refunds + Net sales (sumber `refundTotals`, sama dengan Today; pecahan di bawah kekal "sebelum refund"). **Fasa 29 (`20261130_fasa29_staff_baca_order_sendiri.sql`) aktif di production 30 Nov** (migration dijalankan pengguna; disahkan: polisi `baca order pos` baru + fungsi `pos_sees_all_orders`, anon tiada akses):
   polisi `baca order pos` supaya staff nampak bil terbuka + order hari ini yang dia cipta/bayar/batal sahaja; manager semua hari ini.
-  Ujian tempatan 0 gagal (skema minimum tiruan production; ujian production tidak dijalankan).
+  Ujian tempatan DAN production 30 Nov: 0 gagal (16 semakan; `line_total` ialah lajur generated, jangan isi dalam data ujian).
 - **Menu dikemas (28 Nov)**: kad akaun satu baris, Outlet & Akaun pengguna boleh dilipat, tajuk kumpulan Business/Tools/Settings.
 
 ### Perlu disahkan pengguna (belum diuji dengan login sebenar)
