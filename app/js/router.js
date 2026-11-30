@@ -13,6 +13,7 @@ import foodcost from './pages/foodcost.js';
 import pnl from './pages/pnl.js';
 import pakej from './pages/pakej.js';
 import pos from './pages/pos.js';
+import kategori from './pages/kategori.js';
 
 // roles: siapa boleh buka halaman. Staff tidak boleh nampak Utama (ada profit) atau Pekerja.
 const PAGES = [
@@ -29,6 +30,8 @@ const PAGES = [
   // Pakej langganan: semua boleh lihat; hanya owner boleh naik taraf.
   // POS: tetapan & menu kaunter (owner/admin).
   { path: 'pos', label: 'POS', icon: 'cart', page: pos, roles: ['owner', 'admin'], tab: false },
+  // Kategori Rekod: tambah/tukar nama/sembunyi/padam (owner/admin).
+  { path: 'kategori', label: 'Categories', icon: 'layers', page: kategori, roles: ['owner', 'admin'], tab: false },
   { path: 'pakej', label: 'Plan', icon: 'layers', page: pakej, roles: ['owner', 'admin', 'manager', 'staff'], tab: false }
 ];
 

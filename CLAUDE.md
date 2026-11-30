@@ -76,7 +76,7 @@ Setiap kali ubah fail dalam `app/`:
   keluarkan sebagai ralat "HASIL UJIAN" supaya semuanya rollback.
 - Ujian mesti uji pengasingan antara syarikat (`business_id` lain) setiap kali ada table/policy baru.
 - Fasa 14 (off day, elaun/potongan tetap, advance ansuran) ada draf tapi **belum** di repo/database;
-  tunggu bahagian app siap dulu. Nombor fasa seterusnya: 31 (12b, 15–30 sudah digunakan).
+  tunggu bahagian app siap dulu. Nombor fasa seterusnya: 32 (12b, 15–31 sudah digunakan).
 - Tarikh fail tak ikut susunan nombor fasa (cth. `20261123_fasa15` sebelum `20261124_fasa13`). Fasa 12b,
   15, 16, 17 asalnya dari PR #25 dan dinamakan semula supaya tak bertembung dengan draf Fasa 14.
 - Sejarah migration dalam Supabase tak lengkap (ada yang dijalankan terus di SQL Editor). Untuk tahu
@@ -204,9 +204,19 @@ Dikemas kini 29 Nov 2026. Semua PR hingga #50 sudah di-merge.
   (dikira dari pos_orders/pos_refunds/pos_shift_moves). Laporan/Home/P&L tak nampak jualan POS hari ini sehingga tutup (sengaja). Ujian Fasa 23 &
   26 mengandaikan transaksi serta-merta, jangan jalankan semula. App tahan DB lama (`pos_shift_summary.deferred`). Ujian tempatan 36 semakan 0 gagal
   (+ ujian mutasi menangkap 6 kegagalan). **Aktif di production 30 Nov** (`20261130_fasa30_rekod_selepas_tutup_shift.sql`, dijalankan pengguna; disahkan: lajur `force_closed`, constraint baru, `pos_post_shift` + `pos_force_close_shift`, pay/cash_move tanpa transaksi, close panggil post, summary `deferred`; ujian production belum dijalankan). Semasa dijalankan ada 2 shift terbuka: order yang sudah dibayar sebelum itu kekal dalam Rekod.
+- **Fasa 31: urus kategori (30 Nov, keputusan pengguna: tambah baru + padam lama, owner dan admin)**: Menu → Categories (`#/kategori`, `app/js/pages/kategori.js`).
+  Semua tulis melalui `category_add/update/set_active/delete` (security definer, owner/admin mana-mana outlet); grant tulis terus pada `categories` dicabut;
+  log kekal `category_audit`. Jenis = gabungan penanda: sales / income / non_profit_in (Masuk), expense / non_profit_out (Keluar). Tukar nama: FK
+  `transactions_category_type_fk` jadi `ON UPDATE CASCADE` (setiap transaksi direkod `transaction_audit`) + `pos_shift_moves.category` dikemas kini
+  (kalau tidak tutup shift gagal). Padam hanya kalau tiada transaksi & tiada cash out menunggu; kalau dipakai = sembunyi (`categories.active`, hilang dari
+  Key In/borang ubah/cash out POS, kekal dalam Rekod & laporan). DIKUNCI: `Jualan POS`, `Refund POS`, `Staff Wages` (kod POS/gaji tulis nama itu; juga
+  dalam `category_locked()` DAN `LOCKED_*` di kategori.js, ubah kedua-dua). Masuk/Keluar tak boleh ditukar. Cache senarai kategori Rekod/Laporan
+  dikosongkan melalui event `bp:categories`. App tahan DB lama (lajur `active` dicuba dulu, jatuh balik). Ujian tempatan 0 gagal (+ mutasi 4 gagal).
+  **BELUM dijalankan di production** (`20261130_fasa31_urus_kategori.sql`).
 - **Menu dikemas (28 Nov)**: kad akaun satu baris, Outlet & Akaun pengguna boleh dilipat, tajuk kumpulan Business/Tools/Settings.
 
 ### Perlu disahkan pengguna (belum diuji dengan login sebenar)
+- Fasa 31 (selepas dijalankan): Menu → Categories: tambah 'Kopi', tukar nama satu kategori yang dah dipakai (semak Rekod lama ikut nama baru), sembunyi (hilang dari Key In), padam yang tak dipakai; kategori POS/Gaji dikunci.
 - POS Fasa 30 (selepas dijalankan): bayar order, Rekod TIADA jualan; tutup shift, Rekod ada satu transaksi setiap order + cash out; refund sebelum tutup (jumlah bersih), tutup paksa oleh owner/admin.
 - POS Fasa 29: dua akaun staff (S1 bayar, S2 tak nampak order S1 di Today), manager nampak semua + tab Summary, bil dibuka semalam & dibayar hari ini muncul.
 - POS Fasa 28: setup Nasi Lemak (pilihan + add-on) di Edit menu, order melalui skrin penuh, semak resit & slip dapur.
@@ -247,7 +257,7 @@ antara fasa; tanya soalan "Perlu ditanya" di awal setiap fasa). Item POS di bawa
    - Ujian Fasa 15 belum dijalankan; staging kosong; tiada CI untuk ujian DB.
    - Kod wang bercampur (`cents()` dalam pekerja.js, `sen()` dalam format.js, `Math.round(x*100)` di rekod.js).
    - `pekerja.js` besar (~900 baris): pertimbang pecahkan bahagian gaji.
-- Fasa 14 (off day, elaun/potongan tetap, advance ansuran): draf lama, belum di repo; nombor fasa seterusnya 31.
+- Fasa 14 (off day, elaun/potongan tetap, advance ansuran): draf lama, belum di repo; nombor fasa seterusnya 32.
 
 ### Nota kerja untuk sesi baru
 - Pengguna guna PHONE. Kotak pengesahan tool Supabase tak muncul di phone: beri SQL dalam blok kod (```sql) untuk

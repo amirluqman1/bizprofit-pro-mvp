@@ -118,8 +118,9 @@ async function openMove(kind) {
     : t('Not income: e.g. small change brought from home.');
   if (kind === 'keluar') {
     if (!outCats) {
-      const { data } = await sb.from('categories').select('name').eq('type', 'Out').order('name');
-      outCats = (data || []).map(c => c.name);
+      let { data, error } = await sb.from('categories').select('name,active').eq('type', 'Out').order('name');
+      if (error) ({ data } = await sb.from('categories').select('name').eq('type', 'Out').order('name'));   // sebelum Fasa 31
+      outCats = (data || []).filter(c => c.active !== false).map(c => c.name);
     }
     $('cmCat').innerHTML = `<option value="">${esc(t('Choose category…'))}</option>` + outCats.map(c => `<option>${esc(c)}</option>`).join('');
   }

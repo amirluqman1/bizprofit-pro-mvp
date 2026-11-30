@@ -28,6 +28,7 @@ const COLORS = 6;    // --c1..--c6 dalam CSS
 const state = { period: 'harian', date: null, from: null, to: null };   // from/to: tempoh Custom
 let version = 0;
 let catInfo = null;  // Map "type|name" -> { counts_in_profit, is_sales }
+window.addEventListener('bp:categories', () => { catInfo = null; });   // kategori diurus (Fasa 31): muat semula
 
 function shiftDate(period, iso, dir) {
   if (period === 'harian') return addDays(iso, dir);

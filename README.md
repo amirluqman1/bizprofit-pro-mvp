@@ -41,6 +41,7 @@ Dibina sebagai PWA (HTML, CSS, JavaScript) dengan Supabase. Sedia untuk SaaS (se
 | POS: refund sebahagian (item + kuantiti) | ✓ (wajib sebab) | Outlet sendiri (wajib sebab) | ✗ | ✗ |
 | POS: lihat order di tab Today (Fasa 29) | ✓ semua | Outlet sendiri, semua | Outlet sendiri, hari ini | Order sendiri hari ini + bil terbuka |
 | POS: tab Summary (jualan ikut kategori/item/kaedah/staf) | ✓ | ✓ | ✓ | ✗ |
+| Kategori Rekod: tambah, tukar nama/jenis, sembunyi, padam (Fasa 31, belum dijalankan) | ✓ | ✓ (semua kategori syarikat) | ✗ | ✗ |
 | POS: tetapan, menu & modifier | ✓ | Outlet sendiri | ✗ (boleh tanda Habis di POS) | ✗ (boleh tanda Habis di POS) |
 
 Padam rekod gaji di Rekod akan membuka semula slip gaji (draf). Setiap ubah/padam transaksi direkod dalam log audit yang tidak boleh diubah.

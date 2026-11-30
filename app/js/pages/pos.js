@@ -22,7 +22,7 @@ export default {
       <section class="card stack">
         <div class="section-row"><h2 class="section-title">${t('Point of sale')}</h2>
           <a class="btn primary" href="../pos/" target="_blank" rel="noopener">${icon('cart')}${t('Open POS')}</a></div>
-        <p class="note">${t('Open POS on the counter tablet in Chrome. Staff log in with their own account. Sales go straight into Records as "Jualan POS".')}</p>
+        <p class="note">${t('Open POS on the counter tablet in Chrome. Staff log in with their own account. Sales are added to Records as "Jualan POS" when the shift is closed.')}</p>
         ${many ? `<label class="field">${t('Outlet')}<select id="posOutlet">${session.outlets.map(o => `<option value="${esc(o.id)}" ${o.id === outletId ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select></label>` : ''}
       </section>
       <section class="card stack" id="posSet"><div class="skel"></div></section>

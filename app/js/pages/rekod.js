@@ -35,13 +35,15 @@ const SORTS = [
   { label: 'Smallest amount', order: [['amount', true], ['transaction_date', false]] }
 ];
 let lists = null;   // { categories, payments } — dimuat sekali sahaja
+window.addEventListener('bp:categories', () => { lists = null; });   // kategori diurus (Fasa 31): muat semula
 
 async function loadLists() {
   if (lists) return lists;
-  const [{ data: cats, error: e1 }, { data: pays, error: e2 }] = await Promise.all([
-    sb.from('categories').select('key,name,type').order('key'),
+  let [{ data: cats, error: e1 }, { data: pays, error: e2 }] = await Promise.all([
+    sb.from('categories').select('key,name,type,active').order('key'),
     sb.from('payment_methods').select('name').order('name')
   ]);
+  if (e1) ({ data: cats, error: e1 } = await sb.from('categories').select('key,name,type').order('key'));   // sebelum Fasa 31: tiada lajur active
   if (e1 || e2) throw new Error(t('Could not load the category list.'));
   lists = { categories: cats || [], payments: (pays || []).map(p => p.name) };
   return lists;
@@ -156,7 +158,7 @@ async function renderKeyIn(box) {
 
   const fillCategories = () => {
     const type = document.querySelector('input[name="kiType"]:checked').value;
-    $('kiCategory').replaceChildren(...l.categories.filter(c => c.type === type).map(c => new Option(c.name, c.name)));
+    $('kiCategory').replaceChildren(...l.categories.filter(c => c.type === type && c.active !== false).map(c => new Option(c.name, c.name)));
   };
   fillCategories();
   document.querySelectorAll('input[name="kiType"]').forEach(r => r.addEventListener('change', fillCategories));
@@ -489,7 +491,7 @@ async function openEdit(tr, done) {
 
 function fillEditCategories(selected) {
   const type = document.querySelector('input[name="edType"]:checked')?.value;
-  const cats = editing.lists.categories.filter(c => c.type === type).map(c => c.name);
+  const cats = editing.lists.categories.filter(c => c.type === type && c.active !== false).map(c => c.name);
   if (selected && !cats.includes(selected)) cats.unshift(selected);
   $('edCategory').replaceChildren(...cats.map(c => new Option(c, c)));
   if (selected) $('edCategory').value = selected;
