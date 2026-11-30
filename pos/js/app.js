@@ -656,8 +656,13 @@ async function renderToday() {
   const box = $('viewToday');
   box.innerHTML = `<div class="empty">${t('Loading…')}</div>`;
   const today = todayKL();
-  const { data: orders, error } = await sb.from('pos_orders').select('*').eq('outlet_id', st.outletId).eq('order_date', today).neq('status', 'terbuka').order('created_at', { ascending: false });
+  // Ikut masa BAYAR / BATAL (waktu Malaysia), sama dengan Rekod & shift, bukan order_date (tarikh bil dibuka).
+  const from = new Date(`${today}T00:00:00+08:00`).toISOString(), to = new Date(`${addDays(today, 1)}T00:00:00+08:00`).toISOString();
+  const { data, error } = await sb.from('pos_orders').select('*').eq('outlet_id', st.outletId)
+    .or(`and(status.eq.dibayar,paid_at.gte.${from},paid_at.lt.${to}),and(status.eq.batal,voided_at.gte.${from},voided_at.lt.${to})`);
   if (error) { box.innerHTML = `<div class="empty">${t('Could not load orders.')}</div>`; return; }
+  const when = o => o.paid_at || o.voided_at || o.created_at;
+  const orders = (data || []).sort((a, b) => when(b).localeCompare(when(a)));
   const paid = orders.filter(o => o.status === 'dibayar');
   const byMethod = {};
   paid.forEach(o => { byMethod[o.payment_method] = (byMethod[o.payment_method] || 0) + sen(o.total); });
@@ -669,7 +674,7 @@ async function renderToday() {
       ${Object.entries(byMethod).map(([m, v]) => `<div><b>${rm(v / 100)}</b><span>${esc(m)}</span></div>`).join('')}
       ${refundSum ? `<div><b class="neg">−${rm(refundSum / 100)}</b><span>${t('Refunds')}</span></div>` : ''}</div>
     ${orders.length ? orders.map(o => `<div class="row ${o.status === 'batal' ? 'void' : ''}"><div class="main"><b>${esc(orderTitle(o))}</b>
-        <small>${timeOf(o.paid_at || o.created_at)} · ${o.status === 'batal' ? `${t('Cancelled')}${o.void_reason ? ': ' + esc(o.void_reason) : ''}` : esc(o.payment_method || '')}</small></div>
+        <small>${timeOf(when(o))} · ${o.status === 'batal' ? `${t('Cancelled')}${o.void_reason ? ': ' + esc(o.void_reason) : ''}` : esc(o.payment_method || '')}</small></div>
         <span class="amt">${rm(o.total)}${refunds?.get(o.id) ? `<small class="neg">−${rm(refunds.get(o.id) / 100)}</small>` : ''}</span>
         ${o.status === 'dibayar' ? `<button type="button" class="btn ghost" data-print="${esc(o.id)}">${t('Print')}</button>${refunds ? `<button type="button" class="btn ghost" data-refund="${esc(o.id)}">${t('Refund')}</button>` : ''}${session.isAdminUp && !refunds?.get(o.id) ? `<button type="button" class="btn link danger" data-void="${esc(o.id)}">${t('Cancel')}</button>` : ''}` : ''}
       </div>`).join('') : `<div class="empty">${t('No orders yet today.')}</div>`}`;
