@@ -9,6 +9,7 @@ import * as printer from './printer.js';
 import { setupShift, loadShift, needsShift, renderShiftToday } from './shift.js';
 import { loadModifiers, needsSheet, pickItem, priceLabel, modSig, modPriceSen, setupModifiers } from './modifiers.js';
 import { setupRefund, openRefund, refundTotals } from './refund.js';
+import { setupTheme, renderThemeList } from './theme.js';
 import { setupMenuEdit, canEdit, categoryList, sortedMenus, catKey, colorOf, openMenuDialog, openCategoryDialog, OTHER } from './menu-edit.js';
 
 const OUTLET_KEY = 'bp.pos.outlet';
@@ -40,6 +41,7 @@ function nested(lines, pid = 'parentId') {
 
 // ================= Mula =================
 applyStatic();
+setupTheme();
 boot();
 
 async function boot() {
@@ -789,7 +791,7 @@ $('moreBtn').onclick = () => {
   $('changeOutlet').hidden = session.outlets.length < 2;
   $('moreDialog').showModal();
 };
-document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { setLang(b.dataset.lang); $('moreDialog').close(); renderOrder(); paintPrinter(); if (st.view !== 'order') showView(st.view); });
+document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { setLang(b.dataset.lang); renderThemeList(); $('moreDialog').close(); renderOrder(); paintPrinter(); if (st.view !== 'order') showView(st.view); });
 $('changeOutlet').onclick = () => { $('moreDialog').close(); store.set(OUTLET_KEY, ''); pickOutlet(); };
 $('logout').onclick = async () => {
   if (!confirm(t('Log out from this tablet?'))) return;

@@ -231,12 +231,20 @@ Dikemas kini 30 Nov 2026. Fasa 29, 30, 31 aktif di production; Fasa 32 (diskaun 
   App tahan DB lama (`st.hasDiscount`; butang disembunyi dan tiada parameter diskaun dihantar sebelum migration). Kaedah ujian migration baharu (lihat bawah):
   `supabase/tests/20261130_fasa32_ujian.sql` 0 gagal tempatan (+ ujian mutasi: 5 daripada 7 mutasi ditangkap terus; 2 lagi (sebab wajib, diskaun >= bil) dilindungi dua lapis, kekangan DB menolak walaupun fungsi dilumpuhkan, dan ujian menangkap bila kedua-dua lapis dibuang), UI Playwright 47/47.
   **Aktif di production 30 Nov** (`20261130_fasa32_diskaun_pos.sql`, dijalankan pengguna; disahkan: 6 lajur baru, 2 kekangan, satu `pos_pay_order` (6 parameter) dengan `anon` tiada akses, `pos_post_shift` kekal dalaman; ujian production 30 Nov: 0 gagal, rollback bersih). Belum ada: laporan shift tak papar jumlah diskaun, caj servis / SST.
+- **POS rupa baharu + 5 tema (30 Nov, keputusan pengguna; terus kod, belum diuji di tablet sebenar)**: susun atur konsep "B": rel kategori gelap di kiri (jalur warna
+  kategori), grid menu padat (`--cols-min`), troli kanan, butang bayar besar; phone (<=820px) kembali ke pil kategori melintang. Lalai = **Cream & Green**
+  (krim, tile putih + jalur warna atas, tepi kekunci 3D, Poppins, padat). 4 gabungan lain pilihan di POS menu ☰ → Look: Warm Kopitiam, Clean & Modern,
+  Colour Keys, Night Counter (gelap = rupa lama). Butang ☾/☀ di bar atas togol cepat cerah/gelap. Tema disimpan **pada peranti** (`localStorage bp.pos.theme`),
+  bukan database. Semua gaya melalui pembolehubah CSS + blok `html[data-theme]` di hujung `pos/pos.css`; `pos/js/theme.js` (`THEMES`) pilih tema dan
+  skrip kecil di `<head>` `pos/index.html` (regex id) elak kelipan: tambah/buang tema = ubah ketiga-tiga. Font Poppins/Nunito/Inter/Manrope dari Google
+  Fonts (jatuh balik ke font sistem); **perlu masuk cache bila Offline POS dibuat**. Jangan guna warna terus (#hex) dalam CSS/JS POS, guna pembolehubah.
 - **Menu dikemas (28 Nov)**: kad akaun satu baris, Outlet & Akaun pengguna boleh dilipat, tajuk kumpulan Business/Tools/Settings.
 
 ### Perlu disahkan pengguna (belum diuji dengan login sebenar)
 - Fasa 31 (selepas dijalankan): Menu → Categories: tambah 'Kopi', tukar nama satu kategori yang dah dipakai (semak Rekod lama ikut nama baru), sembunyi (hilang dari Key In), padam yang tak dipakai; kategori POS/Gaji dikunci.
 - POS Fasa 30 (selepas dijalankan): bayar order, Rekod TIADA jualan; tutup shift, Rekod ada satu transaksi setiap order + cash out; refund sebelum tutup (jumlah bersih), tutup paksa oleh owner/admin.
 - POS Fasa 32: bayar bil dengan diskaun RM dan % (sebab wajib), semak resit tercetak (Subtotal, Discount, TOTAL), Today papar diskaun, tutup shift lalu semak Rekod (jumlah bersih + nota "Diskaun RM x"), refund satu item bil berdiskaun (jumlah ikut kadar), laci tunai betul.
+- POS rupa baharu: buka di tablet sebenar (landscape), cuba 5 tema + togol ☾/☀, semak dialog bayar, Edit menu, Today, shift & resit di tema cerah, dan tulisan tak terlalu kecil di kaunter.
 - POS Fasa 29: dua akaun staff (S1 bayar, S2 tak nampak order S1 di Today), manager nampak semua + tab Summary, bil dibuka semalam & dibayar hari ini muncul.
 - POS Fasa 28: setup Nasi Lemak (pilihan + add-on) di Edit menu, order melalui skrin penuh, semak resit & slip dapur.
 - POS modifier & refund: buat kumpulan wajib + extra, order & semak resit/slip dapur; refund tunai (laci terbuka, "Refund POS" di Rekod,

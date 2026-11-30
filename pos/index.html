@@ -1,13 +1,16 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="default">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0F172A">
+<meta name="theme-color" content="#1F2A37">
 <title>BizProfit POS</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='26' fill='%231E3A8A'/%3E%3Cpath d='M22 72V56M38 72V46M54 72V36M70 72V24' stroke='%2310B981' stroke-width='9' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Nunito:wght@600;700;800&family=Inter:wght@500;600;700&family=Manrope:wght@500;600;700;800&display=swap">
+<script>try{var k=localStorage.getItem('bp.pos.theme');if(/^(default|kopitiam|modern|keys|night)$/.test(k))document.documentElement.dataset.theme=k}catch(e){}</script>
 <link rel="stylesheet" href="./pos.css">
 </head>
 <body>
@@ -43,6 +46,7 @@
         <button type="button" id="shiftBtn" class="chip shift-chip" hidden><span class="dot"></span><span id="shiftLabel"></span></button>
         <button type="button" id="editMenuBtn" class="chip" hidden>✎ <span data-i18n="Edit menu">Edit menu</span></button>
         <button type="button" id="printerBtn" class="chip"><span class="dot"></span><span id="printerLabel" data-i18n="Printer">Printer</span></button>
+        <button type="button" id="themeToggle" class="chip" aria-label="Switch light / dark">☾</button>
         <button type="button" id="moreBtn" class="chip" aria-label="Menu">☰</button>
       </div>
     </header>
@@ -164,6 +168,9 @@
     <div class="stack">
       <p class="muted small" id="whoami"></p>
       <div class="seg" role="group"><button type="button" class="seg-opt" data-lang="en">EN</button><button type="button" class="seg-opt" data-lang="ms">BM</button></div>
+      <div class="stack"><b data-i18n="Look">Look</b>
+        <div id="themeList" class="theme-grid"></div>
+        <p class="muted small" data-i18n="Saved on this device only.">Saved on this device only.</p></div>
       <button type="button" class="btn ghost" id="changeOutlet" data-i18n="Change outlet">Change outlet</button>
       <a class="btn ghost" href="../app/" data-i18n="Open BizProfit">Open BizProfit</a>
       <button type="button" class="btn ghost danger" id="logout" data-i18n="Log out">Log out</button>
