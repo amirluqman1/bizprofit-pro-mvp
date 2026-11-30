@@ -650,10 +650,16 @@ async function renderSummary() {
   }
 
   const totalSen = orders.reduce((a, o) => a + sen(o.total), 0);
+  // Refund (owner/admin sahaja, sama sumber dengan tab Today): null = tiada akses / Fasa 26 belum dijalankan.
+  const refunds = session.isAdminUp ? await refundTotals(orders.map(o => o.id)) : null;
+  if (request !== summaryRequest || st.outletId !== outlet || st.view !== 'summary') return;
+  const refundSen = refunds ? [...refunds.values()].reduce((a, v) => a + v, 0) : 0;
   const groups = { category: categories, item: products, payment: methods, staff };
   const paint = () => {
     const tab = groups[st.sumTab] ? st.sumTab : 'category';
-    box.innerHTML = `<div class="summary"><div><b>${rm(totalSen / 100)}</b><span>${t('{n} paid orders', { n: orders.length })}</span></div></div>
+    box.innerHTML = `<div class="summary"><div><b>${rm(totalSen / 100)}</b><span>${t('{n} paid orders', { n: orders.length })}</span></div>
+        ${refundSen ? `<div><b class="neg">−${rm(refundSen / 100)}</b><span>${t('Refunds')}</span></div>
+        <div><b>${rm((totalSen - refundSen) / 100)}</b><span>${t('Net sales')}</span></div>` : ''}</div>
       <div class="seg" role="tablist">${SUMMARY_TABS.map(([k, label]) =>
         `<button type="button" role="tab" class="seg-opt ${k === tab ? 'on' : ''}" aria-selected="${k === tab}" data-sum="${k}">${t(label)}</button>`).join('')}</div>
       <p class="muted">${t('Sales before refunds')}</p>
