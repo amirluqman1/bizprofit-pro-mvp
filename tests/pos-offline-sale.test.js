@@ -67,7 +67,7 @@ const TABLES = {
   assert.equal((await page.textContent('#cart .total b')).trim(), 'RM 7.50', 'RM5 + RM2.50');
   await page.click('#payBtn'); await page.waitForSelector('#payDialog[open]'); await page.fill('#cashIn', '10'); await page.click('#payConfirm'); await page.waitForTimeout(500);
   assert.equal((await page.textContent('#doneTotal')).trim(), 'RM 7.50'); assert.match(await page.textContent('#doneChange'), /RM 2\.50/);
-  assert.equal(await page.evaluate(() => !document.getElementById('doneOffline').hidden), true, 'nota "disimpan dalam tablet" patut nampak');
+  assert.equal(await page.evaluate(() => !document.getElementById('syncChip').hidden), true, 'chip "belum dihantar" patut nampak');
   box = await outbox(); assert.equal(box.length, 1, 'satu rekod sahaja (bil yang sama dibayar)'); assert.equal(box[0].pay.expectedSen, 750); assert.equal(box[0].pay.method, 'Cash');
   assert.ok(Math.abs(Date.now() - new Date(box[0].pay.paidAt).getTime()) < 60000, 'masa bayar = masa jualan sebenar');
   await page.click('#doneNext');

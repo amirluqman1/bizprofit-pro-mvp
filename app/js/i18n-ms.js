@@ -224,7 +224,6 @@ export const MS = {
   'Language': 'Bahasa',
   'Look': 'Rupa',
   'Bill saved on this tablet. It will be sent when the internet is back.': 'Bil disimpan dalam tablet. Ia akan dihantar bila internet kembali.',
-  'Saved on this tablet. It will be sent when the internet is back.': 'Disimpan dalam tablet. Ia akan dihantar bila internet kembali.',
   'Selling offline needs the latest database update. Connect to the internet.': 'Jual tanpa internet perlukan kemas kini pangkalan data terkini. Sambung internet.',
   'Offline storage is not available on this device. Connect to the internet to sell.': 'Simpanan offline tiada pada peranti ini. Sambung internet untuk jual.',
   'Unsent sales are over 24 hours old. Connect to the internet and let them send first.': 'Ada jualan belum dihantar lebih 24 jam. Sambung internet dan biar ia dihantar dulu.',

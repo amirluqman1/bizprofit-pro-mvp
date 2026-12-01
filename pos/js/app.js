@@ -502,7 +502,6 @@ async function finishOfflinePay(method, cash) {
   st.cart = newCart(); renderOrder(); closeCart();
   st.lastReceipt = receipt; st.lastOrderId = c.id;
   showDone({ total: totalSen / 100, subtotal: subSen / 100, discount: dc.sen / 100, change: receipt.order.change_amount }, receipt, method);
-  $('doneOffline').hidden = false; $('doneOffline').textContent = t('Saved on this tablet. It will be sent when the internet is back.');
   await paintSync();
   let bytes = receiptBytes(receipt, { drawer: cash != null });
   if (st.settings.kitchen_slip && kitchen.length) bytes = concat(bytes, kitchenSlip({ ...c, orderNo: null }, kitchen));
@@ -731,7 +730,6 @@ $('payConfirm').onclick = async () => {
 };
 
 function showDone(res, receipt, method = '') {
-  $('doneOffline').hidden = true;
   $('doneTotal').textContent = rm(res.total);
   $('doneDisc').hidden = !(Number(res.discount) > 0);
   $('doneDisc').textContent = Number(res.discount) > 0 ? `${t('Discount')} −${rm(res.discount)} · ${t('Subtotal')} ${rm(res.subtotal)}` : '';
