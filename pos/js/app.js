@@ -11,6 +11,7 @@ import { loadModifiers, needsSheet, pickItem, priceLabel, hasAddonPrice, modSig,
 import { setupRefund, openRefund, refundTotals } from './refund.js';
 import { setupTheme, renderThemeList } from './theme.js';
 import { ping, saveAccount, loadAccount as loadAccountSnapshot, cachedUser, saveData, restoreData, clearSnapshots } from './offline.js';
+import { pushLayer, dropLayer } from './backstack.js';
 import { setupMenuEdit, canEdit, categoryList, sortedMenus, catKey, colorOf, openMenuDialog, openCategoryDialog, OTHER } from './menu-edit.js';
 
 const OUTLET_KEY = 'bp.pos.outlet';
@@ -208,6 +209,7 @@ function showView(v) {
   document.querySelector('[data-view="summary"]').hidden = !canSummary;
   if (v === 'summary' && !canSummary) v = 'order';
   st.view = v;
+  if (v === 'order') dropLayer('view'); else pushLayer('view', () => showView('order'));   // Back dari tab lain = balik ke Order
   document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === v));
   $('viewOrder').hidden = v !== 'order';
   $('viewBills').hidden = v !== 'bills';
@@ -378,8 +380,13 @@ $('newOrder').onclick = () => {
   if (dirty && !confirm(t('Clear this order? Unsaved items will be lost.'))) return;
   st.cart = newCart(); renderOrder(); closeCart();
 };
-$('cartBar').onclick = () => $('viewOrder').classList.add('cart-open');
-const closeCart = () => $('viewOrder').classList.remove('cart-open');
+// Troli ialah lapisan skrin penuh hanya di phone (<=820px); di tablet ia lajur tetap, jadi tak perlu entri sejarah.
+const openCart = () => {
+  $('viewOrder').classList.add('cart-open');
+  if (matchMedia('(max-width: 820px)').matches) pushLayer('cart', () => $('viewOrder').classList.remove('cart-open'));
+};
+const closeCart = () => { $('viewOrder').classList.remove('cart-open'); dropLayer('cart'); };
+$('cartBar').onclick = openCart;
 $('cartClose').onclick = closeCart;
 
 // ================= Simpan ke database (selamat diulang) =================
@@ -733,7 +740,7 @@ async function renderBills() {
       lines: items.filter(i => i.order_id === o.id && !i.removed_at).map(i => ({ key: uuid(), id: i.id, menuId: i.menu_item_id, name: i.name, price: Number(i.unit_price), mods: i.modifiers || [], parentId: i.parent_item_id || null, qty: i.qty, origQty: i.qty, note: i.note || '', origNote: i.note || '', saved: true, removed: false }))
     };
     showView('order'); renderOrder();
-    $('viewOrder').classList.add('cart-open');
+    openCart();
   };
 }
 

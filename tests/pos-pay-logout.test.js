@@ -1,7 +1,8 @@
 // Ujian regresi POS (Playwright + Supabase palsu, tiada akaun sebenar). Tiada npm dalam repo; jalankan dari luar:
 //   python3 -m http.server 8765        (dari root repo)
 //   SB_JS=/laluan/supabase.js NODE_PATH=$(npm root -g) node tests/pos-pay-logout.test.js
-// Meliputi: bayar berjaya tapi resit gagal (jangan papar "Payment not completed"), padam snapshot POS bila log keluar.
+// Meliputi: bayar berjaya tapi resit gagal (jangan papar "Payment not completed"), padam snapshot POS bila log keluar,
+// butang Back di phone (tutup troli / tab, bukan keluar POS) dan troli menutup chip di bar atas.
 // Ujian regresi: #2 (bayar berjaya tapi resit gagal), #7 (logout padam snapshot POS). Supabase palsu.
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
@@ -12,7 +13,7 @@ const USER = { id: 'u1', email: 'a@b.c', aud: 'authenticated', role: 'authentica
 const SESSION = { access_token: 'x.y.z', refresh_token: 'r', token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user: USER };
 
 async function newPage(browser, mode) {
-  const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1024, height: 700 } });
+  const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: mode.viewport || { width: 1024, height: 700 } });
   await ctx.addInitScript(([ref, s]) => { if (sessionStorage.getItem('seeded')) return; sessionStorage.setItem('seeded', '1'); localStorage.setItem(`sb-${ref}-auth-token`, JSON.stringify(s)); localStorage.setItem('bp.lang', 'en'); }, [REF, SESSION]);
   const page = await ctx.newPage();
   const log = { pay: 0, errors: [] };
@@ -101,6 +102,53 @@ const toastText = page => page.evaluate(() => document.getElementById('toast')?.
     page.on('dialog', d => d.accept());
     await page.click('#moreBtn'); await page.click('#logout'); await page.waitForLoadState('load'); await page.waitForTimeout(800);
     assert.ok(!(await page.evaluate(() => Object.keys(localStorage))).some(k => k.startsWith('bp.pos.snap.'))); await ctx.close();
+  });
+
+  const PHONE = { viewport: { width: 375, height: 700 } };
+  const openPhonePos = async mode => {
+    const r = await newPage(browser, mode);
+    await r.page.goto(BASE + '/pos/uji-printer.html');       // entri sejarah sebelum POS: Back yang tersasar akan keluar ke sini
+    await r.page.goto(BASE + '/pos/'); await r.page.waitForSelector('#app:not([hidden]) .mi');
+    return r;
+  };
+  const inPos = page => page.url().includes('/pos/') && !page.url().includes('uji-printer');
+  await check('F: phone, troli terbuka, Back -> troli tutup, KEKAL dalam POS', async () => {
+    const { ctx, page } = await openPhonePos(PHONE);
+    await page.click('.mi'); await page.click('#cartBar');
+    assert.ok(await page.evaluate(() => document.getElementById('viewOrder').classList.contains('cart-open')));
+    await page.goBack(); await page.waitForTimeout(300);
+    assert.ok(inPos(page), 'terkeluar dari POS: ' + page.url());
+    assert.ok(!(await page.evaluate(() => document.getElementById('viewOrder').classList.contains('cart-open'))), 'troli masih terbuka');
+    await ctx.close();
+  });
+  await check('G: tutup troli dengan butang, buka semula, Back masih betul (entri sejarah tak bergandaan)', async () => {
+    const { ctx, page } = await openPhonePos(PHONE);
+    await page.click('.mi'); await page.click('#cartBar'); await page.click('#cartClose'); await page.waitForTimeout(300);
+    assert.ok(inPos(page), 'butang tutup mengeluarkan POS');
+    await page.click('#cartBar'); await page.goBack(); await page.waitForTimeout(300);
+    assert.ok(inPos(page), 'Back kali kedua keluar POS: ' + page.url());
+    assert.ok(!(await page.evaluate(() => document.getElementById('viewOrder').classList.contains('cart-open'))));
+    await ctx.close();
+  });
+  await check('H: phone, tab Today dibuka, Back -> balik ke Order, kekal dalam POS', async () => {
+    const { ctx, page } = await openPhonePos(PHONE);
+    await page.click('[data-view="today"]'); await page.waitForTimeout(300);
+    assert.ok(!(await page.evaluate(() => document.getElementById('viewToday').hidden)));
+    await page.goBack(); await page.waitForTimeout(300);
+    assert.ok(inPos(page), 'terkeluar dari POS: ' + page.url());
+    assert.ok(!(await page.evaluate(() => document.getElementById('viewOrder').hidden)), 'patut balik ke Order');
+    await ctx.close();
+  });
+  await check('I: phone, troli terbuka -> tab/chip di bar atas TIDAK boleh ditekan (troli di hadapan)', async () => {
+    const { ctx, page } = await openPhonePos(PHONE);
+    await page.click('.mi'); await page.click('#cartBar'); await page.waitForTimeout(400);
+    const covered = await page.evaluate(() => ['[data-view="today"]', '#editMenuBtn', '#shiftBtn', '#printerBtn'].map(sel => {
+      const el = document.querySelector(sel); if (!el || el.hidden) return sel + ': tersembunyi';
+      const r = el.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return hit && el.contains(hit) ? sel + ': BOLEH DITEKAN' : sel + ': tertutup';
+    }));
+    assert.ok(!covered.some(c => c.includes('BOLEH')), covered.join(' | '));
+    await ctx.close();
   });
   await browser.close();
   results.forEach(r => console.log(r.join('  ')));

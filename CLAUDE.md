@@ -273,6 +273,10 @@ Dikemas kini 30 Nov 2026. Fasa 29, 30, 31 aktif di production; Fasa 32 (diskaun 
   lagi dipapar "Payment not completed" (troli dikosongkan dulu; "Print again" ambil resit semula). Cetak: chunk gagal menyambung dari bait terakhir (bukan hantar semula dari awal).
   Log keluar BizProfit juga padam `bp.pos.snap.*` (`clearPosSnapshots` dalam `session.js`). Ujian: `tests/` (cara jalan dalam kepala setiap fail); ujian mutasi: semua gagal pada kod lama.
   Baki audit yang SENGAJA tak disentuh: Offline POS B/C, pilihan characteristic BLE (`printer.js`), lebar 32 aksara, bundle supabase-js tempatan (buat bersama APK).
+- **POS butang Back + troli phone (1 Dis, laporan pengguna dengan video)**: POS tak pernah guna `history`, jadi Back di phone terus keluar dari POS. Kini `pos/js/backstack.js`
+  (`pushLayer`/`dropLayer`): troli phone (<=820px) dan tab selain Order masing-masing satu lapisan; Back menutupnya dulu. `<dialog>` TIDAK dimasukkan (Chrome Android 120+ tutup sendiri;
+  belum disahkan di tablet pengguna). Troli phone dulu `top: 64px` sedangkan bar atas lebih tinggi (chip dilipat), jadi chip Shift/Edit menu masih boleh ditekan di belakang troli; kini `inset: 0`.
+  Ujian F–I dalam `tests/pos-pay-logout.test.js` (gagal pada kod lama). Lapisan baharu (cth. panel skrin penuh): guna `pushLayer`/`dropLayer`, jangan tolak sejarah sendiri.
 - **Menu dikemas (28 Nov)**: kad akaun satu baris, Outlet & Akaun pengguna boleh dilipat, tajuk kumpulan Business/Tools/Settings.
 
 ### Perlu disahkan pengguna (belum diuji dengan login sebenar)
