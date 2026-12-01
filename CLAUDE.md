@@ -91,6 +91,7 @@ Ujian Playwright: dalam sandbox, `serviceWorkers: 'block'` untuk ujian biasa (SW
   dalam container. Tarik STRUKTUR sahaja dari production (baca: `pg_get_functiondef`, `pg_get_constraintdef`,
   `pg_policies`, `pg_get_triggerdef`, kolum + grant), stub `auth.uid()`/`auth.users`/peranan `anon`,`authenticated`,
   isi data palsu, kemudian jalankan migration + ujian. Jangan simpan dump dalam repo.
+- **Harness siap pakai: `supabase/tests/harness/` (`base.sql` + `run.sh`, 1 Dis)**: `bash supabase/tests/harness/run.sh` bina DB `t` (port 54334) dari stub + SEMUA migration, berhenti pada ralat pertama; terbukti: semua 33 migration berjaya, ujian Fasa 30/31/32 0 gagal. Guna ini dahulu, jangan bina semula dari sifar.
 - **Bina DB ujian tempatan dari repo (terbukti 30 Nov, tanpa dump production)**: Postgres 16 (`/usr/lib/postgresql/16/bin`, jalankan sebagai user `postgres`,
   data di luar scratchpad cth. `/var/tmp`). Ulang SEMUA `supabase/migrations/*.sql` ikut nama fail, di atas stub `auth` (users, `uid()`, `role()`, `jwt()`), stub `storage`
   (`buckets`, `objects`, `foldername`), skema `extensions` (`gen_random_bytes`), peranan `anon`/`authenticated`, dan jadual asas MVP yang TIADA dalam repo
@@ -256,7 +257,7 @@ Dikemas kini 30 Nov 2026. Fasa 29, 30, 31 aktif di production; Fasa 32 (diskaun 
 - **POS Add-on "pilih satu sahaja" (30 Nov, laporan pengguna)**: "Pilih satu (harga penuh)" (`menu_variants`) WAJIB dipilih, dikuatkuasa di app DAN trigger `pos_items_before_write`
   (menolak order jika menu ada pilihan tersedia tapi `variant_id` kosong). Pengguna mahu pilihan bebas tapi satu sahaja: Edit menu → bahagian Add-on ada suis "Customers can pick only one"
   (`menu_modifier_groups.multi=false`, `required=false`; DB sedia tolak >1 pilihan untuk kumpulan `multi=false`), tanpa migration. Item sheet papar "Pilih satu (tak wajib)"; tekan pilihan lain
-  menggantikan, tekan semula membatalkan. Pilihan harga penuh kekal WAJIB (pengguna sahkan 30 Nov: Teh O panas / ais memang harga berbeza). Draf migration "tak wajib" (suis `menu_items.variant_required`, diuji tempatan 11/11) TIDAK dipakai dan tak dalam repo; nombor fasa seterusnya kekal 33.
+  menggantikan, tekan semula membatalkan. Pilihan harga penuh kekal WAJIB (pengguna sahkan 30 Nov: Teh O panas / ais memang harga berbeza). Draf migration "tak wajib" (suis `menu_items.variant_required`, diuji tempatan 11/11) TIDAK dipakai dan tak dalam repo.
 - **POS menu tanpa harga asas, harga dari add-on (30 Nov, laporan pengguna)**: Edit menu dulu menolak simpan kalau ruang Harga kosong dan tiada "Pilih satu". Kini menu BOLEH disimpan dengan harga RM0
   selagi ada sekurang-kurangnya satu add-on tersedia (DB sudah benarkan `selling_price >= 0` dan `unit_price >= 0`: tiada migration). POS muat menu `selling_price >= 0` dan menapis di app: RM0 hanya dipapar
   kalau ada add-on tersedia (`hasAddonPrice`); menu RM0 tanpa add-on (cth. dari Food Cost) kekal tersorok. Grid papar "dari RM x" (add-on termurah). Item sheet: add-on jadi WAJIB (sekurang-kurangnya satu) bila
@@ -324,9 +325,20 @@ antara fasa; tanya soalan "Perlu ditanya" di awal setiap fasa). Item POS di bawa
    - Ujian Fasa 15 belum dijalankan; staging kosong; tiada CI untuk ujian DB.
    - Kod wang bercampur (`cents()` dalam pekerja.js, `sen()` dalam format.js, `Math.round(x*100)` di rekod.js).
    - `pekerja.js` besar (~900 baris): pertimbang pecahkan bahagian gaji.
-- Fasa 14 (off day, elaun/potongan tetap, advance ansuran): draf lama, belum di repo; nombor fasa seterusnya 33.
+- Fasa 14 (off day, elaun/potongan tetap, advance ansuran): draf lama, belum di repo; nombor fasa seterusnya 34.
 
 ### Nota kerja untuk sesi baru
+**SAMBUNG DI SINI (akhir sesi 1 Dis 2026, sesi dihentikan kerana terlalu panjang):**
+1. **Tindakan pengguna menunggu: jalankan migration Fasa 33** (`supabase/migrations/20261201_fasa33_bayar_offline_pos.sql`) di Supabase SQL Editor. Semak dengan
+   `select proname from pg_proc where pronamespace='public'::regnamespace and proname in ('pos_offline_ready','pos_pay_order_offline');` (patut 2 baris). **Jangan apply sendiri.**
+   Sebelum pengguna bagitahu "dah", semak dulu dengan select di atas: mungkin sudah dijalankan.
+2. Selepas itu: (a) dengan KEBENARAN pengguna jalankan `supabase/tests/20261201_fasa33_ujian.sql` di production melalui `execute_sql` (rollback, hasil keluar sebagai ralat "HASIL UJIAN ... GAGAL: 0");
+   (b) pengguna uji di kedai (langkah: buka POS dengan wifi, muat semula, tutup wifi, buka semula, simpan bil "Meja 5", buka semula, tambah item, bayar tunai, hidupkan wifi, tunggu ~10 saat,
+   tutup shift, semak Rekod pada tarikh betul). Offline sale BELUM diuji di tablet/printer sebenar; sekatan tutup shift melalui UI belum ada ujian automatik.
+3. Kemudian: Bahagian C (skrin semak lanjutan, ujian kiraan rawak tablet vs DB macam Gaji Fasa 20) dan maklum balas ujian kedai. Atau kerja POS lain ikut "Seterusnya".
+4. Pengguna dah putuskan (jangan tanya semula): offline = jual/bayar + bil terbuka; had 24 jam; masa bayar sebenar; resit offline tanpa nombor order; tutup shift & log keluar disekat selagi ada belum dihantar.
+5. Cara kerja sepanjang sesi ini (kekal): kerja POS terus ke `main` selepas uji (kebenaran tetap pengguna, 1 Dis: "merge terus"); migration TIDAK pernah dijalankan tanpa pengguna; sesi lain boleh push ke `main`
+   serentak (selalu `git fetch` + `merge-base --is-ancestor` sebelum push, gabung jika perlu); semua ujian regresi: `tests/*` (lihat kepala fail), Playwright dalam sandbox perlukan `npm pack @supabase/supabase-js@2.81.1` dalam scratchpad.
 - Pengguna guna PHONE. Kotak pengesahan tool Supabase tak muncul di phone: beri SQL dalam blok kod (```sql) untuk
   pengguna salin ke SQL Editor. Uji migration dalam Postgres tempatan DULU (lihat seksyen Migration); ralat nama
   constraint auto (`<table>_<kolum>_check`) pernah menggagalkan Fasa 18 kali pertama.
