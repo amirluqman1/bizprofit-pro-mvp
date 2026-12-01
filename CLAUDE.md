@@ -268,6 +268,11 @@ Dikemas kini 30 Nov 2026. Fasa 29, 30, 31 aktif di production; Fasa 32 (diskaun 
 - **Offline POS Bahagian A (1 Dis, keputusan pengguna dalam `docs/POS_OFFLINE.md`)**: POS boleh dibuka dan dimuat tanpa internet (service worker `pos/sw.js` + gambaran akaun/data outlet dalam `localStorage`
   `bp.pos.snap.*` melalui `pos/js/offline.js`). Tanpa talian: menu + troli jalan, chip "Offline", sambung semula automatik; Bayar, simpan/batal bil, bil terbuka, Today, Summary, edit menu, shift disekat
   (`needOnline()`). Bahagian B (jual & bayar offline, IndexedDB + migration `p_paid_at`/jumlah dijangka) dan C belum; B perlukan izin migration. Belum diuji di tablet sebenar.
+- **Audit POS 1 Dis (keputusan pengguna: terus ke `main`)**: `app/sw.js` dulu padam SEMUA cache selain miliknya, termasuk `bizprofit-pos-*` (cache dikongsi satu origin), jadi
+  setiap kali versi app dinaikkan, POS offline rosak senyap. Kini hanya padam `bizprofit-app-*` lama. Bayar: selepas `pos_pay_order` berjaya, kegagalan ambil resit/cetak TIDAK
+  lagi dipapar "Payment not completed" (troli dikosongkan dulu; "Print again" ambil resit semula). Cetak: chunk gagal menyambung dari bait terakhir (bukan hantar semula dari awal).
+  Log keluar BizProfit juga padam `bp.pos.snap.*` (`clearPosSnapshots` dalam `session.js`). Ujian: `tests/` (cara jalan dalam kepala setiap fail); ujian mutasi: semua gagal pada kod lama.
+  Baki audit yang SENGAJA tak disentuh: Offline POS B/C, pilihan characteristic BLE (`printer.js`), lebar 32 aksara, bundle supabase-js tempatan (buat bersama APK).
 - **Menu dikemas (28 Nov)**: kad akaun satu baris, Outlet & Akaun pengguna boleh dilipat, tajuk kumpulan Business/Tools/Settings.
 
 ### Perlu disahkan pengguna (belum diuji dengan login sebenar)
