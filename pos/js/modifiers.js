@@ -8,7 +8,8 @@ import { sb } from '../../app/js/session.js';
 import { rm } from '../../app/js/format.js';
 import { t } from '../../app/js/i18n.js';
 
-const sen = n => Math.round(Number(n || 0) * 100);
+import { sen, modPriceSen } from './calc.js';
+export { modPriceSen };   // kiraan sebenar di calc.js
 let ctx = null;   // { st, reload, render }
 
 const errText = e => {
@@ -100,7 +101,6 @@ export function groupsFor(st, menuId) {
   return (st.allGroups || []).filter(g => linked.has(g.id) && g.options.some(o => o.available));
 }
 export const modSig = mods => (mods || []).map(m => m.id || `${m.group}:${m.name}`).sort().join('|');
-export const modPriceSen = mods => (mods || []).reduce((a, m) => a + sen(m.price), 0);
 
 // ================= Skrin pilih item (kaunter) =================
 export const needsSheet = (st, m) => !!(availVariants(st, m.id).length || groupsFor(st, m.id).length || addonsFor(st, m.id).length);

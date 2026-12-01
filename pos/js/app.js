@@ -7,7 +7,8 @@ import { rm, todayKL, addDays } from '../../app/js/format.js';
 import { t, getLang, setLang, applyStatic, locale } from '../../app/js/i18n.js';
 import * as printer from './printer.js';
 import { setupShift, loadShift, restoreShift, needsShift, renderShiftToday } from './shift.js';
-import { loadModifiers, needsSheet, pickItem, priceLabel, hasAddonPrice, modSig, modPriceSen, setupModifiers } from './modifiers.js';
+import { loadModifiers, needsSheet, pickItem, priceLabel, hasAddonPrice, modSig, setupModifiers } from './modifiers.js';
+import { sen, unitSen, subtotalSen, discountSen, discountUnits } from './calc.js';
 import { setupRefund, openRefund, refundTotals } from './refund.js';
 import { setupTheme, renderThemeList } from './theme.js';
 import { ping, saveAccount, loadAccount as loadAccountSnapshot, cachedUser, saveData, restoreData, clearSnapshots, saveBills, loadBills } from './offline.js';
@@ -23,7 +24,6 @@ const pickedOutlet = {
   set(v) { try { sessionStorage.setItem(OUTLET_KEY, v || ''); } catch { /* abaikan */ } }
 };
 const isCash = name => /tunai|cash/i.test(name || '');
-const sen = n => Math.round(Number(n || 0) * 100);
 const uuid = () => crypto.randomUUID();
 const errText = e => e?.message || t('Unknown error.');
 
@@ -41,7 +41,6 @@ const st = {
 const newCart = () => ({ id: uuid(), existing: false, orderNo: null, type: 'makan_sini', table: '', label: '', lines: [] });
 // Baris troli: { key, id, menuId, name, price (harga asas), mods: [{id?, group, name, price}], qty, origQty, note, origNote, saved, removed }
 // Harga seunit = harga asas + jumlah modifier (anggaran sahaja; DB kira muktamad).
-const unitSen = l => sen(l.price) + modPriceSen(l.mods);
 const modCol = () => (st.hasMods ? ',modifiers' : '') + (st.hasAddons ? ',parent_item_id' : '');   // lajur Fasa 25 / 27
 // Add-on (Fasa 27): baris sendiri dengan parentId = id baris induk. Susun: induk, kemudian add-on di bawahnya.
 const childrenOf = (lines, id) => lines.filter(x => x.parentId === id);
@@ -309,7 +308,7 @@ $('menuGrid').addEventListener('click', async e => {
 });
 
 const activeLines = () => st.cart.lines.filter(l => !l.removed);
-const cartTotalSen = () => activeLines().reduce((a, l) => a + unitSen(l) * l.qty, 0);
+const cartTotalSen = () => subtotalSen(activeLines());
 
 function renderCart() {
   const c = st.cart, s = st.settings;
@@ -479,14 +478,14 @@ async function finishOfflinePay(method, cash) {
   if (await offlineBlocked()) return false;
   const c = st.cart;
   const lines = c.lines.filter(l => !l.removed);
-  const subSen = lines.reduce((a, l) => a + unitSen(l) * l.qty, 0);
+  const subSen = subtotalSen(lines);
   const dc = discountCalc(subSen);
   if (!dc.ok || subSen <= 0) return false;
   const totalSen = subSen - dc.sen;
   const cashSen = cash == null ? null : Math.round(cash * 100);
   if (cashSen != null && cashSen < totalSen) return false;
   const paidAt = new Date().toISOString();
-  const discount = dc.sen > 0 ? { type: disc.type, value: Math.round(Number($('discValue').value) * 100) / 100, reason: $('discReason').value.trim() } : null;
+  const discount = dc.sen > 0 ? { type: disc.type, value: discountUnits($('discValue').value) / 100, reason: $('discReason').value.trim() } : null;
   const kitchen = kitchenLines(c);
   c.lines = c.lines.filter(l => !(l.removed && !l.saved)).map(l => (l.removed ? l : { ...l, kQty: l.qty }));
   await stashCart(c, { method, cash, discount, paidAt, expectedSen: totalSen });
@@ -626,14 +625,13 @@ $('payBtn').onclick = () => {
 // { sen, ok, msg }: ok = sah untuk dihantar; msg = sebab tak sah (kosong kalau belum diisi).
 function discountCalc(subSen) {
   if (!disc.on) return { sen: 0, ok: true, msg: '' };
-  const v = Math.round(Number($('discValue').value) * 100);            // nilai dalam 1/100 (sen atau 1/100 %)
-  if (!(v > 0)) return { sen: 0, ok: false, msg: '' };
-  if (disc.type === 'peratus' && v > 10000) return { sen: 0, ok: false, msg: t('Discount cannot be more than 100%') };
-  const d = disc.type === 'rm' ? v : Math.floor((2 * subSen * v + 10000) / 20000);
-  if (d <= 0) return { sen: 0, ok: false, msg: t('Discount is too small') };
-  if (d >= subSen) return { sen: 0, ok: false, msg: t('Discount must be less than the bill') };
-  if (!$('discReason').value.trim()) return { sen: d, ok: false, msg: '' };
-  return { sen: d, ok: true, msg: '' };
+  const r = discountSen(disc.type, discountUnits($('discValue').value), subSen);   // kiraan sebenar di calc.js (diuji lawan database)
+  if (r.err === 'none') return { sen: 0, ok: false, msg: '' };
+  if (r.err === 'over100') return { sen: 0, ok: false, msg: t('Discount cannot be more than 100%') };
+  if (r.err === 'small') return { sen: 0, ok: false, msg: t('Discount is too small') };
+  if (r.err === 'big') return { sen: 0, ok: false, msg: t('Discount must be less than the bill') };
+  if (!$('discReason').value.trim()) return { sen: r.sen, ok: false, msg: '' };
+  return { sen: r.sen, ok: true, msg: '' };
 }
 
 function paintPay() {
@@ -690,7 +688,7 @@ $('payConfirm').onclick = async () => {
     kitchen = await syncCart();
     const args = { p_order: st.cart.id, p_payment_method: method, p_cash_received: cash };
     if (disc.on && st.hasDiscount) {   // diskaun bil: jenis + nilai + sebab (DB kira jumlah muktamad)
-      Object.assign(args, { p_discount_type: disc.type, p_discount_value: Math.round(Number($('discValue').value) * 100) / 100, p_discount_reason: $('discReason').value.trim() });
+      Object.assign(args, { p_discount_type: disc.type, p_discount_value: discountUnits($('discValue').value) / 100, p_discount_reason: $('discReason').value.trim() });
     }
     const r = await sb.rpc('pos_pay_order', args);
     if (r.error) throw r.error;

@@ -20,7 +20,7 @@ Keputusan pengguna 1 Dis 2026 (selepas soalan di awal fasa):
   dan sambung semula automatik; `needOnline()` sekat tindakan yang perlu database. Bahagian B menggantikan sekatan pada butang Bayar.
 - Diuji (Playwright): 22 fail disimpan, buka tanpa talian dari simpanan, menu + troli jalan, Bayar/Bil disekat, sambung semula automatik.
 
-## Bahagian B: simpan bil, bayar dan hantar offline (APP SIAP 1 Dis; migration Fasa 33 menunggu pengguna jalankan)
+## Bahagian B: simpan bil, bayar dan hantar offline (SIAP; Fasa 33 aktif di production 1 Dis, bayar offline terbukti di phone pengguna)
 App:
 0. Bil terbuka offline: simpan setiap bil (troli penuh, termasuk penanda `saved`) dalam IndexedDB; senarai "Open bills" offline = bil tersimpan di tablet + gambaran bil terbuka dari pelayan (dikemas kini bila ada talian). Hantar = ulang `syncCart` (idempotent: ID dijana di tablet, upsert abaikan salinan, kuantiti hantar nilai mutlak). Bil yang diubah di tablet lain semasa offline: gabung ikut ID item; nilai kuantiti terakhir menang. Risiko: bil offline hanya wujud di tablet itu sehingga dihantar (tablet rosak = hilang), kerana itu had 24 jam + amaran.
 1. Bayar offline: bina jumlah di tablet (sen integer, kiraan diskaun sama dengan `discountCalc`), cetak resit dari data tablet
@@ -46,6 +46,12 @@ Status B: `pos/js/outbox.js` (IndexedDB `bp-pos-outbox`), `app.js` (`saveBillOff
 - Tutup shift dan log keluar disekat selagi ada jualan belum dihantar. `kQty` = kuantiti yang sudah dicetak ke dapur (elak slip berganda bila dihantar).
 - Belum diuji: tablet sebenar, cetak resit offline pada printer sebenar, sekatan tutup shift melalui UI (kod `pendingBlock` dalam shift.js).
 
-## Bahagian C: kemas (BELUM)
-Skrin "Jualan belum dihantar" (senarai + cuba semula + sebab gagal), ujian ratusan kes kiraan rawak tablet vs database (macam Gaji Fasa 20),
-ujian di kedai (putuskan wifi, jual 5 order, sambung semula, tutup shift, semak Rekod).
+## Bahagian C: kemas (APP SIAP 1 Dis; tinggal ujian di kedai)
+- Skrin "Jualan belum dihantar" (senarai + cuba semula + sebab gagal + "Send anyway" owner/admin): SIAP sejak Bahagian B (chip "N belum dihantar" -> dialog).
+- Ujian kiraan rawak tablet vs database (macam Gaji Fasa 20): SIAP. Kiraan jumlah tablet dipindahkan ke `pos/js/calc.js` (tiada import; masuk SHELL `pos/sw.js`) supaya ujian
+  guna kod SEBENAR. `tests/pos-calc-random.test.js` jana 1500 bil rawak (harga, pilihan harga penuh, add-on, kuantiti, diskaun RM dan %, separuh sen tepat, harga perangkap float,
+  bil RM0, diskaun terlalu besar/kecil/lebih 100%, duit diterima dan tak cukup), kira di tablet (pelayar) dan di database tempatan (`pos_pay_order` sebenar) dan banding sen demi sen.
+  Keputusan 1 Dis: 0 beza pada beberapa seed (20261201, 7). Ujian mutasi: 7 daripada 8 kerosakan sengaja pada calc.js ditangkap (yang lagi satu, "lebih 100% dibenarkan",
+  setara: tetap ditolak oleh semakan "diskaun sama/lebih dari bil"). `tests/pos-discount-ui.test.js` uji skrin bayar diskaun. Ubah kiraan di calc.js ATAU database = ubah dua-dua dan jalankan ujian ini.
+- Ujian di kedai (putuskan wifi, jual 5 order, sambung semula, tutup shift, semak Rekod: kini dua baris sahaja ikut kaedah bayaran, Fasa 34), dengan printer: BELUM (pengguna).
+- Bayar offline terbukti di phone pengguna 1 Dis (1 order QR). Resit offline pada printer sebenar belum diuji.
