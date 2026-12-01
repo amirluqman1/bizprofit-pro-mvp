@@ -33,14 +33,12 @@ Hasil: `<keluar>/<pakej>-<versi>.apk` (bertandatangan, `apksigner verify`) dan `
 - Setiap kemas kini APK mesti guna kunci yang SAMA. Kunci hilang = APK baru tak boleh dipasang atas yang lama (nyahpasang dulu); untuk Play Store, guna Play App Signing.
 - Setiap bina semula: naikkan `versionCode` (+1) dan `versionName` dalam config.
 
-## Domain sendiri (belum, menunggu pengguna beli)
-Selagi APK menunjuk `amirluqman1.github.io`, domain tak boleh disahkan (fail pengesahan mesti di akar domain), jadi APK papar **bar URL kecil**. Bila domain dibeli:
-1. GitHub repo → Settings → Pages → Custom domain (cth. `app.namadomain.my`), DNS: `CNAME app → amirluqman1.github.io` (subdomain) atau rekod A GitHub Pages (domain akar); tick "Enforce HTTPS".
-2. Repo: tambah `.nojekyll` (GitHub Pages abaikan folder bermula titik tanpa fail ini) dan `.well-known/assetlinks.json` (salin dari hasil bina).
-3. `bizprofit.json` + `pos.json`: `host` = domain baru, `basePath` = `""`, naikkan versi; bina semula; pasang atas APK lama.
-4. Supabase → Authentication → URL Configuration: Site URL + Redirect URLs = domain baru (daftar, set semula kata laluan, pautan jemputan guna `location.origin`).
-5. **Sebelum tukar**: tablet POS mesti tiada "belum dihantar" (storan pelayar ikut domain; jualan offline dalam domain lama tak berpindah). Semua pengguna log masuk semula sekali.
-6. Semak: `https://<domain>/.well-known/assetlinks.json` dan app dibuka tanpa bar URL.
+## Domain sendiri: `outletcfo.app` (2 Dis, sudah dibeli dan disambung)
+Domain di Cloudflare, DNS ke GitHub Pages (4 rekod A + CNAME `www`, semua "DNS only"), HTTPS dikuatkuasakan, Supabase Auth (Site URL + Redirect URLs) sudah ke domain baru.
+Fail pengesahan: `.well-known/assetlinks.json` dan `.nojekyll` sudah di akar repo (cap jari di atas, untuk `com.outletcfo.app` dan `com.outletcfo.pos`). `bizprofit.json` + `pos.json`: `host` `outletcfo.app`, `basePath` `""`, versi 1.0.1 (versionCode 2).
+Tinggal: bina APK (perlu fail `.jks` + kata laluan daripada pengguna), pasang di peranti, semak `https://outletcfo.app/.well-known/assetlinks.json` dan app dibuka tanpa bar URL.
+Nota: ID pakej baru (`com.outletcfo.*`) ialah app BERASINGAN daripada APK lama v1.0.0 (`com.bizprofitpro.*`); nyahpasang yang lama selepas yang baru berjaya.
+Storan pelayar ikut domain: jualan POS offline di domain lama tak berpindah, dan semua pengguna log masuk semula sekali.
 
 ## Ujian di peranti
 Pasang APK (benarkan "Install unknown apps"; Play Protect mungkin beri amaran pembangun tak dikenali → Install anyway). Semak: log masuk, POS bayar,
