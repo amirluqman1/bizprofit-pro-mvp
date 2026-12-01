@@ -31,7 +31,8 @@ const st = {
   editing: false,      // mod Edit menu (owner/admin)
   view: 'order', openCount: 0,
   cart: null,          // lihat newCart()
-  lastReceipt: null    // { order, items } untuk cetak semula
+  lastReceipt: null,   // { order, items } untuk cetak semula
+  lastOrderId: null    // order yang baru dibayar (untuk ambil resit semula kalau pertama kali gagal)
 };
 
 const newCart = () => ({ id: uuid(), existing: false, orderNo: null, type: 'makan_sini', table: '', label: '', lines: [] });
@@ -522,48 +523,70 @@ $('payConfirm').onclick = async () => {
   const label = $('payConfirm').textContent;
   $('payConfirm').textContent = t('Saving…');
   const cash = isCash(payMethod) ? Math.round(Number($('cashIn').value) * 100) / 100 : null;
+  const method = payMethod;
+  let kitchen, data;
   try {
-    const kitchen = await syncCart();
-    const args = { p_order: st.cart.id, p_payment_method: payMethod, p_cash_received: cash };
+    kitchen = await syncCart();
+    const args = { p_order: st.cart.id, p_payment_method: method, p_cash_received: cash };
     if (disc.on && st.hasDiscount) {   // diskaun bil: jenis + nilai + sebab (DB kira jumlah muktamad)
       Object.assign(args, { p_discount_type: disc.type, p_discount_value: Math.round(Number($('discValue').value) * 100) / 100, p_discount_reason: $('discReason').value.trim() });
     }
-    const { data, error } = await sb.rpc('pos_pay_order', args);
-    if (error) throw error;
-    $('payDialog').close();
-    const receipt = await fetchReceipt(st.cart.id);
-    st.lastReceipt = receipt;
-    showDone(data, receipt);
-    let bytes = receiptBytes(receipt, { drawer: cash != null });   // tunai: buka laci duit sekali
-    if (st.settings.kitchen_slip && kitchen.length) bytes = concat(bytes, kitchenSlip({ ...st.cart, orderNo: data.order_no }, kitchen));
-    await tryPrint(bytes, true);
-    st.cart = newCart(); renderOrder(); closeCart(); refreshOpenCount();
+    const r = await sb.rpc('pos_pay_order', args);
+    if (r.error) throw r.error;
+    data = r.data;
   } catch (e) {
+    // Hanya di sini bayaran BENAR-BENAR tak masuk.
     toast(t('Payment not completed: ') + errText(e), 'error');
     renderCart();
+    $('payConfirm').textContent = label;
+    paintPay();
+    return;
+  }
+  // Bayaran dah masuk database. Apa-apa yang gagal selepas ini (ambil resit, cetak) TIDAK boleh dipapar sebagai bayaran gagal.
+  const cart = st.cart;
+  $('payDialog').close();
+  st.cart = newCart(); renderOrder(); closeCart(); refreshOpenCount();   // bil dah dibayar: kosongkan supaya tak dibayar semula
+  st.lastReceipt = null; st.lastOrderId = cart.id;
+  try {
+    const receipt = await fetchReceipt(cart.id);
+    st.lastReceipt = receipt;
+    showDone(data, receipt, method);
+    let bytes = receiptBytes(receipt, { drawer: cash != null });   // tunai: buka laci duit sekali
+    if (st.settings.kitchen_slip && kitchen.length) bytes = concat(bytes, kitchenSlip({ ...cart, orderNo: data.order_no }, kitchen));
+    await tryPrint(bytes, true);
+  } catch {
+    if (!$('doneDialog').open) showDone(data, null, method);   // showModal() dua kali akan melontar ralat
+    $('donePrint').textContent = t('Paid. Receipt could not be loaded. Tap "Print again" when the connection is back.');
   } finally {
     $('payConfirm').textContent = label;
     paintPay();
   }
 };
 
-function showDone(res, receipt) {
+function showDone(res, receipt, method = '') {
   $('doneTotal').textContent = rm(res.total);
   $('doneDisc').hidden = !(Number(res.discount) > 0);
   $('doneDisc').textContent = Number(res.discount) > 0 ? `${t('Discount')} −${rm(res.discount)} · ${t('Subtotal')} ${rm(res.subtotal)}` : '';
-  $('doneChange').textContent = res.change != null ? `${t('Change')}: ${rm(res.change)}` : receipt.order.payment_method;
+  $('doneChange').textContent = res.change != null ? `${t('Change')}: ${rm(res.change)}` : (receipt?.order?.payment_method || method);
   $('donePrint').textContent = '';
   $('doneDialog').showModal();
 }
 $('doneNext').onclick = () => $('doneDialog').close();
-$('reprint').onclick = () => st.lastReceipt && tryPrint(receiptBytes(st.lastReceipt), true);
+$('reprint').onclick = async () => {
+  try { if (!st.lastReceipt && st.lastOrderId) st.lastReceipt = await fetchReceipt(st.lastOrderId); }
+  catch { $('donePrint').textContent = t('Paid. Receipt could not be loaded. Tap "Print again" when the connection is back.'); return; }
+  if (st.lastReceipt) tryPrint(receiptBytes(st.lastReceipt), true);
+};
 
 async function fetchReceipt(orderId) {
-  const [{ data: order }, { data: items }] = await Promise.all([
+  const [o, i] = await Promise.all([
     sb.from('pos_orders').select('*').eq('id', orderId).single(),
     sb.from('pos_order_items').select('id,name,unit_price,qty,line_total,note,removed_at' + modCol()).eq('order_id', orderId).is('removed_at', null).order('created_at')
   ]);
-  return { order, items: items || [] };
+  // Gagal ambil = lontar ralat (jangan pulangkan resit kosong yang menyebabkan ralat lain dalam receiptBytes).
+  if (o.error || !o.data) throw o.error || new Error('NO_ORDER');
+  if (i.error) throw i.error;
+  return { order: o.data, items: i.data || [] };
 }
 
 // ================= Resit (ESC/POS) =================
@@ -841,7 +864,11 @@ async function renderToday() {
   renderShiftToday($('todayShift'));
   box.onclick = async e => {
     const pr = e.target.closest('[data-print]');
-    if (pr) { const r = await fetchReceipt(pr.dataset.print); st.lastReceipt = r; tryPrint(receiptBytes(r)); return; }
+    if (pr) {
+      try { const r = await fetchReceipt(pr.dataset.print); st.lastReceipt = r; tryPrint(receiptBytes(r)); }
+      catch (err) { toast(t('Print failed: ') + errText(err), 'error'); }
+      return;
+    }
     const rf = e.target.closest('[data-refund]');
     if (rf) { openRefund(orders.find(o => o.id === rf.dataset.refund), { onDone: renderToday, print: bytes => tryPrint(bytes) }); return; }
     const v = e.target.closest('[data-void]');

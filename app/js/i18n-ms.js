@@ -930,6 +930,7 @@ export const MS = {
   "Exact": "Tepat",
   "Not enough": "Tak cukup",
   "Payment not completed: ": "Bayaran tidak selesai: ",
+  "Paid. Receipt could not be loaded. Tap \"Print again\" when the connection is back.": "Dah dibayar. Resit tak dapat dimuat. Tekan \"Print again\" bila talian pulih.",
   "Change": "Baki",
   "Takeaway": "Bungkus",
   "Dine in": "Makan sini",
