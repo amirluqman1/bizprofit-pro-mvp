@@ -3,7 +3,7 @@
 // Keselamatan sebenar di database (Fasa 17): role & syarikat ditetapkan oleh
 // setup_business() / accept_invite(), bukan oleh borang ini.
 import { $, esc, toast, store } from './ui.js';
-import { sb, loadAccount, NO_PROFILE } from './session.js';
+import { sb, loadAccount, NO_PROFILE, clearPosSnapshots } from './session.js';
 import { t } from './i18n.js';
 
 const APP_URL = location.origin + location.pathname;
@@ -132,7 +132,7 @@ export async function afterAuth(user) {
       return;
     }
   }
-  if (r) { await sb.auth.signOut({ scope: 'local' }); showAuth('login', undefined, r); return; }
+  if (r) { await sb.auth.signOut({ scope: 'local' }); clearPosSnapshots(); showAuth('login', undefined, r); return; }
   await onReady();
 }
 
@@ -203,7 +203,7 @@ export async function initAuth({ ready }) {
   $('authBox').addEventListener('click', async e => {
     const b = e.target.closest('[data-to]');
     if (!b) return;
-    if (b.dataset.to === 'logout') { await sb.auth.signOut({ scope: 'local' }); showAuth('login'); return; }
+    if (b.dataset.to === 'logout') { await sb.auth.signOut({ scope: 'local' }); clearPosSnapshots(); showAuth('login'); return; }
     showAuth(b.dataset.to);
   });
   window.addEventListener('bp:lang', () => { if (!$('login').hidden && current !== 'sent') showAuth(current); });

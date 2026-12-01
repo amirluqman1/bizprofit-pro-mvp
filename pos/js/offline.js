@@ -3,8 +3,9 @@
 // muat gambaran itu. Hanya paparan menu + troli; apa-apa yang menulis ke database perlu talian (lihat needOnline di app.js).
 // Jangan simpan kata laluan atau token di sini: sesi log masuk diurus oleh supabase-js sendiri.
 import { store } from '../../app/js/ui.js';
+import { POS_SNAP_PREFIX, clearPosSnapshots } from '../../app/js/session.js';
 
-const PREFIX = 'bp.pos.snap.';
+const PREFIX = POS_SNAP_PREFIX;
 const save = (key, obj) => store.set(PREFIX + key, JSON.stringify(obj));
 const load = key => { try { const s = store.get(PREFIX + key); return s ? JSON.parse(s) : null; } catch { return null; } };
 
@@ -65,6 +66,4 @@ export function restoreData(st) {
   return true;
 }
 // Padam semua gambaran (bila log keluar) supaya tablet kongsi tak simpan data akaun lama.
-export function clearSnapshots() {
-  try { Object.keys(localStorage).filter(k => k.startsWith(PREFIX)).forEach(k => localStorage.removeItem(k)); } catch { /* abaikan */ }
-}
+export const clearSnapshots = clearPosSnapshots;

@@ -94,6 +94,14 @@ export async function loadAccount(user) {
   return null;
 }
 
+// Gambaran offline POS (bp.pos.snap.*) mengandungi menu, harga dan senarai outlet. Dipadam setiap kali log keluar,
+// dari BizProfit mahupun POS, supaya peranti kongsi tak menyimpan data akaun lama. (Dipakai juga oleh pos/js/offline.js.)
+export const POS_SNAP_PREFIX = 'bp.pos.snap.';
+export function clearPosSnapshots() {
+  try { Object.keys(localStorage).filter(k => k.startsWith(POS_SNAP_PREFIX)).forEach(k => localStorage.removeItem(k)); } catch { /* mod peribadi: abaikan */ }
+}
+
 export function clearSession() {
+  clearPosSnapshots();
   Object.assign(session, { user: null, profile: null, business: null, outlets: [], outletId: null, plan: null });
 }
