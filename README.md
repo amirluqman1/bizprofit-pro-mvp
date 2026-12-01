@@ -40,7 +40,7 @@ Dibina sebagai PWA (HTML, CSS, JavaScript) dengan Supabase. Sedia untuk SaaS (se
 | POS: batal order dibayar / bil berisi | ✓ (wajib sebab) | Outlet sendiri (wajib sebab) | ✗ | ✗ |
 | POS: refund sebahagian (item + kuantiti) | ✓ (wajib sebab) | Outlet sendiri (wajib sebab) | ✗ | ✗ |
 | POS: beri diskaun bil (wajib sebab, direkod) | ✓ | Outlet sendiri | Outlet sendiri | Outlet sendiri |
-| POS: tetapkan butang diskaun tetap (Fasa 35, belum dijalankan) | ✓ | Outlet sendiri | ✗ (boleh guna di skrin bayar) | ✗ (boleh guna di skrin bayar) |
+| POS: tetapkan butang diskaun tetap (Fasa 35) | ✓ | Outlet sendiri | ✗ (boleh guna di skrin bayar) | ✗ (boleh guna di skrin bayar) |
 | POS: lihat order di tab Today (Fasa 29) | ✓ semua | Outlet sendiri, semua | Outlet sendiri, hari ini | Order sendiri hari ini + bil terbuka |
 | POS: tab Summary (jualan ikut kategori/item/kaedah/staf) | ✓ | ✓ | ✓ | ✗ |
 | Kategori Rekod: tambah, tukar nama/jenis, sembunyi, padam (Fasa 31, belum dijalankan) | ✓ | ✓ (semua kategori syarikat) | ✗ | ✗ |
