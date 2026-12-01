@@ -82,7 +82,7 @@ Ujian Playwright: dalam sandbox, `serviceWorkers: 'block'` untuk ujian biasa (SW
   keluarkan sebagai ralat "HASIL UJIAN" supaya semuanya rollback.
 - Ujian mesti uji pengasingan antara syarikat (`business_id` lain) setiap kali ada table/policy baru.
 - Fasa 14 (off day, elaun/potongan tetap, advance ansuran) ada draf tapi **belum** di repo/database;
-  tunggu bahagian app siap dulu. Nombor fasa seterusnya: 35 (12b, 15–34 sudah digunakan; Fasa 33 = bayar offline, aktif di production 1 Dis; Fasa 34 = satu baris Rekod setiap kaedah bayaran, aktif di production 1 Dis).
+  tunggu bahagian app siap dulu. Nombor fasa seterusnya: 36 (12b, 15–35 sudah digunakan; Fasa 35 = butang diskaun tetap, aktif di production 1 Dis; Fasa 33 = bayar offline, aktif di production 1 Dis; Fasa 34 = satu baris Rekod setiap kaedah bayaran, aktif di production 1 Dis).
 - Tarikh fail tak ikut susunan nombor fasa (cth. `20261123_fasa15` sebelum `20261124_fasa13`). Fasa 12b,
   15, 16, 17 asalnya dari PR #25 dan dinamakan semula supaya tak bertembung dengan draf Fasa 14.
 - Sejarah migration dalam Supabase tak lengkap (ada yang dijalankan terus di SQL Editor). Untuk tahu
@@ -238,6 +238,14 @@ Dikemas kini 30 Nov 2026. Fasa 29, 30, 31 aktif di production; Fasa 32 (diskaun 
   App tahan DB lama (`st.hasDiscount`; butang disembunyi dan tiada parameter diskaun dihantar sebelum migration). Kaedah ujian migration baharu (lihat bawah):
   `supabase/tests/20261130_fasa32_ujian.sql` 0 gagal tempatan (+ ujian mutasi: 5 daripada 7 mutasi ditangkap terus; 2 lagi (sebab wajib, diskaun >= bil) dilindungi dua lapis, kekangan DB menolak walaupun fungsi dilumpuhkan, dan ujian menangkap bila kedua-dua lapis dibuang), UI Playwright 47/47.
   **Aktif di production 30 Nov** (`20261130_fasa32_diskaun_pos.sql`, dijalankan pengguna; disahkan: 6 lajur baru, 2 kekangan, satu `pos_pay_order` (6 parameter) dengan `anon` tiada akses, `pos_post_shift` kekal dalaman; ujian production 30 Nov: 0 gagal, rollback bersih). Belum ada: laporan shift tak papar jumlah diskaun, caj servis / SST.
+- **Fasa 35: butang diskaun tetap (1 Dis, permintaan pengguna: "diskaun kena taip + sebab wajib setiap kali lecehkan peniaga; buat butang kekal macam add-on, contoh Diskaun student -RM2"; lanjutan: "boleh diset, bukan tetap di semua UI")**:
+  `20261201_fasa35_butang_diskaun_pos.sql` (**aktif di production 1 Dis**: dijalankan pengguna; disahkan: lajur + kekangan + fungsi `pos_discount_presets_ok` (`anon` tiada akses), 1 baris `pos_settings` sedia ada kekal `[]`; ujian production 1 Dis: 0 gagal, rollback bersih, tiada data palsu tinggal). `pos_settings.discount_presets` jsonb (senarai `{name, type 'rm'|'peratus', value}`, maks 10 setiap outlet,
+  dikawal `pos_discount_presets_ok()` melalui kekangan). Tiada polisi baru: polisi `pos_settings` sedia ada (baca = staf POS outlet, tulis = owner/admin). Database TIDAK percaya butang: `pos_pay_order` masih
+  sahkan diskaun (> 0, < subtotal, sebab wajib) dan rekod siapa yang beri; butang hanya mengisi borang diskaun di tablet (jenis + nilai + sebab = nama butang). Editor: BizProfit Menu → POS (kaunter) →
+  tetapan → Discount buttons (`app/js/pages/pos.js`; baris kosong dibuang, separuh siap ditolak). POS skrin bayar: baris butang di atas "+ Discount" (`discountPresets()`, `paintPresets()`, `clearDiscount()` dalam `pos/js/app.js`);
+  tekan = isi + aktif, tekan semula = buang, ubah tangan = butang tak lagi aktif, tekan butang lain = tukar terus. Senarai ikut `st.settings` jadi masuk snapshot offline tanpa kerja tambahan. App tahan DB lama:
+  lajur dicuba dulu (`select discount_presets`), tiada lajur = editor disembunyi dan simpan tetapan tak bawa lajur itu; POS tanpa butang = rupa lama. Ujian: `supabase/tests/20261201_fasa35_ujian.sql` 0 gagal tempatan
+  (+ 2 mutasi tertangkap: 11 gagal), `tests/pos-discount-presets.test.js` (POS + editor, 5 mutasi tertangkap), `tests/pos-discount-ui.test.js` kekal lulus. Cache: `app/sw.js` v70, `pos/sw.js` v8.
 - **POS rupa baharu + 5 tema (30 Nov, keputusan pengguna; terus kod, belum diuji di tablet sebenar)**: susun atur konsep "B": rel kategori gelap di kiri (jalur warna
   kategori), grid menu padat (`--cols-min`), troli kanan, butang bayar besar; phone (<=820px) kembali ke pil kategori melintang. Lalai = **Cream & Green**
   (krim, tile putih + jalur warna atas, tepi kekunci 3D, Poppins, padat). 4 gabungan lain pilihan di POS menu ☰ → Look: Warm Kopitiam, Clean & Modern,
@@ -295,6 +303,7 @@ Dikemas kini 30 Nov 2026. Fasa 29, 30, 31 aktif di production; Fasa 32 (diskaun 
 ### Perlu disahkan pengguna (belum diuji dengan login sebenar)
 - Fasa 31 (selepas dijalankan): Menu → Categories: tambah 'Kopi', tukar nama satu kategori yang dah dipakai (semak Rekod lama ikut nama baru), sembunyi (hilang dari Key In), padam yang tak dipakai; kategori POS/Gaji dikunci.
 - POS Fasa 30 (selepas dijalankan): bayar order, Rekod TIADA jualan; tutup shift, Rekod ada satu transaksi setiap order + cash out; refund sebelum tutup (jumlah bersih), tutup paksa oleh owner/admin.
+- POS Fasa 35 (migration sudah aktif; tinggal uji di app sebenar): Menu → POS (kaunter) → Discount buttons, tambah "Student" RM 2 + simpan; di POS bayar bil, tekan butang itu (jumlah turun RM2, sebab terisi), bayar, semak resit + Today papar sebab "Student"; staf biasa nampak butang tapi tak boleh ubah senarai.
 - POS Fasa 32: bayar bil dengan diskaun RM dan % (sebab wajib), semak resit tercetak (Subtotal, Discount, TOTAL), Today papar diskaun, tutup shift lalu semak Rekod (jumlah bersih + nota "Diskaun RM x"), refund satu item bil berdiskaun (jumlah ikut kadar), laci tunai betul.
 - POS rupa baharu: buka di tablet sebenar (landscape), cuba 5 tema + togol ☾/☀, semak dialog bayar, Edit menu, Today, shift & resit di tema cerah, dan tulisan tak terlalu kecil di kaunter.
 - POS Fasa 29: dua akaun staff (S1 bayar, S2 tak nampak order S1 di Today), manager nampak semua + tab Summary, bil dibuka semalam & dibayar hari ini muncul.
@@ -334,7 +343,7 @@ antara fasa; tanya soalan "Perlu ditanya" di awal setiap fasa). Item POS di bawa
    - Ujian Fasa 15 belum dijalankan; staging kosong; tiada CI untuk ujian DB.
    - Kod wang bercampur (`cents()` dalam pekerja.js, `sen()` dalam format.js, `Math.round(x*100)` di rekod.js).
    - `pekerja.js` besar (~900 baris): pertimbang pecahkan bahagian gaji.
-- Fasa 14 (off day, elaun/potongan tetap, advance ansuran): draf lama, belum di repo; nombor fasa seterusnya 35.
+- Fasa 14 (off day, elaun/potongan tetap, advance ansuran): draf lama, belum di repo; nombor fasa seterusnya 36.
 
 ### Nota kerja untuk sesi baru
 **SAMBUNG DI SINI (akhir sesi 1 Dis malam, sesi dihentikan kerana panjang):**
