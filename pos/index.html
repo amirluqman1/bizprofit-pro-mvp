@@ -46,6 +46,7 @@
         <button type="button" id="shiftBtn" class="chip shift-chip" hidden><span class="dot"></span><span id="shiftLabel"></span></button>
         <button type="button" id="editMenuBtn" class="chip" hidden>✎ <span data-i18n="Edit menu">Edit menu</span></button>
         <button type="button" id="printerBtn" class="chip"><span class="dot"></span><span id="printerLabel" data-i18n="Printer">Printer</span></button>
+        <button type="button" id="syncChip" class="chip sync-chip" hidden></button>
         <span id="netChip" class="chip net-chip" hidden><span class="dot"></span><span data-i18n="Offline">Offline</span></span>
         <button type="button" id="themeToggle" class="chip" aria-label="Switch light / dark">☾</button>
         <button type="button" id="moreBtn" class="chip" aria-label="Menu">☰</button>
@@ -143,6 +144,7 @@
       <p id="doneTotal" class="done-total"></p>
       <p id="doneDisc" class="muted small" hidden></p>
       <p id="doneChange" class="done-change"></p>
+      <p id="doneOffline" class="warn" hidden></p>
       <p id="donePrint" class="muted small"></p>
       <div class="dialog-actions">
         <button type="button" class="btn ghost" id="reprint" data-i18n="Print again">Print again</button>
@@ -232,6 +234,15 @@
         </div>
       </div>
     </form>
+  </dialog>
+
+  <!-- Jualan / bil offline yang belum dihantar (Offline Bahagian B) -->
+  <dialog id="syncDialog">
+    <div class="stack">
+      <h2 data-i18n="Unsent sales">Unsent sales</h2>
+      <div id="syncList" class="stack"></div>
+      <button type="button" class="btn ghost" data-close="syncDialog" data-i18n="Close">Close</button>
+    </div>
   </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>

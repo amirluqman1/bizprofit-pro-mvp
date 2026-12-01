@@ -10,7 +10,8 @@ import { setupShift, loadShift, restoreShift, needsShift, renderShiftToday } fro
 import { loadModifiers, needsSheet, pickItem, priceLabel, hasAddonPrice, modSig, modPriceSen, setupModifiers } from './modifiers.js';
 import { setupRefund, openRefund, refundTotals } from './refund.js';
 import { setupTheme, renderThemeList } from './theme.js';
-import { ping, saveAccount, loadAccount as loadAccountSnapshot, cachedUser, saveData, restoreData, clearSnapshots } from './offline.js';
+import { ping, saveAccount, loadAccount as loadAccountSnapshot, cachedUser, saveData, restoreData, clearSnapshots, saveBills, loadBills } from './offline.js';
+import { outbox } from './outbox.js';
 import { setupMenuEdit, canEdit, categoryList, sortedMenus, catKey, colorOf, openMenuDialog, openCategoryDialog, OTHER } from './menu-edit.js';
 
 const OUTLET_KEY = 'bp.pos.outlet';
@@ -28,6 +29,7 @@ const errText = e => e?.message || t('Unknown error.');
 const st = {
   outletId: null, settings: {}, menus: [], categories: [], cat: null, methods: [],
   offline: false,      // tiada talian ke pelayan: guna gambaran tersimpan (offline.js)
+  pending: 0, pendingErr: 0,   // jualan/bil dalam peti keluar (outbox.js) yang belum dihantar / ditolak pelayan
   editing: false,      // mod Edit menu (owner/admin)
   view: 'order', openCount: 0,
   cart: null,          // lihat newCart()
@@ -120,7 +122,7 @@ async function enter() {
   $('topOutlet').textContent = session.outlets.find(o => o.id === st.outletId)?.name || '';
   $('whoami').textContent = `${session.user.email} · ${session.outlets.find(o => o.id === st.outletId)?.name || ''}`;
   st.cart = newCart();
-  if (!menuEditReady) { setupDialogs(); setupShift({ st, onChange: () => saveData(st) }); menuEditReady = true; }
+  if (!menuEditReady) { setupDialogs(); setupShift({ st, onChange: () => saveData(st), syncNow: syncOutbox }); menuEditReady = true; }
   document.querySelector('[data-view="summary"]').hidden = !session.isManagerUp;   // tab Summary: manager ke atas
   $('editMenuBtn').hidden = !canEdit();
   if (st.offline) {
@@ -130,13 +132,22 @@ async function enter() {
     await loadOutletData();
   }
   paintNet();
+  await paintSync();
+  outbox.persist();   // minta Chrome kekalkan simpanan (bil belum dihantar tak boleh hilang)
   renderOrder();
-  if (!st.offline) refreshOpenCount();
+  refreshOpenCount();
+  if (!st.offline) syncOutbox();
   printer.reconnect().then(paintPrinter);
 }
 
+// Fasa 33 dijalankan? (pos_offline_ready). Kalau belum, jual/bayar offline dimatikan (simpan bil masih boleh).
+async function loadOfflineSupport() {
+  const { data, error } = await sb.rpc('pos_offline_ready');
+  st.hasOfflinePay = !error && data === true;
+}
+
 async function loadOutletData() {
-  await Promise.all([loadSettings(), loadMenus(), loadMethods(), loadShift(), loadDiscountSupport()]);
+  await Promise.all([loadSettings(), loadMenus(), loadMethods(), loadShift(), loadDiscountSupport(), loadOfflineSupport()]);
   saveData(st);   // gambaran untuk bila tiada talian
 }
 
@@ -155,7 +166,7 @@ async function checkNet() {
     st.offline = false; paintNet();
     await loadOutletData();
     if (!st.menus.length && before.menus.length) { st.menus = before.menus; toast(t('Could not load the menu.'), 'error'); }   // jangan kosongkan menu kalau muat semula gagal
-    renderOrder(); refreshOpenCount();
+    renderOrder(); refreshOpenCount(); syncOutbox();
     toast(t('Back online.'));
   } else if (!ok && !st.offline && !$('app').hidden) { st.offline = true; paintNet(); toast(t('You are offline. Connect to the internet to do this.'), 'error'); }
 }
@@ -202,7 +213,7 @@ async function loadMethods() {
 // ================= Navigasi =================
 document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => showView(b.dataset.view)));
 function showView(v) {
-  if (v !== 'order' && needOnline()) return;   // senarai bil / Today / Summary dibaca dari database
+  if (v !== 'order' && v !== 'bills' && needOnline()) return;   // Today / Summary dibaca dari database (bil terbuka ada versi offline)
   // Summary: manager ke atas sahaja (staff tak patut nampak jualan keseluruhan). Hanya paparan; data dilindungi RLS.
   const canSummary = session.isManagerUp;
   document.querySelector('[data-view="summary"]').hidden = !canSummary;
@@ -384,8 +395,12 @@ $('cartClose').onclick = closeCart;
 
 // ================= Simpan ke database (selamat diulang) =================
 // Order & item guna ID yang dijana di tablet: hantar semula tidak mencipta salinan.
-async function syncCart() {
-  const c = st.cart;
+// Garis dasar slip dapur: kuantiti yang sudah dicetak (kQty, bila dicetak semasa offline) atau yang sudah ada di pelayan.
+const kBase = l => l.kQty ?? (l.saved ? l.origQty : 0);
+const kitchenLines = c => nested(c.lines).filter(l => !l.removed && l.qty > kBase(l))
+  .map(l => ({ name: l.name, qty: l.qty - kBase(l), note: l.note, mods: l.mods, addon: !!l.parentId }));
+
+async function syncCart(c = st.cart) {
   const meta = { order_type: c.type, table_no: (st.settings.table_numbers && c.type === 'makan_sini' && c.table.trim()) || null, label: c.label.trim() || null };
   if (!c.existing) {
     const { error } = await sb.from('pos_orders').upsert({ id: c.id, outlet_id: st.outletId, ...meta }, { onConflict: 'id', ignoreDuplicates: true });
@@ -413,14 +428,144 @@ async function syncCart() {
     if (error) throw error;
   }
   // Untuk slip dapur: item baru + tambahan kuantiti.
-  const kitchen = nested(c.lines).filter(l => !l.removed && (l.qty > l.origQty || (!l.saved))).map(l => ({ name: l.name, qty: l.saved ? l.qty - l.origQty : l.qty, note: l.note, mods: l.mods, addon: !!l.parentId }));
-  c.lines = c.lines.filter(l => !l.removed).map(l => ({ ...l, saved: true, origQty: l.qty, origNote: l.note }));
+  const kitchen = kitchenLines(c);
+  c.lines = c.lines.filter(l => !l.removed).map(({ kQty, ...l }) => ({ ...l, saved: true, origQty: l.qty, origNote: l.note }));
   c.existing = true;
-  return kitchen.filter(k => k.qty > 0);
+  return kitchen;
 }
 
-$('saveBill').onclick = async () => {
+// ================= Offline Bahagian B: simpan bil & bayar tanpa talian =================
+// Bil / jualan disimpan dalam IndexedDB (outbox.js) dan dihantar bila talian kembali (syncOutbox). Lihat docs/POS_OFFLINE.md.
+const DAY_MS = 24 * 3600 * 1000;
+const isNetErr = e => /failed to fetch|network|load failed|timed? ?out|abort/i.test(e?.message || String(e || ''));
+const clone = o => JSON.parse(JSON.stringify(o));
+
+// true = tak boleh jual offline (mesej dipapar): tiada simpanan, atau ada jualan belum dihantar lebih 24 jam.
+async function offlineBlocked() {
+  if (!(await outbox.ready())) { toast(t('Offline storage is not available on this device. Connect to the internet to sell.'), 'error'); return true; }
+  const oldest = (await outbox.all(st.outletId))[0];
+  if (oldest && Date.now() - oldest.createdAt > DAY_MS) { toast(t('Unsent sales are over 24 hours old. Connect to the internet and let them send first.'), 'error'); return true; }
+  return false;
+}
+// Simpan troli ke peti keluar. pay = null untuk bil terbuka.
+async function stashCart(c, pay) {
+  const prev = await outbox.get(c.id);
+  await outbox.put({ id: c.id, outletId: st.outletId, createdAt: prev?.createdAt || Date.now(), cart: clone(c), pay, error: null });
+}
+
+async function saveBillOffline() {
+  if (await offlineBlocked()) return;
+  const c = st.cart;
+  c.lines = c.lines.filter(l => !(l.removed && !l.saved));        // garis baru yang dibuang tak perlu dihantar
+  const kitchen = kitchenLines(c);
+  c.lines.forEach(l => { if (!l.removed) l.kQty = l.qty; });       // ingat apa yang sudah dicetak ke dapur
+  await stashCart(c, null);
+  toast(t('Bill saved on this tablet. It will be sent when the internet is back.'));
+  if (st.settings.kitchen_slip && kitchen.length) await tryPrint(kitchenSlip(c, kitchen));
+  st.cart = newCart(); renderOrder(); closeCart(); await paintSync();
+}
+
+// Bayar tanpa talian: jumlah dikira di tablet (sen integer), resit dicetak dari data tablet (tanpa nombor order).
+// Pangkalan data menyemak semula jumlah bila dihantar (pos_pay_order_offline, Fasa 33).
+async function finishOfflinePay(method, cash) {
+  if (!st.hasOfflinePay) { toast(t('Selling offline needs the latest database update. Connect to the internet.'), 'error'); return false; }
+  if (await offlineBlocked()) return false;
+  const c = st.cart;
+  const lines = c.lines.filter(l => !l.removed);
+  const subSen = lines.reduce((a, l) => a + unitSen(l) * l.qty, 0);
+  const dc = discountCalc(subSen);
+  if (!dc.ok || subSen <= 0) return false;
+  const totalSen = subSen - dc.sen;
+  const cashSen = cash == null ? null : Math.round(cash * 100);
+  if (cashSen != null && cashSen < totalSen) return false;
+  const paidAt = new Date().toISOString();
+  const discount = dc.sen > 0 ? { type: disc.type, value: Math.round(Number($('discValue').value) * 100) / 100, reason: $('discReason').value.trim() } : null;
+  const kitchen = kitchenLines(c);
+  c.lines = c.lines.filter(l => !(l.removed && !l.saved)).map(l => (l.removed ? l : { ...l, kQty: l.qty }));
+  await stashCart(c, { method, cash, discount, paidAt, expectedSen: totalSen });
+  const receipt = {
+    order: { id: c.id, outlet_id: st.outletId, order_no: null, order_type: c.type, label: c.label.trim() || null,
+      table_no: (st.settings.table_numbers && c.type === 'makan_sini' && c.table.trim()) || null, paid_at: paidAt, created_at: paidAt,
+      subtotal: subSen / 100, discount_amount: dc.sen / 100, discount_type: discount?.type || null, discount_value: discount?.value ?? null,
+      total: totalSen / 100, payment_method: method, cash_received: cash, change_amount: cashSen == null ? null : (cashSen - totalSen) / 100 },
+    items: nested(lines).map(l => ({ id: l.id, name: l.name, unit_price: l.price, qty: l.qty, line_total: (unitSen(l) * l.qty) / 100,
+      note: l.note || null, modifiers: l.mods || [], parent_item_id: l.parentId || null }))
+  };
+  $('payDialog').close();
+  st.cart = newCart(); renderOrder(); closeCart();
+  st.lastReceipt = receipt; st.lastOrderId = c.id;
+  showDone({ total: totalSen / 100, subtotal: subSen / 100, discount: dc.sen / 100, change: receipt.order.change_amount }, receipt, method);
+  $('doneOffline').hidden = false; $('doneOffline').textContent = t('Saved on this tablet. It will be sent when the internet is back.');
+  await paintSync();
+  let bytes = receiptBytes(receipt, { drawer: cash != null });
+  if (st.settings.kitchen_slip && kitchen.length) bytes = concat(bytes, kitchenSlip({ ...c, orderNo: null }, kitchen));
+  await tryPrint(bytes, true);
+  return true;
+}
+
+// ----- Hantar peti keluar bila ada talian -----
+let syncing = false;
+async function sendBill(b, force = false) {
+  await syncCart(b.cart);                                           // order + item (selamat diulang: ID dijana di tablet)
+  if (!b.pay) return;                                               // bil terbuka sahaja: selesai
+  const p = b.pay, d = p.discount;
+  const args = { p_order: b.id, p_payment_method: p.method, p_cash_received: p.cash,
+    p_discount_type: d?.type ?? null, p_discount_value: d?.value ?? null, p_discount_reason: d?.reason ?? null };
+  // force (owner/admin): bayar tanpa semakan masa & jumlah resit; masa bayar = sekarang.
+  const r = force ? await sb.rpc('pos_pay_order', args) : await sb.rpc('pos_pay_order_offline', { ...args, p_paid_at: p.paidAt, p_expected_total: p.expectedSen / 100 });
+  if (r.error) throw r.error;
+}
+async function syncOutbox() {
+  if (syncing || st.offline || !st.outletId || !(await outbox.ready())) return;
+  syncing = true;
+  try {
+    for (const b of await outbox.all(st.outletId)) {
+      if (b.error) continue;                                        // ditolak pelayan: tunggu semakan (dialog "Unsent sales")
+      if (!b.pay && st.cart?.id === b.id && !$('app').hidden) continue;   // bil sedang dibuka di skrin: jangan ganggu
+      try { await sendBill(b); await outbox.del(b.id); }
+      catch (e) {
+        if (isNetErr(e)) { st.offline = true; paintNet(); break; }
+        await outbox.put({ ...b, error: errText(e) });              // simpan troli yang sudah ditanda dihantar + sebab ditolak
+      }
+    }
+  } finally { syncing = false; await paintSync(); refreshOpenCount(); }
+}
+async function paintSync() {
+  let rows = [];
+  try { rows = await outbox.all(st.outletId); } catch { /* tiada IndexedDB */ }
+  st.pending = rows.length; st.pendingErr = rows.filter(r => r.error).length;
+  $('syncChip').hidden = !rows.length;
+  $('syncChip').textContent = t('{n} unsent', { n: rows.length }) + (st.pendingErr ? ' ⚠' : '');
+  $('syncChip').classList.toggle('warn', !!st.pendingErr);
+}
+async function renderSyncList() {
+  const rows = await outbox.all(st.outletId);
+  $('syncList').innerHTML = rows.length ? rows.map(b => {
+    const lines = b.cart.lines.filter(l => !l.removed);
+    const total = b.pay ? b.pay.expectedSen / 100 : lines.reduce((a, l) => a + unitSen(l) * l.qty, 0) / 100;
+    const when = timeOf(new Date(b.pay?.paidAt || b.createdAt).toISOString());
+    return `<div class="sync-row"><b>${esc(b.pay ? t('Sale') : t('Open bill'))} · ${rm(total)}</b><small class="muted">${when}${b.cart.label ? ' · ' + esc(b.cart.label) : ''}</small>
+      ${b.error ? `<span class="err neg">${esc(b.error)}</span>` : `<span class="muted small">${t('Waiting to send')}</span>`}
+      ${b.error ? `<div class="btns"><button type="button" class="btn" data-retry="${esc(b.id)}">${t('Retry')}</button>${b.pay && session.isAdminUp ? `<button type="button" class="btn danger" data-force="${esc(b.id)}">${t('Send anyway')}</button>` : ''}</div>` : ''}</div>`;
+  }).join('') : `<div class="empty">${t('Nothing waiting to be sent.')}</div>`;
+}
+$('syncChip').onclick = async () => { await renderSyncList(); $('syncDialog').showModal(); };
+$('syncList').addEventListener('click', async e => {
+  const btn = e.target.closest('[data-retry],[data-force]');
+  if (!btn) return;
+  const force = 'force' in btn.dataset, id = btn.dataset.retry || btn.dataset.force;
+  const b = await outbox.get(id);
+  if (!b) return;
+  if (force && !confirm(t('Send this sale with the database total? The cash received may then differ from the drawer count.'))) return;
   if (needOnline()) return;
+  try { await sendBill(b, force); await outbox.del(id); toast(t('Sent.')); }
+  catch (err) { if (isNetErr(err)) { st.offline = true; paintNet(); } else await outbox.put({ ...b, error: errText(err) }); toast(errText(err), 'error'); }
+  await paintSync(); await renderSyncList(); refreshOpenCount();
+});
+setInterval(() => { if (!st.offline && st.pending > 0 && !$('app').hidden) syncOutbox(); }, 20000);
+
+$('saveBill').onclick = async () => {
+  if (st.offline) { $('saveBill').disabled = true; try { await saveBillOffline(); } finally { renderCart(); } return; }
   $('saveBill').disabled = true;
   try {
     const kitchen = await syncCart();
@@ -428,12 +573,21 @@ $('saveBill').onclick = async () => {
     st.cart.orderNo = data?.order_no || null;
     toast(t('Bill saved.') + (st.cart.orderNo ? ` #${st.cart.orderNo}` : ''));
     if (st.settings.kitchen_slip && kitchen.length) await tryPrint(kitchenSlip(st.cart, kitchen));
-    st.cart = newCart(); renderOrder(); closeCart(); refreshOpenCount();
-  } catch (e) { toast(t('Could not save: ') + errText(e), 'error'); renderCart(); }
+    outbox.del(st.cart.id).catch(() => {});   // salinan offline (kalau ada) sudah di pelayan
+    st.cart = newCart(); renderOrder(); closeCart(); refreshOpenCount(); paintSync();
+  } catch (e) {
+    if (isNetErr(e)) { st.offline = true; paintNet(); try { await saveBillOffline(); } finally { renderCart(); } return; }   // talian putus semasa simpan
+    toast(t('Could not save: ') + errText(e), 'error'); renderCart();
+  }
 };
 
 $('voidBill').onclick = async () => {
-  if (needOnline()) return;
+  if (st.offline) {
+    if (st.cart.existing) { needOnline(); return; }   // bil sudah ada di pelayan: batal perlukan talian (owner/admin + sebab)
+    if (!confirm(t('Cancel this empty bill?'))) return;
+    await outbox.del(st.cart.id).catch(() => {});
+    toast(t('Bill cancelled.')); st.cart = newCart(); renderOrder(); closeCart(); await paintSync(); return;
+  }
   const hasItems = st.cart.lines.some(l => l.saved);
   const reason = hasItems ? prompt(t('Reason for cancelling this bill (owner/admin only):')) : '';
   if (hasItems && reason === null) return;
@@ -450,7 +604,7 @@ let payMethod = null;
 const disc = { on: false, type: 'rm' };
 $('payBtn').onclick = () => {
   if (!activeLines().length) return;
-  if (needOnline()) return;   // Offline Bahagian B: jual & bayar tanpa talian
+  if (st.offline && !st.hasOfflinePay) { toast(t('Selling offline needs the latest database update. Connect to the internet.'), 'error'); return; }
   payMethod = st.methods[0] || null;
   Object.assign(disc, { on: false, type: 'rm' });
   $('discValue').value = ''; $('discReason').value = '';
@@ -524,6 +678,7 @@ $('payConfirm').onclick = async () => {
   $('payConfirm').textContent = t('Saving…');
   const cash = isCash(payMethod) ? Math.round(Number($('cashIn').value) * 100) / 100 : null;
   const method = payMethod;
+  if (st.offline) { await finishOfflinePay(method, cash); $('payConfirm').textContent = label; paintPay(); return; }
   let kitchen, data;
   try {
     kitchen = await syncCart();
@@ -535,6 +690,10 @@ $('payConfirm').onclick = async () => {
     if (r.error) throw r.error;
     data = r.data;
   } catch (e) {
+    if (isNetErr(e) && st.hasOfflinePay) {   // talian putus semasa bayar: jual secara offline (pos_pay_order selamat dipanggil semula bila dihantar)
+      st.offline = true; paintNet();
+      await finishOfflinePay(method, cash); $('payConfirm').textContent = label; paintPay(); return;
+    }
     // Hanya di sini bayaran BENAR-BENAR tak masuk.
     toast(t('Payment not completed: ') + errText(e), 'error');
     renderCart();
@@ -545,7 +704,8 @@ $('payConfirm').onclick = async () => {
   // Bayaran dah masuk database. Apa-apa yang gagal selepas ini (ambil resit, cetak) TIDAK boleh dipapar sebagai bayaran gagal.
   const cart = st.cart;
   $('payDialog').close();
-  st.cart = newCart(); renderOrder(); closeCart(); refreshOpenCount();   // bil dah dibayar: kosongkan supaya tak dibayar semula
+  outbox.del(cart.id).catch(() => {});   // salinan offline (kalau ada) sudah dibayar di pelayan
+  st.cart = newCart(); renderOrder(); closeCart(); refreshOpenCount(); paintSync();   // bil dah dibayar: kosongkan supaya tak dibayar semula
   st.lastReceipt = null; st.lastOrderId = cart.id;
   try {
     const receipt = await fetchReceipt(cart.id);
@@ -564,6 +724,7 @@ $('payConfirm').onclick = async () => {
 };
 
 function showDone(res, receipt, method = '') {
+  $('doneOffline').hidden = true;
   $('doneTotal').textContent = rm(res.total);
   $('doneDisc').hidden = !(Number(res.discount) > 0);
   $('doneDisc').textContent = Number(res.discount) > 0 ? `${t('Discount')} −${rm(res.discount)} · ${t('Subtotal')} ${rm(res.subtotal)}` : '';
@@ -695,9 +856,16 @@ $('printerBtn').onclick = async () => {
 };
 
 // ================= Bil terbuka =================
+// Bil terbuka di pelayan + bil offline belum dihantar. Bil di pelayan disimpan (saveBills) untuk senarai offline.
 async function refreshOpenCount() {
-  const { data } = await sb.from('pos_orders').select('id').eq('outlet_id', st.outletId).eq('status', 'terbuka');
-  st.openCount = data?.length || 0;
+  if (st.offline) {
+    st.openCount = (await offlineOpenBills()).length;
+  } else {
+    const { data: orders, error } = await sb.from('pos_orders').select('*').eq('outlet_id', st.outletId).eq('status', 'terbuka').order('created_at');
+    if (error) return;
+    saveBills(st.outletId, orders || [], orders?.length ? await itemsOf(orders.map(o => o.id)) : []);
+    st.openCount = orders?.length || 0;
+  }
   $('billCount').hidden = !st.openCount;
   $('billCount').textContent = st.openCount;
 }
@@ -711,12 +879,54 @@ async function itemsOf(ids) {
 const timeOf = iso => new Date(iso).toLocaleTimeString(locale(), { timeZone: 'Asia/Kuala_Lumpur', hour: '2-digit', minute: '2-digit' });
 const orderTitle = o => [o.order_no ? '#' + o.order_no : '', o.table_no ? `${t('Table')} ${o.table_no}` : '', o.label || '', o.order_type === 'bungkus' ? t('Takeaway') : ''].filter(Boolean).join(' · ') || t('Bill {x}', { x: timeOf(o.created_at) });
 
+// Troli dari bil di pelayan (order + item).
+function cartFromServer(o, items) {
+  return {
+    id: o.id, existing: true, orderNo: o.order_no, type: o.order_type, table: o.table_no || '', label: o.label || '',
+    lines: items.filter(i => i.order_id === o.id && !i.removed_at).map(i => ({ key: uuid(), id: i.id, menuId: i.menu_item_id, name: i.name, price: Number(i.unit_price), mods: i.modifiers || [], parentId: i.parent_item_id || null, qty: i.qty, origQty: i.qty, note: i.note || '', origNote: i.note || '', saved: true, removed: false }))
+  };
+}
+// Bil terbuka semasa tiada talian: bil di pelayan (gambaran terakhir) kecuali yang diubah di tablet ini, ditambah bil baru belum dihantar.
+async function offlineOpenBills() {
+  const local = await outbox.all(st.outletId).catch(() => []);
+  const mine = new Set(local.map(b => b.id));
+  const snap = loadBills(st.outletId);
+  return [
+    ...snap.orders.filter(o => !mine.has(o.id)).map(o => ({ id: o.id, o, items: snap.items.filter(i => i.order_id === o.id && !i.removed_at), cart: null })),
+    ...local.filter(b => !b.pay).map(b => ({ id: b.id, o: null, items: null, cart: b.cart, at: b.createdAt }))
+  ];
+}
+async function renderBillsOffline() {
+  const box = $('viewBills');
+  const rows = await offlineOpenBills();
+  st.openCount = rows.length; $('billCount').hidden = !rows.length; $('billCount').textContent = rows.length;
+  box.innerHTML = rows.length ? rows.map(r => {
+    const c = r.cart, lines = c ? c.lines.filter(l => !l.removed) : null;
+    const qty = c ? lines.reduce((a, l) => a + l.qty, 0) : r.items.reduce((a, i) => a + i.qty, 0);
+    const total = c ? lines.reduce((a, l) => a + unitSen(l) * l.qty, 0) / 100 : r.items.reduce((a, i) => a + sen(i.line_total), 0) / 100;
+    const at = c ? new Date(r.at).toISOString() : r.o.created_at;
+    const title = c ? ([c.orderNo ? '#' + c.orderNo : '', c.table ? `${t('Table')} ${c.table}` : '', c.label || '', c.type === 'bungkus' ? t('Takeaway') : ''].filter(Boolean).join(' · ') || t('Bill {x}', { x: timeOf(at) })) : orderTitle(r.o);
+    return `<div class="row"><div class="main"><b>${esc(title)}</b><small>${timeOf(at)} · ${t(qty === 1 ? '{n} item' : '{n} items', { n: qty })}${c ? ' · ' + esc(t('Waiting to send')) : ''}</small></div>
+      <span class="amt">${rm(total)}</span><button type="button" class="btn primary" data-open="${esc(r.id)}">${t('Open')}</button></div>`;
+  }).join('') : `<div class="empty">${t('No open bills. Save a bill from the Order screen to pay later.')}</div>`;
+  box.onclick = e => {
+    const b = e.target.closest('[data-open]');
+    if (!b) return;
+    const r = rows.find(x => x.id === b.dataset.open);
+    st.cart = r.cart ? clone(r.cart) : cartFromServer(r.o, r.items);
+    showView('order'); renderOrder();
+    $('viewOrder').classList.add('cart-open');
+  };
+}
+
 async function renderBills() {
+  if (st.offline) { await renderBillsOffline(); return; }
   const box = $('viewBills');
   box.innerHTML = `<div class="empty">${t('Loading…')}</div>`;
   const { data: orders, error } = await sb.from('pos_orders').select('*').eq('outlet_id', st.outletId).eq('status', 'terbuka').order('created_at');
   if (error) { box.innerHTML = `<div class="empty">${t('Could not load bills.')}</div>`; return; }
   const items = await itemsOf(orders.map(o => o.id));
+  saveBills(st.outletId, orders, items);
   st.openCount = orders.length; $('billCount').hidden = !orders.length; $('billCount').textContent = orders.length;
   box.innerHTML = orders.length ? orders.map(o => {
     const its = items.filter(i => i.order_id === o.id && !i.removed_at);
@@ -728,10 +938,7 @@ async function renderBills() {
     const b = e.target.closest('[data-open]');
     if (!b) return;
     const o = orders.find(x => x.id === b.dataset.open);
-    st.cart = {
-      id: o.id, existing: true, orderNo: o.order_no, type: o.order_type, table: o.table_no || '', label: o.label || '',
-      lines: items.filter(i => i.order_id === o.id && !i.removed_at).map(i => ({ key: uuid(), id: i.id, menuId: i.menu_item_id, name: i.name, price: Number(i.unit_price), mods: i.modifiers || [], parentId: i.parent_item_id || null, qty: i.qty, origQty: i.qty, note: i.note || '', origNote: i.note || '', saved: true, removed: false }))
-    };
+    st.cart = cartFromServer(o, items);
     showView('order'); renderOrder();
     $('viewOrder').classList.add('cart-open');
   };
@@ -891,6 +1098,7 @@ $('moreBtn').onclick = () => {
 document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { setLang(b.dataset.lang); renderThemeList(); if (menuEditReady) setupDialogs(); $('moreDialog').close(); renderOrder(); paintPrinter(); if (st.view !== 'order') showView(st.view); });
 $('changeOutlet').onclick = () => { $('moreDialog').close(); pickedOutlet.set(''); pickOutlet(); };
 $('logout').onclick = async () => {
+  if (st.pending > 0) { toast(t('Send unsent sales before logging out.'), 'error'); return; }   // jualan belum dihantar mesti dihantar oleh pengguna yang sama
   if (!confirm(t('Log out from this tablet?'))) return;
   await sb.auth.signOut({ scope: 'local' });
   clearSnapshots();

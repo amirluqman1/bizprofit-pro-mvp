@@ -81,7 +81,7 @@ Ujian Playwright: dalam sandbox, `serviceWorkers: 'block'` untuk ujian biasa (SW
   keluarkan sebagai ralat "HASIL UJIAN" supaya semuanya rollback.
 - Ujian mesti uji pengasingan antara syarikat (`business_id` lain) setiap kali ada table/policy baru.
 - Fasa 14 (off day, elaun/potongan tetap, advance ansuran) ada draf tapi **belum** di repo/database;
-  tunggu bahagian app siap dulu. Nombor fasa seterusnya: 33 (12b, 15–32 sudah digunakan).
+  tunggu bahagian app siap dulu. Nombor fasa seterusnya: 34 (12b, 15–33 sudah digunakan; Fasa 33 = bayar offline, belum dijalankan di production).
 - Tarikh fail tak ikut susunan nombor fasa (cth. `20261123_fasa15` sebelum `20261124_fasa13`). Fasa 12b,
   15, 16, 17 asalnya dari PR #25 dan dinamakan semula supaya tak bertembung dengan draf Fasa 14.
 - Sejarah migration dalam Supabase tak lengkap (ada yang dijalankan terus di SQL Editor). Untuk tahu
@@ -267,7 +267,10 @@ Dikemas kini 30 Nov 2026. Fasa 29, 30, 31 aktif di production; Fasa 32 (diskaun 
   dan fokus ke ruang harga. Dialog baharu: tak perlu apa-apa, toast sudah di atasnya.
 - **Offline POS Bahagian A (1 Dis, keputusan pengguna dalam `docs/POS_OFFLINE.md`)**: POS boleh dibuka dan dimuat tanpa internet (service worker `pos/sw.js` + gambaran akaun/data outlet dalam `localStorage`
   `bp.pos.snap.*` melalui `pos/js/offline.js`). Tanpa talian: menu + troli jalan, chip "Offline", sambung semula automatik; Bayar, simpan/batal bil, bil terbuka, Today, Summary, edit menu, shift disekat
-  (`needOnline()`). Bahagian B (jual & bayar offline, IndexedDB + migration `p_paid_at`/jumlah dijangka) dan C belum; B perlukan izin migration. Belum diuji di tablet sebenar.
+  (`needOnline()`). **Bahagian B (1 Dis, app siap)**: bil terbuka + bayar tanpa talian disimpan dalam IndexedDB (`pos/js/outbox.js`), dihantar bila talian kembali (`syncOutbox`), resit offline tanpa nombor order, had 24 jam,
+  tutup shift/log keluar disekat selagi ada yang belum dihantar, ditolak pelayan = kekal dengan sebab (dialog "Unsent sales": Retry / Send anyway untuk owner/admin). Bayar offline perlukan **migration Fasa 33**
+  (`20261201_fasa33_bayar_offline_pos.sql`: `pos_pay_order_offline` = pembalut `pos_pay_order` + masa bayar sebenar + semakan jumlah; `pos_offline_ready`), diuji tempatan 0 gagal + 8 mutasi; **belum dijalankan di production**
+  (menunggu pengguna). Tanpa migration: simpan bil offline jalan, bayar offline dimatikan (`st.hasOfflinePay`). Ujian: `tests/pos-offline-sale.test.js`. Bahagian C (skrin semak lanjutan, ujian kiraan rawak, ujian di kedai) belum. Nombor fasa seterusnya: 34.
 - **Audit POS 1 Dis (keputusan pengguna: terus ke `main`)**: `app/sw.js` dulu padam SEMUA cache selain miliknya, termasuk `bizprofit-pos-*` (cache dikongsi satu origin), jadi
   setiap kali versi app dinaikkan, POS offline rosak senyap. Kini hanya padam `bizprofit-app-*` lama. Bayar: selepas `pos_pay_order` berjaya, kegagalan ambil resit/cetak TIDAK
   lagi dipapar "Payment not completed" (troli dikosongkan dulu; "Print again" ambil resit semula). Cetak: chunk gagal menyambung dari bait terakhir (bukan hantar semula dari awal).
@@ -304,7 +307,7 @@ antara fasa; tanya soalan "Perlu ditanya" di awal setiap fasa). Item POS di bawa
    disarankan); Key In di BizProfit untuk manager ke atas sahaja (buang Key In staff HANYA selepas POS dipakai);
    Pro = maksimum 2 admin seoutlet, lebih perlu pakej lain. Perlu migration (sekarang `plan_limits` Pro = 10 akaun
    staf, kira semua peranan) + kemas kini `plan.js` + README jadual peranan.
-4. **Offline POS** (WAJIB sebelum jual; pelan + keputusan dalam `docs/POS_OFFLINE.md`): Bahagian A siap; B (jual & bayar offline, IndexedDB, migration) dan C belum.
+4. **Offline POS** (WAJIB sebelum jual; pelan + keputusan dalam `docs/POS_OFFLINE.md`): A siap; B app siap, **migration Fasa 33 menunggu pengguna jalankan** lalu ujian production (rollback) dan ujian di kedai; C belum.
 5. **Had pakej POS**: pengguna kata tunggu SaaS lengkap. Nota: `menu_items` tambah/ubah dikunci Pro ke atas (Fasa 12).
 6. POS kemudian: caj servis / SST (diskaun siap Fasa 32), skrin dapur (tablet kedua, ganti slip dapur), PIN tukar staf,
    tolak stok automatik ikut `menu_ingredients`, e-Invois (bawah RM3 juta setahun dikecualikan mulai

@@ -20,7 +20,7 @@ Keputusan pengguna 1 Dis 2026 (selepas soalan di awal fasa):
   dan sambung semula automatik; `needOnline()` sekat tindakan yang perlu database. Bahagian B menggantikan sekatan pada butang Bayar.
 - Diuji (Playwright): 22 fail disimpan, buka tanpa talian dari simpanan, menu + troli jalan, Bayar/Bil disekat, sambung semula automatik.
 
-## Bahagian B: jual & bayar offline (BELUM)
+## Bahagian B: simpan bil, bayar dan hantar offline (APP SIAP 1 Dis; migration Fasa 33 menunggu pengguna jalankan)
 App:
 0. Bil terbuka offline: simpan setiap bil (troli penuh, termasuk penanda `saved`) dalam IndexedDB; senarai "Open bills" offline = bil tersimpan di tablet + gambaran bil terbuka dari pelayan (dikemas kini bila ada talian). Hantar = ulang `syncCart` (idempotent: ID dijana di tablet, upsert abaikan salinan, kuantiti hantar nilai mutlak). Bil yang diubah di tablet lain semasa offline: gabung ikut ID item; nilai kuantiti terakhir menang. Risiko: bil offline hanya wujud di tablet itu sehingga dihantar (tablet rosak = hilang), kerana itu had 24 jam + amaran.
 1. Bayar offline: bina jumlah di tablet (sen integer, kiraan diskaun sama dengan `discountCalc`), cetak resit dari data tablet
@@ -36,6 +36,15 @@ Database (PERLU IZIN pengguna sebelum dijalankan; uji tempatan dulu):
 - `pos_offline_ready()` supaya app tahu migration sudah dijalankan (app tahan DB lama: offline jual dimatikan sehingga ada).
 - Semak trigger `pos_orders_shift_guard` (shift diisi masa bayar) dan `pos_post_shift` (tarikh transaksi = tarikh bayar KL) berfungsi dengan `paid_at` lampau.
 - Ujian: peranan, syarikat lain, jumlah tak sama, masa lampau/masa depan, dihantar dua kali (selamat), ujian mutasi.
+
+Status B: `pos/js/outbox.js` (IndexedDB `bp-pos-outbox`), `app.js` (`saveBillOffline`, `finishOfflinePay`, `syncOutbox`, `sendBill`, dialog "Unsent sales"),
+`supabase/migrations/20261201_fasa33_bayar_offline_pos.sql` (`pos_pay_order_offline`, `pos_offline_ready`) + `supabase/tests/20261201_fasa33_ujian.sql`.
+- Migration: diuji tempatan pada DB yang dibina dari repo (ujian Fasa 30/31/32 0 gagal dahulu), ujian Fasa 33 0 gagal, 8 mutasi semuanya ditangkap.
+- App: `tests/pos-offline-sale.test.js` (simpan bil, buka semula, bayar, hantar, ditolak + "Send anyway", kunci 24 jam).
+- Tanpa migration: `st.hasOfflinePay = false` (probe `pos_offline_ready`): simpan bil offline BOLEH, bayar offline dimatikan dengan mesej.
+- Peti keluar: rekod ditolak pelayan (bukan ralat rangkaian) KEKAL dengan sebab, tak dibuang; dialog "Unsent sales" ada Retry dan "Send anyway" (owner/admin: `pos_pay_order` biasa, masa bayar = sekarang).
+- Tutup shift dan log keluar disekat selagi ada jualan belum dihantar. `kQty` = kuantiti yang sudah dicetak ke dapur (elak slip berganda bila dihantar).
+- Belum diuji: tablet sebenar, cetak resit offline pada printer sebenar, sekatan tutup shift melalui UI (kod `pendingBlock` dalam shift.js).
 
 ## Bahagian C: kemas (BELUM)
 Skrin "Jualan belum dihantar" (senarai + cuba semula + sebab gagal), ujian ratusan kes kiraan rawak tablet vs database (macam Gaji Fasa 20),

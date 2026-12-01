@@ -32,6 +32,13 @@ export async function loadShift() {
 export function needsShift() { return ctx.st.shiftReady && !ctx.st.shift; }
 // Tiada talian: pulihkan shift dari gambaran tersimpan (tanpa sentuh database).
 export function restoreShift(shift, ready) { ctx.st.shift = shift; ctx.st.shiftReady = ready; paint(); }
+// Tutup shift: semua jualan offline mesti sudah dihantar (jumlah laci dikira daripada jualan di pelayan).
+function pendingBlock() {
+  if (!(ctx.st.pending > 0)) return false;
+  toast(t('Unsent sales: send them before closing the shift.'), 'error');
+  ctx.syncNow?.();
+  return true;
+}
 // Semua tindakan shift menulis/membaca database: perlu talian.
 function offlineBlock() {
   if (!ctx.st.offline) return false;
@@ -158,7 +165,7 @@ async function saveMove(e) {
 
 // ================= Tutup shift =================
 function openClose() {
-  if (offlineBlock()) return;
+  if (offlineBlock() || pendingBlock()) return;
   $('csCount').value = ''; $('csNote').value = '';
   $('csStep1').hidden = false; $('csStep2').hidden = true;
   $('csBills').textContent = lastSummary?.open_bills ? t('{n} open bills not paid yet. They will be counted in the shift when they are paid.', { n: lastSummary.open_bills }) : '';
@@ -193,7 +200,7 @@ async function confirmClose(e) {
 
 // Tutup paksa (owner/admin): shift lupa ditutup. Laci tidak dikira; jualan & cash out masuk Rekod.
 async function forceClose() {
-  if (offlineBlock()) return;
+  if (offlineBlock() || pendingBlock()) return;
   const reason = prompt(t('Why is this shift being force-closed? (the drawer will not be counted)'));
   if (reason === null) return;
   if (!reason.trim()) { toast(t('Write a reason.'), 'error'); return; }

@@ -46,7 +46,7 @@ export function saveData(st) {
   save('data.' + st.outletId, {
     savedAt: Date.now(),
     settings: st.settings, menus: st.menus, categories: st.categories, methods: st.methods,
-    shift: st.shift, shiftReady: st.shiftReady, hasDiscount: st.hasDiscount,
+    shift: st.shift, shiftReady: st.shiftReady, hasDiscount: st.hasDiscount, hasOfflinePay: st.hasOfflinePay,
     hasMods: st.hasMods, hasAddons: st.hasAddons, hasVariants: st.hasVariants,
     allGroups: st.allGroups, modGroups: st.modGroups,
     menuAddonGroup: entries(st.menuAddonGroup), modLinks: entries(st.modLinks), variants: entries(st.variants), addonLinks: entries(st.addonLinks)
@@ -58,12 +58,15 @@ export function restoreData(st) {
   if (!d) return false;
   Object.assign(st, {
     settings: d.settings || {}, menus: d.menus || [], categories: d.categories || [], methods: d.methods || [],
-    shift: d.shift || null, shiftReady: !!d.shiftReady, hasDiscount: !!d.hasDiscount,
+    shift: d.shift || null, shiftReady: !!d.shiftReady, hasDiscount: !!d.hasDiscount, hasOfflinePay: !!d.hasOfflinePay,
     hasMods: !!d.hasMods, hasAddons: !!d.hasAddons, hasVariants: !!d.hasVariants,
     allGroups: d.allGroups || [], modGroups: d.modGroups || [],
     menuAddonGroup: new Map(d.menuAddonGroup), modLinks: new Map(d.modLinks), variants: new Map(d.variants), addonLinks: new Map(d.addonLinks)
   });
   return true;
 }
+// ----- Bil terbuka di pelayan (order + item): untuk senarai "Open bills" semasa tiada talian -----
+export const saveBills = (outletId, orders, items) => save('bills.' + outletId, { savedAt: Date.now(), orders, items });
+export const loadBills = outletId => load('bills.' + outletId) || { orders: [], items: [] };
 // Padam semua gambaran (bila log keluar) supaya tablet kongsi tak simpan data akaun lama.
 export const clearSnapshots = clearPosSnapshots;
