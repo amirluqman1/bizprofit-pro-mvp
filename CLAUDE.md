@@ -2,7 +2,7 @@
 
 Sistem pengurusan F&B berbilang outlet (kewangan, stok, pekerja, gaji). PWA vanilla
 HTML/CSS/JS + Supabase. SaaS: setiap syarikat (`business_id`) terasing sepenuhnya.
-Live: https://amirluqman1.github.io/bizprofit-pro-mvp/ (GitHub Pages dari `main`). **Jenama baharu: OutletCFO (diputuskan 2 Dis; nama paparan sudah di `main`; domain `outletcfo.app` DIBELI + DNS + Pages disambung 2 Dis, menunggu sijil HTTPS), lihat "SAMBUNG DI SINI" A1.**
+Live: https://amirluqman1.github.io/bizprofit-pro-mvp/ (GitHub Pages dari `main`). **Jenama baharu: OutletCFO (diputuskan 2 Dis; nama paparan sudah di `main`; domain `outletcfo.app` AKTIF dengan HTTPS 2 Dis; tinggal bina APK baru), lihat "SAMBUNG DI SINI" A1.**
 
 ## Peraturan wajib
 - **Repo ini PUBLIC.** Jangan sesekali commit `service_role` key, kata laluan, token,
@@ -359,17 +359,17 @@ A1. **DOMAIN `outletcfo.app` (2 Dis, dibuat bersama pengguna di phone; PENGGUNA 
    - **Keputusan: akar domain** (`https://outletcfo.app/app/` dan `/pos/`), bukan subdomain. Satu domain untuk dua APK.
    - **DNS di Cloudflare (disemak: 5 rekod, semua "DNS only" awan KELABU)**: 4 rekod `A` nama `@` ke `185.199.108.153`, `.109.153`, `.110.153`, `.111.153` (nombor rasmi GitHub Pages) + `CNAME` `www` -> `amirluqman1.github.io`.
      **JANGAN tukar ke "Proxied" (oren)**: halang GitHub keluarkan sijil HTTPS. Amaran oren Cloudflare "Proxying is required..." sengaja diabaikan.
-   - **GitHub Pages**: Custom domain `outletcfo.app` disimpan oleh pengguna (Settings -> Pages); "DNS check successful"; GitHub tambah commit `Create CNAME` ke `main` (fail `CNAME`). Jangan padam.
-     **"Enforce HTTPS" masih kelabu** (GitHub kata sijil boleh ambil sehingga 24 jam). Pengguna akan tick bila boleh.
-   - **Kesan semasa menunggu sijil**: `amirluqman1.github.io/bizprofit-pro-mvp/...` kini MELENCONG ke `outletcfo.app`; `.app` dipaksa HTTPS oleh pelayar jadi app mungkin keluar amaran sijil / tak boleh dibuka sehingga sijil siap; printer BLE POS perlukan HTTPS; alamat (origin) baru = semua pengguna log masuk SEMULA sekali, bil POS offline "belum dihantar" di origin lama boleh tersangkut. Belum dipastikan ada pengguna aktif.
-   - **Had sandbox**: tak boleh semak DNS (DNS sandbox hanya host dibenarkan) dan tak boleh baca/ubah API Pages (proksi 403). Pengguna sahaja boleh buat tetapan Pages / Supabase / Cloudflare di dashboard.
-   - **LANGKAH SETERUSNYA (ikut susunan)**:
-     1. Tanya pengguna sama ada "Enforce HTTPS" dah boleh ditick; kalau ya tick, kemudian uji `https://outletcfo.app/app/` dan `/pos/` (skrin log masuk + ikon kunci). Kalau masih kelabu, tunggu.
-     2. **Supabase Auth** (pengguna buat di dashboard, projek production `seducczotbziwhmugkrw`, beri langkah satu-satu): Site URL dan Redirect URLs tambah `https://outletcfo.app/app/` (dan `/pos/`); KEKALKAN URL lama sementara. Tanpa ini pautan emel (set semula kata laluan, jemputan staf, sahkan emel) rosak.
-     3. **Repo** (branch kerja, uji dulu): `git merge origin/main` dahulu (ada commit CNAME dari GitHub); tambah `.nojekyll` dan `.well-known/assetlinks.json` (kandungan dari `node android/build.js`; perlu cap jari SHA-256 kunci APK = perlukan fail `.jks` pengguna); `grep` rujukan URL mutlak `amirluqman1.github.io` / `bizprofit-pro-mvp` dalam kod, README, `config.js`, `sw.js`, `android/*.json` dan tukar; naikkan cache `app/sw.js` + `pos/sw.js`; jalankan `tests/*`.
-     4. **APK v1.0.1**: `host` `outletcfo.app`, `basePath` "", versionCode 2, pakej `com.outletcfo.app` / `.pos` (sudah ditukar dalam JSON). Perlukan fail kunci `.jks` + kata laluan DARI PENGGUNA (jangan commit, jangan tampal dalam chat); SDK + bubblewrap pasang semula ikut `android/README.md`. APK lama v1.0.0 (`com.bizprofitpro.*`) ialah app berasingan; pengguna nyahpasang bila v1.0.1 siap.
-     5. Kemas kini README (URL app), buang URL lama, kemas kini nota ini.
-   - **Belum dibuat (pengguna)**: daftar handle `@outletcfo` Instagram/TikTok (kosong ketika semakan); trademark MyIPO TIDAK disemak (pengguna pilih teruskan); emel jenama (cth. `hello@outletcfo.app`) tak perlu sekarang (registrant guna Gmail akaun Cloudflare, jangan guna emel di domain sama untuk registrant).
+   - **GitHub Pages**: Custom domain `outletcfo.app` disimpan, DNS check successful, **"Enforce HTTPS" sudah ditick (2 Dis)**. GitHub tambah commit `Create CNAME` (fail `CNAME`, jangan padam).
+   - **STATUS 2 Dis lewat malam: SIAP & DISAHKAN pengguna**: `https://outletcfo.app/app/` dan `/pos/` terbuka dengan HTTPS; log masuk di domain baru berjaya dan data (Home, Rekod) keluar betul.
+     **Supabase Auth sudah ditukar oleh pengguna**: Site URL = `https://outletcfo.app/app/`; Redirect URLs = `https://outletcfo.app/**` + yang lama `https://amirluqman1.github.io/bizprofit-pro-mvp/**` (dikekalkan sementara). App jana pautan emel guna `location.origin + location.pathname` (tiada URL mutlak dalam kod).
+     **Repo di `main`**: README ke domain baru, `android/bizprofit.json` + `pos.json` (`host` `outletcfo.app`, `basePath` "", versionCode 2 / 1.0.1), `.nojekyll`, `.well-known/assetlinks.json` (cap jari awam dalam `android/README.md`, untuk `com.outletcfo.app` dan `.pos`).
+   - **Had sandbox**: tak boleh semak DNS/laman `outletcfo.app` (DNS sandbox hanya host dibenarkan) dan tak boleh baca/ubah API Pages (proksi 403). Pengguna sahaja buat tetapan Pages / Supabase / Cloudflare di dashboard (phone, satu langkah satu masa).
+   - **TINGGAL**:
+     1. Sahkan `https://outletcfo.app/.well-known/assetlinks.json` boleh dibuka (minta pengguna buka; patut keluar JSON dengan dua pakej).
+     2. **APK v1.0.1**: perlukan fail kunci `.jks` + kata laluan DARI PENGGUNA (jangan commit, jangan tampal dalam chat); SDK + bubblewrap pasang semula ikut `android/README.md`; bina dua APK, hantar kepada pengguna. APK lama v1.0.0 (`com.bizprofitpro.*`) ialah app berasingan; nyahpasang bila yang baru berjaya. Belum diuji di peranti: printer BLE dalam APK, offline dalam APK.
+     3. Bila semua pengguna dah pindah ke domain baru: buang Redirect URL lama `github.io` di Supabase (pilihan).
+     4. Kemas kini maskot/tutorial (nota D) ikut jenama baru, kemudian.
+   - **Handle `@outletcfo` sudah didaftar pengguna (2 Dis)**. **Belum dibuat**: trademark MyIPO TIDAK disemak (pengguna pilih teruskan, 2 Dis: "dah guna url outletcfo takde orang pakai"); emel jenama (cth. `hello@outletcfo.app`) tak perlu sekarang (registrant guna Gmail akaun Cloudflare, jangan guna emel di domain sama untuk registrant).
 A. **TUKAR JENAMA (keputusan pengguna: nama "BizProfit Pro" mesti DITUKAR, mahu bunyi PROFESIONAL + domain `.app`)**. Sebab: `bizprofitpro.com` milik syarikat lain
    yang aktif (perunding "exit strategy" bisnes kecil, luar negara, logo "biz profit PRO"). Pengguna TOLAK nama santai (Untungla/Larisla). Senarai pendek (semakan RDAP 1 Dis,
    `.app` KOSONG + carian web tiada produk sama): **Hidang** (`hidang.app`, cadangan Claude; `hidangpro.app` juga kosong), **OutletDesk** (`outletdesk.app`), **Dulang** (`dulang.app`),
