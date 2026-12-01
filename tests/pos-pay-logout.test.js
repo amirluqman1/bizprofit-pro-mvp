@@ -87,7 +87,7 @@ const toastText = page => page.evaluate(() => document.getElementById('toast')?.
     assert.ok(await page.isVisible('#payDialog[open]')); assert.notEqual((await page.textContent('#cartTotal')).trim(), 'RM 0.00');
     assert.equal(await page.locator('#doneDialog[open]').count(), 0); assert.deepEqual(log.errors, []); await ctx.close();
   });
-  await check('D: logout dari BizProfit (bp:logout) padam bp.pos.snap.*', async () => {
+  await check('D: logout dari OutletCFO (bp:logout) padam bp.pos.snap.*', async () => {
     const { ctx, page, log } = await newPage(browser, {});
     await page.goto(BASE + '/app/'); await page.waitForTimeout(1500);
     await page.evaluate(() => { localStorage.setItem('bp.pos.snap.account', '{"x":1}'); localStorage.setItem('bp.pos.snap.data.o1', '{"y":2}'); localStorage.setItem('bp.keep', '1'); window.dispatchEvent(new Event('bp:logout')); });

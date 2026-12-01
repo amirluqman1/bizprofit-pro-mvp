@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Uji Printer · BizProfit POS</title>
+<title>Uji Printer · OutletCFO POS</title>
 <style>
   /* Halaman ujian berdiri sendiri: tiada login, tiada data, tiada sambungan ke Supabase. */
   :root { --bg: #f4f6f5; --card: #fff; --text: #16201b; --muted: #5f6b65; --line: #dde3e0; --mint: #138a5b; --bad: #c0392b; }
@@ -112,7 +112,7 @@ const line = '-'.repeat(W);
 function receiptLines() {
   const now = new Date().toLocaleString('en-GB', { timeZone: 'Asia/Kuala_Lumpur', hour12: false });
   return {
-    head: ['BIZPROFIT POS'],
+    head: ['OUTLETCFO POS'],
     sub: ['Resit ujian printer', now],
     body: [line, lr('Nasi Lemak Ayam x2', 'RM 17.00'), lr('Teh Tarik x2', 'RM 5.00'), line],
     total: lr('JUMLAH', 'RM 22.00'),

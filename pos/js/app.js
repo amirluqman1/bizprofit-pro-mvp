@@ -1,4 +1,4 @@
-// BizProfit POS: ambil order, bil terbuka, bayar, resit.
+// OutletCFO POS: ambil order, bil terbuka, bayar, resit.
 // Semua harga, jumlah dan baki muktamad dikira oleh DATABASE (pos_pay_order, Fasa 19).
 // App ini hanya papar anggaran dan menghantar menu + kuantiti.
 import { $, esc, toast } from '../../app/js/ui.js';
@@ -88,11 +88,11 @@ async function afterLogin(user) {
     Object.assign(session, acc);
   } else {
     const err = await loadAccount(user);
-    if (err === NO_PROFILE) { showLogin(t('This account has no business yet. Open BizProfit to set it up first.')); return; }
+    if (err === NO_PROFILE) { showLogin(t('This account has no business yet. Open OutletCFO to set it up first.')); return; }
     if (err) { showLogin(err); return; }
     saveAccount(session);
   }
-  // Keutamaan: akaun satu outlet (terkunci) > pautan dari BizProfit (?outlet=) > pilihan sesi ini > tanya.
+  // Keutamaan: akaun satu outlet (terkunci) > pautan dari OutletCFO (?outlet=) > pilihan sesi ini > tanya.
   const fromLink = new URLSearchParams(location.search).get('outlet');
   const has = id => !!id && session.outlets.some(o => o.id === id);
   if (session.outlets.length === 1) st.outletId = session.outlets[0].id;
@@ -608,7 +608,7 @@ let payMethod = null;
 // Diskaun bil (Fasa 32). Tablet hanya anggar untuk paparan; DATABASE mengira jumlah muktamad (pos_pay_order).
 const disc = { on: false, type: 'rm', preset: null };   // preset = nombor butang diskaun tetap yang sedang dipakai (Fasa 35)
 
-// Butang diskaun tetap (Fasa 35): senarai ditetapkan owner/admin di BizProfit → POS (kaunter) → Discount buttons.
+// Butang diskaun tetap (Fasa 35): senarai ditetapkan owner/admin di OutletCFO → POS (kaunter) → Discount buttons.
 // Bentuk disahkan semula di sini (database pun menyemak); yang tak sah dibuang senyap. Dalam snapshot offline (st.settings).
 function discountPresets() {
   const list = st.settings?.discount_presets;
@@ -798,7 +798,7 @@ function itemLines(p, name, amount, indent = '') {
 }
 function receiptBytes({ order, items }, { drawer = false } = {}) {
   const outlet = session.outlets.find(o => o.id === order.outlet_id) || {};
-  const company = outlet.company_name?.trim() || session.business?.name || 'BizProfit';
+  const company = outlet.company_name?.trim() || session.business?.name || 'OutletCFO';
   const p = printer.escpos().init();
   if (drawer) p.drawer();          // laci terbuka semasa resit dicetak (cetak semula: tidak)
   p.align('center');
@@ -883,7 +883,7 @@ printer.onStatus(paintPrinter);
 $('printerBtn').onclick = async () => {
   if (!printer.supported()) { toast(t('This browser cannot use Bluetooth. Use Chrome on Android.'), 'error'); return; }
   if (printer.status().connected) {
-    if (confirm(t('Print a test receipt?'))) tryPrint(printer.escpos().init().align('center').text('BizProfit POS').text(t('Printer OK')).feed(4).cut().bytes());
+    if (confirm(t('Print a test receipt?'))) tryPrint(printer.escpos().init().align('center').text('OutletCFO POS').text(t('Printer OK')).feed(4).cut().bytes());
     return;
   }
   try { await printer.choose(); toast(t('Printer connected.')); }

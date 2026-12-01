@@ -1,7 +1,7 @@
 {
-  "packageId": "com.bizprofitpro.app",
-  "launcherName": "BizProfit",
-  "name": "BizProfit Pro",
+  "packageId": "com.outletcfo.app",
+  "launcherName": "OutletCFO",
+  "name": "OutletCFO",
   "host": "amirluqman1.github.io",
   "basePath": "/bizprofit-pro-mvp",
   "startPath": "/app/",

@@ -47,7 +47,7 @@ export function outletName(id = session.outletId) {
 // Syarikat berdaftar bagi outlet (setiap outlet boleh ada syarikat sendiri).
 export function outletCompany(id) {
   const o = session.outlets.find(x => x.id === id);
-  return { name: o?.company_name?.trim() || session.business?.name || 'BizProfit Pro', regNo: o?.company_reg_no?.trim() || '' };
+  return { name: o?.company_name?.trim() || session.business?.name || 'OutletCFO', regNo: o?.company_reg_no?.trim() || '' };
 }
 
 // Senarai outlet + hari mula minggu (Fasa 24). Jika kolum belum wujud, muat tanpa dan anggap Isnin.
@@ -95,7 +95,7 @@ export async function loadAccount(user) {
 }
 
 // Gambaran offline POS (bp.pos.snap.*) mengandungi menu, harga dan senarai outlet. Dipadam setiap kali log keluar,
-// dari BizProfit mahupun POS, supaya peranti kongsi tak menyimpan data akaun lama. (Dipakai juga oleh pos/js/offline.js.)
+// dari OutletCFO mahupun POS, supaya peranti kongsi tak menyimpan data akaun lama. (Dipakai juga oleh pos/js/offline.js.)
 export const POS_SNAP_PREFIX = 'bp.pos.snap.';
 export function clearPosSnapshots() {
   try { Object.keys(localStorage).filter(k => k.startsWith(POS_SNAP_PREFIX)).forEach(k => localStorage.removeItem(k)); } catch { /* mod peribadi: abaikan */ }

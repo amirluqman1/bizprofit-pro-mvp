@@ -1,4 +1,4 @@
-# BizProfit Pro
+# OutletCFO
 
 Sistem pengurusan F&B berbilang outlet: kewangan, stok, pekerja dan gaji.
 Dibina sebagai PWA (HTML, CSS, JavaScript) dengan Supabase. Sedia untuk SaaS (setiap syarikat terasing).

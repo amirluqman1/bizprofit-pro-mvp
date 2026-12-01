@@ -99,7 +99,7 @@ function slip(c, picks, res, reason) {
   const p = printer.escpos().init();
   if (isCash(res.payment_method) && !res.already) p.drawer();
   p.align('center').bold(true).size(1, 2).text(t('REFUND')).size(1, 1).bold(false);
-  printer.wrap(outlet.company_name?.trim() || session.business?.name || outlet.name || 'BizProfit').forEach(l => p.text(l));
+  printer.wrap(outlet.company_name?.trim() || session.business?.name || outlet.name || 'OutletCFO').forEach(l => p.text(l));
   if (o.order_no) p.text(t('Order {x}', { x: '#' + o.order_no }));
   p.text(new Date().toLocaleString('en-GB', { timeZone: 'Asia/Kuala_Lumpur', hour12: false }));
   p.align('left').line();

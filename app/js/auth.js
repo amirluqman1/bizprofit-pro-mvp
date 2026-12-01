@@ -88,7 +88,7 @@ const VIEWS = {
       <p class="hint left">${esc(t('One last step. You will be the owner, with a 30-day Pro trial.'))}</p>
       ${field('aBiz', 'Business name', 'text', `maxlength="120" value="${esc(pre.business || '')}"`)}
       ${field('aOutlet', 'First outlet name', 'text', `maxlength="80" value="${esc(pre.outlet || '')}"`)}
-      <button class="btn primary block" id="aBtn">${esc(t('Start using BizProfit'))}</button>
+      <button class="btn primary block" id="aBtn">${esc(t('Start using OutletCFO'))}</button>
       <div class="auth-links">${link('logout', 'Use a different account')}</div>
     </form>`,
   sent: (msg) => `

@@ -84,8 +84,8 @@ async function load() {
 function openShare(token, role, outletId, label) {
   const url = inviteUrl(token);
   const who = label ? label + ', ' : '';
-  const msg = t('{who}you are invited to {co} on BizProfit Pro as {role} ({outlet}). Open this link to create your account: {url}',
-    { who, co: session.business?.name || 'BizProfit Pro', role: t(ROLE[role]), outlet: outletName(outletId), url });
+  const msg = t('{who}you are invited to {co} on OutletCFO as {role} ({outlet}). Open this link to create your account: {url}',
+    { who, co: session.business?.name || 'OutletCFO', role: t(ROLE[role]), outlet: outletName(outletId), url });
   $('mbShareInfo').textContent = t('{role} · {outlet}. The link works once and expires in 7 days.', { role: t(ROLE[role]), outlet: outletName(outletId) });
   $('mbLink').value = url;
   $('mbWa').href = 'https://wa.me/?text=' + encodeURIComponent(msg);

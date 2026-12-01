@@ -427,7 +427,7 @@ export default {
         </div>`;
 
       shareText = shiftSalesText(saleRows, from, upTo) || [
-        `${session.business?.name || 'BizProfit Pro'} · ${t('{p} report', { p: t(PERIODS[state.period]) })}`,
+        `${session.business?.name || 'OutletCFO'} · ${t('{p} report', { p: t(PERIODS[state.period]) })}`,
         `${dateRange(from, to)} (${scope})`,
         `${t('Sales')}: ${rmSen(tt.sales)}`,
         `${t('Expenses')}: ${rmSen(tt.out)}`,

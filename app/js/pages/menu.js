@@ -36,7 +36,7 @@ export default {
 
       <h2 class="menu-group">${t('Settings')}</h2>
       <div class="list">
-        ${isInstalled() ? '' : `<button class="row-btn" type="button" id="installBtn">${icon('download')}<span>${t('Install app')}<small>${t('Add BizProfit Pro to your phone home screen')}</small></span></button>`}
+        ${isInstalled() ? '' : `<button class="row-btn" type="button" id="installBtn">${icon('download')}<span>${t('Install app')}<small>${t('Add OutletCFO to your phone home screen')}</small></span></button>`}
         <div class="row-btn lang-row">${icon('link')}<span>${t('Language')}<small>${t('Bahasa Melayu or English')}</small></span>
           <div class="seg lang-seg" role="group" aria-label="${t('Language')}"><button type="button" class="seg-opt ${getLang() === 'en' ? 'on' : ''}" data-lang="en" aria-pressed="${getLang() === 'en'}">EN</button><button type="button" class="seg-opt ${getLang() === 'ms' ? 'on' : ''}" data-lang="ms" aria-pressed="${getLang() === 'ms'}">BM</button></div></div>
         <button class="row-btn" type="button" id="pwBtn">${icon('lock')}<span>${t('Change password')}</span></button>
@@ -97,7 +97,7 @@ export default {
     if ($('installBtn')) $('installBtn').onclick = async () => {
       if (canPromptInstall()) {
         const r = await promptInstall();
-        if (r === 'accepted') toast(t('BizProfit Pro is being installed on your home screen.'));
+        if (r === 'accepted') toast(t('OutletCFO is being installed on your home screen.'));
         return;
       }
       $('installSteps').innerHTML = isIOS()

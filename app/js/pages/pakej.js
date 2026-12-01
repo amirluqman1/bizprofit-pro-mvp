@@ -11,7 +11,7 @@ const waNumber = () => (typeof UPGRADE_WHATSAPP === 'string' ? UPGRADE_WHATSAPP.
 function upgradeLink(plan) {
   const n = waNumber();
   if (!n) return '';
-  const msg = t('Hi, I want to upgrade BizProfit Pro to the {plan} plan (RM {price}/month). Company: {co}', { plan: t(PLANS[plan].name), price: PLANS[plan].price, co: session.business?.name || '-' });
+  const msg = t('Hi, I want to upgrade OutletCFO to the {plan} plan (RM {price}/month). Company: {co}', { plan: t(PLANS[plan].name), price: PLANS[plan].price, co: session.business?.name || '-' });
   return `https://wa.me/${n}?text=${encodeURIComponent(msg)}`;
 }
 
@@ -34,7 +34,7 @@ export default {
         : k === 'free' ? ''
         : !session.isOwner ? `<span class="pk-note">${t('Ask the owner to upgrade')}</span>`
         : link ? `<a class="btn primary block" href="${esc(link)}" target="_blank" rel="noopener">${t('Upgrade to {plan}', { plan: t(p.name) })}</a>`
-        : `<span class="pk-note">${t('Contact BizProfit to upgrade')}</span>`;
+        : `<span class="pk-note">${t('Contact OutletCFO to upgrade')}</span>`;
       return `<article class="pk-card${on ? ' on' : ''}${k === 'pro' ? ' hl' : ''}">
         <h3>${t(p.name)}</h3>
         <p class="pk-price"><small>RM</small>${p.price}<span>${t('/month')}</span></p>

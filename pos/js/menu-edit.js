@@ -391,7 +391,7 @@ export function setupMenuEdit(c) {
     <details class="field" id="meModsBox" hidden><summary>${t('More options (shared, e.g. Ice level)')}</summary>
       <div id="meMods" class="mm-menus"></div>
       <button type="button" class="btn ghost" id="meModsNew">${t('+ New modifier group')}</button></details>
-    <p class="muted small">${t('Recipes and cost per plate are set in BizProfit → Food Cost.')}</p>
+    <p class="muted small">${t('Recipes and cost per plate are set in OutletCFO → Food Cost.')}</p>
     <div class="dialog-actions">
       <button type="button" class="btn ghost" data-close="menuEditDialog">${t('Cancel')}</button>
       <button class="btn primary" id="meSave">${t('Save')}</button>

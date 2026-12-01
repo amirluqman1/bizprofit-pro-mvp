@@ -1,7 +1,7 @@
 {
-  "packageId": "com.bizprofitpro.pos",
-  "launcherName": "BizProfit POS",
-  "name": "BizProfit POS",
+  "packageId": "com.outletcfo.pos",
+  "launcherName": "OutletCFO POS",
+  "name": "OutletCFO POS",
   "host": "amirluqman1.github.io",
   "basePath": "/bizprofit-pro-mvp",
   "startPath": "/pos/",

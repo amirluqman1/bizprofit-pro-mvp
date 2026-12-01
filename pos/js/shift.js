@@ -220,7 +220,7 @@ function kickDrawer() {
 export async function printReport(s = lastSummary) {
   if (!s) return;
   const outlet = session.outlets.find(o => o.id === ctx.st.outletId) || {};
-  const company = outlet.company_name?.trim() || session.business?.name || 'BizProfit';
+  const company = outlet.company_name?.trim() || session.business?.name || 'OutletCFO';
   const p = printer.escpos().init().align('center').bold(true);
   printer.wrap(company).forEach(l => p.text(l));
   p.bold(false).text(outlet.name || '');

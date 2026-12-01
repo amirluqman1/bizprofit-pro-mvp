@@ -2,7 +2,7 @@
 
 Sistem pengurusan F&B berbilang outlet (kewangan, stok, pekerja, gaji). PWA vanilla
 HTML/CSS/JS + Supabase. SaaS: setiap syarikat (`business_id`) terasing sepenuhnya.
-Live: https://amirluqman1.github.io/bizprofit-pro-mvp/ (GitHub Pages dari `main`). **Jenama akan ditukar (nama + domain `.app`), lihat "SAMBUNG DI SINI".**
+Live: https://amirluqman1.github.io/bizprofit-pro-mvp/ (GitHub Pages dari `main`). **Jenama baharu: OutletCFO (diputuskan 2 Dis; nama paparan sudah ditukar, domain `.app` belum dibeli), lihat "SAMBUNG DI SINI".**
 
 ## Peraturan wajib
 - **Repo ini PUBLIC.** Jangan sesekali commit `service_role` key, kata laluan, token,
@@ -347,6 +347,13 @@ antara fasa; tanya soalan "Perlu ditanya" di awal setiap fasa). Item POS di bawa
 
 ### Nota kerja untuk sesi baru
 **SAMBUNG DI SINI (akhir sesi 1 Dis malam, sesi dihentikan kerana panjang):**
+A0. **JENAMA DIPUTUSKAN: "OutletCFO" (pengguna, 2 Dis; jangan tanya nama semula).** Dipilih selepas semakan: domain `outletcfo.app` kosong (RDAP), carian web tiada produk sama nama,
+   `@outletcfo` di Instagram kosong (pengguna sahkan). Ditolak: ProfitWise (ada app iOS konsep sama), MarginHQ (bayang MarginEdge), BizLedger (ada app sama konsep + iBizLedger), OutletIQ (bersih tapi tak sebut kewangan).
+   Risiko diketahui: "CFO" dipakai produk lain (CFO Cash, YourCFO, CFOly); "outlet" sering muncul sebagai kedai pakaian di media sosial (cari susah). TRADEMARK MyIPO (kelas 9 & 42) BELUM disemak, pengguna kena buat sendiri.
+   **Sudah dibuat (2 Dis, branch kerja, belum merge ke `main`)**: semua teks paparan "BizProfit (Pro)" jadi "OutletCFO" / "OutletCFO POS" (tajuk, manifest, `i18n-ms.js` EN+BM, resit POS, PDF slip & P&L, mesej jemputan,
+   README, komen), `packageId` APK jadi `com.outletcfo.app` / `com.outletcfo.pos` (APK lama v1.0.0 `com.bizprofitpro.*` ialah app berasingan di peranti), cache `bizprofit-app-v71` + `bizprofit-pos-v9`.
+   **Sengaja kekal**: nama dalaman `bizprofit-*` (cache), kunci `bp.*`, sesi `sb-...`, alias kunci APK `bizprofit`, nama fail `android/bizprofit.json`, nama repo/URL Pages. Ujian POS lulus; log masuk app + POS diperiksa visual pada 375px.
+   **Tinggal**: pengguna beli `outletcfo.app` (Cloudflare) + semak MyIPO; kemudian langkah domain di bawah (2)(3). Nama pakej "OutletCFO" dalam `design/` dan `docs/` tak ditukar (konsep lama).
 A. **TUKAR JENAMA (keputusan pengguna: nama "BizProfit Pro" mesti DITUKAR, mahu bunyi PROFESIONAL + domain `.app`)**. Sebab: `bizprofitpro.com` milik syarikat lain
    yang aktif (perunding "exit strategy" bisnes kecil, luar negara, logo "biz profit PRO"). Pengguna TOLAK nama santai (Untungla/Larisla). Senarai pendek (semakan RDAP 1 Dis,
    `.app` KOSONG + carian web tiada produk sama): **Hidang** (`hidang.app`, cadangan Claude; `hidangpro.app` juga kosong), **OutletDesk** (`outletdesk.app`), **Dulang** (`dulang.app`),

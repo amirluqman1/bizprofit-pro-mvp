@@ -1,11 +1,11 @@
 # APK Android (TWA)
 
-Dua APK membuka laman web BizProfit dalam Chrome sebagai app (Trusted Web Activity, dibina dengan `@bubblewrap/core`, pembina TWA rasmi Google):
+Dua APK membuka laman web OutletCFO dalam Chrome sebagai app (Trusted Web Activity, dibina dengan `@bubblewrap/core`, pembina TWA rasmi Google):
 
 | Fail config | Pakej | Ikon | Buka |
 |---|---|---|---|
-| `bizprofit.json` | `com.bizprofitpro.app` | BizProfit | `/app/` (back office owner/admin) |
-| `pos.json` | `com.bizprofitpro.pos` | BizProfit POS | `/pos/` (tablet kaunter) |
+| `bizprofit.json` | `com.outletcfo.app` | OutletCFO | `/app/` (back office owner/admin) |
+| `pos.json` | `com.outletcfo.pos` | OutletCFO POS | `/pos/` (tablet kaunter) |
 
 Keputusan pengguna 1 Dis 2026: domain sendiri, dua APK, pasang terus APK dulu (Play Store kemudian).
 
@@ -16,7 +16,7 @@ Keputusan pengguna 1 Dis 2026: domain sendiri, dua APK, pasang terus APK dulu (P
 
 ## Bina
 Keperluan di LUAR repo: Android SDK (`platforms;android-36`, `build-tools;35.0.0`), JDK 17+, `npm i @bubblewrap/core` dalam folder lain,
-kunci `.jks` + fail kata laluan. Di sandbox Claude perlukan host `dl.google.com` (dibenarkan dalam persekitaran "AdminFlow & BizProfit", 1 Dis).
+kunci `.jks` + fail kata laluan. Di sandbox Claude perlukan host `dl.google.com` (dibenarkan dalam persekitaran "AdminFlow & OutletCFO", 1 Dis).
 
 ```bash
 export ANDROID_HOME=/var/tmp/android/sdk BUBBLEWRAP=/var/tmp/twa/node_modules/@bubblewrap/core \

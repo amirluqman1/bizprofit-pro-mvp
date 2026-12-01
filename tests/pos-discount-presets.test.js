@@ -1,5 +1,5 @@
 // Ujian butang diskaun tetap (Fasa 35): (1) skrin bayar POS: butang isi diskaun + sebab, tekan semula = buang, ubah tangan = tak lagi aktif,
-// tiada butang bila senarai kosong / lajur belum wujud; (2) BizProfit → POS (kaunter): tambah/ubah/buang butang, semakan, simpan (hujah upsert).
+// tiada butang bila senarai kosong / lajur belum wujud; (2) OutletCFO → POS (kaunter): tambah/ubah/buang butang, semakan, simpan (hujah upsert).
 // Cara jalan: dari root repo `python3 -m http.server 8765 &`, kemudian
 //   SB_JS=<supabase.js 2.81.1 UMD> NODE_PATH=/opt/node-tools/node_modules node tests/pos-discount-presets.test.js
 const { chromium } = require('playwright');
@@ -120,7 +120,7 @@ async function open(browser, { settings, columnMissing = false, viewport = { wid
     assert.deepEqual(calls.errors, []); await ctx.close();
   }
 
-  // ===== 2. BizProfit → POS (kaunter): editor butang =====
+  // ===== 2. OutletCFO → POS (kaunter): editor butang =====
   {
     const { page, ctx, calls } = await open(browser, { settings: { outlet_id: 'o1', order_numbers: false, discount_presets: [{ name: 'Student', type: 'rm', value: 2 }] }, viewport: { width: 375, height: 800 } });
     await page.goto(BASE + '/app/#/pos'); await page.waitForSelector('#psSave');
@@ -158,6 +158,6 @@ async function open(browser, { settings, columnMissing = false, viewport = { wid
     assert.equal(calls.upserts.length, 1); assert.equal('discount_presets' in calls.upserts[0], false);
     assert.deepEqual(calls.errors, []); await ctx.close();
   }
-  console.log('OK: butang diskaun tetap (POS skrin bayar + editor BizProfit), tahan DB lama');
+  console.log('OK: butang diskaun tetap (POS skrin bayar + editor OutletCFO), tahan DB lama');
   await browser.close();
 })().catch(e => { console.error('GAGAL:', e.message); process.exit(1); });

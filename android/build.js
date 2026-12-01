@@ -1,4 +1,4 @@
-// Bina APK Android (TWA, Trusted Web Activity) untuk BizProfit / BizProfit POS dengan @bubblewrap/core (pembina TWA rasmi Google).
+// Bina APK Android (TWA, Trusted Web Activity) untuk OutletCFO / OutletCFO POS dengan @bubblewrap/core (pembina TWA rasmi Google).
 // APK hanya membuka laman web kita dalam Chrome (tiada bar URL bila domain disahkan); kemas kini app = push ke main, TIDAK perlu bina semula
 // kecuali tukar nama, ikon, domain atau versi Android. Printer Bluetooth (Web Bluetooth), service worker & offline POS jalan kerana enjinnya Chrome.
 //
