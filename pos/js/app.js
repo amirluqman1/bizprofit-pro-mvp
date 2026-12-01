@@ -606,15 +606,41 @@ $('voidBill').onclick = async () => {
 // ================= Bayar =================
 let payMethod = null;
 // Diskaun bil (Fasa 32). Tablet hanya anggar untuk paparan; DATABASE mengira jumlah muktamad (pos_pay_order).
-const disc = { on: false, type: 'rm' };
+const disc = { on: false, type: 'rm', preset: null };   // preset = nombor butang diskaun tetap yang sedang dipakai (Fasa 35)
+
+// Butang diskaun tetap (Fasa 35): senarai ditetapkan owner/admin di BizProfit → POS (kaunter) → Discount buttons.
+// Bentuk disahkan semula di sini (database pun menyemak); yang tak sah dibuang senyap. Dalam snapshot offline (st.settings).
+function discountPresets() {
+  const list = st.settings?.discount_presets;
+  if (!Array.isArray(list)) return [];
+  return list.filter(p => p && typeof p.name === 'string' && p.name.trim() && (p.type === 'rm' || p.type === 'peratus')
+    && Number(p.value) > 0 && (p.type === 'rm' || Number(p.value) <= 100)).slice(0, 10);
+}
+const presetAmount = p => p.type === 'rm' ? rm(Number(p.value)) : `${Number(p.value)}%`;
+function paintPresets() {
+  const list = st.hasDiscount ? discountPresets() : [];
+  $('discPresets').hidden = !list.length;
+  $('discPresets').innerHTML = list.map((p, i) => `<button type="button" data-preset="${i}">${esc(p.name.trim())} · −${esc(presetAmount(p))}</button>`).join('');
+}
+// Buang diskaun (butang "Remove discount" atau tekan semula butang tetap yang sedang aktif).
+function clearDiscount() {
+  Object.assign(disc, { on: false, type: 'rm', preset: null });
+  $('discValue').value = ''; $('discReason').value = '';
+  $('discForm').hidden = true;
+  // Duit diterima yang dah ditaip untuk jumlah lama tak lagi sesuai: kosongkan supaya kasir taip semula.
+  $('cashIn').value = '';
+  paintPay();
+}
+
 $('payBtn').onclick = () => {
   if (!activeLines().length) return;
   if (st.offline && !st.hasOfflinePay) { toast(t('Selling offline needs the latest database update. Connect to the internet.'), 'error'); return; }
   payMethod = st.methods[0] || null;
-  Object.assign(disc, { on: false, type: 'rm' });
+  Object.assign(disc, { on: false, type: 'rm', preset: null });
   $('discValue').value = ''; $('discReason').value = '';
   $('discBox').hidden = !st.hasDiscount;
   $('discForm').hidden = true; $('discToggle').hidden = false;
+  paintPresets();
   $('payMethods').innerHTML = st.methods.map(m => `<button type="button" data-method="${esc(m)}">${esc(m)}</button>`).join('');
   $('cashIn').value = '';
   paintPay();
@@ -642,6 +668,7 @@ function paintPay() {
   $('discToggle').hidden = disc.on;
   $('discValueLabel').textContent = disc.type === 'rm' ? t('Discount (RM)') : t('Discount (%)');
   document.querySelectorAll('[data-dtype]').forEach(b => { b.classList.toggle('on', b.dataset.dtype === disc.type); b.setAttribute('aria-selected', b.dataset.dtype === disc.type); });
+  document.querySelectorAll('[data-preset]').forEach(b => { const on = disc.on && disc.preset === Number(b.dataset.preset); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   $('discSum').innerHTML = disc.on
     ? `<div><span>${t('Subtotal')}</span><b>${rm(sub / 100)}</b></div><div><span>${t('Discount')}</span><b class="neg">−${rm(dc.sen / 100)}</b></div>${dc.msg ? `<div class="bad">${esc(dc.msg)}</div>` : ''}`
     : '';
@@ -660,21 +687,27 @@ $('payMethods').addEventListener('click', e => { const b = e.target.closest('[da
 $('quickCash').addEventListener('click', e => { const b = e.target.closest('[data-cash]'); if (b) { $('cashIn').value = (Number(b.dataset.cash) / 100).toFixed(2); paintPay(); } });
 $('cashIn').addEventListener('input', paintPay);
 $('discToggle').onclick = () => { disc.on = true; $('discForm').hidden = false; paintPay(); $('discValue').focus(); };
-$('discRemove').onclick = () => {
-  Object.assign(disc, { on: false, type: 'rm' });
-  $('discValue').value = ''; $('discReason').value = '';
-  $('discForm').hidden = true;
-  // Duit diterima yang dah ditaip untuk jumlah lama tak lagi sesuai: kosongkan supaya kasir taip semula.
-  $('cashIn').value = '';
+$('discRemove').onclick = clearDiscount;
+// Tekan butang tetap: isi jenis + nilai + sebab (nama butang) sekali gus. Tekan semula = buang. Kasir masih boleh ubah borang selepas itu.
+$('discPresets').addEventListener('click', e => {
+  const b = e.target.closest('[data-preset]');
+  if (!b) return;
+  const i = Number(b.dataset.preset), p = discountPresets()[i];
+  if (!p) return;
+  if (disc.on && disc.preset === i) { clearDiscount(); return; }
+  Object.assign(disc, { on: true, type: p.type, preset: i });
+  $('discValue').value = String(Number(p.value)); $('discReason').value = p.name.trim().slice(0, 100);
+  $('discForm').hidden = false; $('cashIn').value = '';
   paintPay();
-};
+});
 $('discType').addEventListener('click', e => {
   const b = e.target.closest('[data-dtype]');
   if (!b || b.dataset.dtype === disc.type) return;
-  disc.type = b.dataset.dtype; $('discValue').value = ''; paintPay();
+  disc.type = b.dataset.dtype; disc.preset = null; $('discValue').value = ''; paintPay();
 });
-$('discValue').addEventListener('input', () => { $('cashIn').value = ''; paintPay(); });
-$('discReason').addEventListener('input', paintPay);
+// Ubah nilai/sebab dengan tangan = bukan lagi butang tetap itu (butang tak lagi dipapar aktif).
+$('discValue').addEventListener('input', () => { disc.preset = null; $('cashIn').value = ''; paintPay(); });
+$('discReason').addEventListener('input', () => { disc.preset = null; paintPay(); });
 
 $('payConfirm').onclick = async () => {
   $('payConfirm').disabled = true;

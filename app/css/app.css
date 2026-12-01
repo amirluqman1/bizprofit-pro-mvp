@@ -949,6 +949,10 @@ a.h-tile:active { transform: scale(.99); }
 
 /* ---------- POS (back office) ---------- */
 .pm-cat { margin: 10px 2px 2px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+/* Butang diskaun tetap (Fasa 35): nama | RM/% | jumlah | buang */
+.dp-row { display: grid; grid-template-columns: minmax(0, 1fr) 76px 92px 40px; gap: 6px; align-items: center; }
+.dp-row .icon-btn { width: 40px; height: 40px; }
+@media (max-width: 480px) { .dp-row { grid-template-columns: 76px minmax(0, 1fr) 40px; } .dp-row > :first-child { grid-column: 1 / -1; } }   /* phone: nama satu baris penuh */
 .pm-row { display: flex; align-items: center; gap: 10px; }
 .pm-row .pm-main { flex: 1; min-width: 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; padding: 0; cursor: pointer; }
 .pm-row .pm-main span { display: grid; }

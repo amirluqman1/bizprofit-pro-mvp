@@ -37,11 +37,41 @@ export default {
 };
 
 // ---------- Tetapan ----------
+// Butang diskaun tetap (Fasa 35): senarai {name, type: 'rm' | 'peratus', value}, maks 10. value disimpan sebagai teks semasa disunting.
+const MAX_PRESETS = 10;
+let presets = [];
+const presetRows = () => presets.map((p, i) => `<div class="dp-row">
+    <div class="field"><input class="dp-name" data-i="${i}" maxlength="40" value="${esc(p.name)}" placeholder="${t('e.g. Student')}" aria-label="${t('Name')}"></div>
+    <div class="field"><select class="dp-type" data-i="${i}" aria-label="${t('Type')}"><option value="rm" ${p.type === 'rm' ? 'selected' : ''}>RM</option><option value="peratus" ${p.type === 'peratus' ? 'selected' : ''}>%</option></select></div>
+    <div class="field"><input class="dp-val" data-i="${i}" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(String(p.value))}" placeholder="2" aria-label="${t('Amount')}"></div>
+    <button type="button" class="icon-btn dp-del" data-i="${i}" aria-label="${t('Remove')}">✕</button>
+  </div>`).join('');
+function paintPresets() {
+  $('psPresets').innerHTML = presetRows();
+  $('psPresetAdd').hidden = presets.length >= MAX_PRESETS;
+}
+// Semak senarai sebelum simpan: baris kosong dibuang, baris separuh siap ditolak. null = ada ralat (toast sudah dipapar).
+function collectPresets() {
+  const out = [];
+  for (const p of presets) {
+    const name = p.name.trim(), blank = String(p.value).trim() === '';
+    if (!name && blank) continue;
+    const value = Math.round(Number(p.value) * 100) / 100;
+    if (!name || blank || !(value > 0) || (p.type === 'peratus' && value > 100)) { toast(t('Each discount button needs a name and an amount above 0 (percent: up to 100).'), 'error'); return null; }
+    out.push({ name, type: p.type, value });
+  }
+  return out;
+}
+
 async function loadSettings() {
   const box = $('posSet');
-  const { data, error } = await sb.from('pos_settings').select('*').eq('outlet_id', outletId).maybeSingle();
+  const [{ data, error }, probe] = await Promise.all([
+    sb.from('pos_settings').select('*').eq('outlet_id', outletId).maybeSingle(),
+    sb.from('pos_settings').select('discount_presets').limit(1)]);   // lajur Fasa 35 belum wujud = bahagian butang disembunyi
   if (error) { box.innerHTML = `<div class="empty">${t('Could not load POS settings. Has the POS database update (Fasa 19) been applied?')}</div>`; return; }
   const s = data || {};
+  const hasPresets = !probe.error;
+  presets = hasPresets && Array.isArray(s.discount_presets) ? s.discount_presets.map(p => ({ name: String(p.name ?? ''), type: p.type === 'peratus' ? 'peratus' : 'rm', value: p.value ?? '' })) : [];
   const chk = (id, on, label, hint) => `<label class="check"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}> <span>${label}<br><small>${hint}</small></span></label>`;
   box.innerHTML = `
     <h2 class="section-title">${t('POS settings')} · ${esc(outletName(outletId))}</h2>
@@ -50,16 +80,32 @@ async function loadSettings() {
     ${chk('psKitchen', s.kitchen_slip, t('Kitchen slip'), t('Print a second slip (items and notes, no prices) for the kitchen.'))}
     <label class="field">${t('Receipt header')} <small>${t('optional, e.g. address or phone')}</small><textarea id="psHead" rows="2" maxlength="300">${esc(s.receipt_header || '')}</textarea></label>
     <label class="field">${t('Receipt footer')} <small>${t('optional')}</small><textarea id="psFoot" rows="2" maxlength="300" placeholder="${t('e.g. Thank you, come again!')}">${esc(s.receipt_footer || '')}</textarea></label>
+    ${hasPresets ? `<div class="stack">
+      <h3 class="pm-cat">${t('Discount buttons')}</h3>
+      <p class="note">${t('Shown on the payment screen. One tap fills in the discount and its reason, so cashiers do not need to type. Example: Student, RM 2.')}</p>
+      <div id="psPresets" class="stack"></div>
+      <button type="button" class="btn white" id="psPresetAdd">${t('+ Add discount button')}</button>
+    </div>` : ''}
     <button class="btn primary" id="psSave" type="button">${t('Save settings')}</button>`;
+  if (hasPresets) {
+    paintPresets();
+    $('psPresetAdd').onclick = () => { if (presets.length < MAX_PRESETS) { presets.push({ name: '', type: 'rm', value: '' }); paintPresets(); $('psPresets').querySelector('.dp-row:last-child .dp-name').focus(); } };
+    const box2 = $('psPresets');
+    box2.addEventListener('input', e => { const i = Number(e.target.dataset.i); if (!presets[i]) return; if (e.target.classList.contains('dp-name')) presets[i].name = e.target.value; if (e.target.classList.contains('dp-val')) presets[i].value = e.target.value; });
+    box2.addEventListener('change', e => { const i = Number(e.target.dataset.i); if (presets[i] && e.target.classList.contains('dp-type')) presets[i].type = e.target.value; });
+    box2.addEventListener('click', e => { const b = e.target.closest('.dp-del'); if (b) { presets.splice(Number(b.dataset.i), 1); paintPresets(); } });
+  }
   $('psSave').onclick = async () => {
     const row = {
       outlet_id: outletId, order_numbers: $('psNo').checked, table_numbers: $('psTable').checked, kitchen_slip: $('psKitchen').checked,
       receipt_header: $('psHead').value.trim() || null, receipt_footer: $('psFoot').value.trim() || null, updated_at: new Date().toISOString()
     };
+    if (hasPresets) { const list = collectPresets(); if (!list) return; row.discount_presets = list; }
     $('psSave').disabled = true;
     const { error: e } = await sb.from('pos_settings').upsert(row, { onConflict: 'outlet_id' });
     $('psSave').disabled = false;
     if (e) { toast(t('Save failed: ') + e.message, 'error'); return; }
+    if (hasPresets) { presets = row.discount_presets.map(p => ({ ...p })); paintPresets(); }   // papar versi yang dibersihkan (baris kosong dibuang)
     toast(t('POS settings saved.'));
   };
 }
