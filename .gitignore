@@ -1,0 +1,5 @@
+
+# Kunci tandatangan APK: JANGAN commit (lihat android/build.js)
+*.jks
+*.keystore
+android/keys/

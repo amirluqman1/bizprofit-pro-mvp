@@ -1,0 +1,16 @@
+{
+  "packageId": "com.bizprofitpro.pos",
+  "launcherName": "BizProfit POS",
+  "name": "BizProfit POS",
+  "host": "amirluqman1.github.io",
+  "basePath": "/bizprofit-pro-mvp",
+  "startPath": "/pos/",
+  "manifestPath": "/pos/manifest.webmanifest",
+  "iconPath": "/app/icons/icon-512.png",
+  "maskableIconPath": "/app/icons/maskable-512.png",
+  "themeColor": "#1F2A37",
+  "backgroundColor": "#F7F5F0",
+  "orientation": "default",
+  "versionCode": 1,
+  "versionName": "1.0.0"
+}

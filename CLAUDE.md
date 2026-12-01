@@ -45,6 +45,7 @@ harga lama masih boleh dibaca. Pengecualian: transaksi untuk Free terhad kepada 
 - `supabase/migrations/`: `YYYYMMDD_faseN_nama.sql`. `supabase/tests/`: `YYYYMMDD_faseN_ujian.sql`.
 - `pos/`: app POS kaunter (tablet). Import modul dari `../../app/js/`; teks juga guna `t()` + `i18n-ms.js`.
   Resit ESC/POS ASCII sahaja, 32 aksara sebaris (`pos/js/printer.js`). `pos/uji-printer.html` = halaman ujian printer.
+- `android/`: bina APK (TWA, `@bubblewrap/core`) untuk BizProfit (`com.bizprofitpro.app`) dan POS (`com.bizprofitpro.pos`); config + `build.js` + README. Kunci `.jks` TIDAK dalam repo.
 - `design/`: konsep reka bentuk sahaja, bukan sebahagian app. `docs/`: pelan kerja (cth. `POS_PELAN.md`).
 - `index.html` & `inventory-emerald-v1.html` di root hanya melencong ke `app/`.
 
@@ -285,6 +286,10 @@ Dikemas kini 30 Nov 2026. Fasa 29, 30, 31 aktif di production; Fasa 32 (diskaun 
   (`pushLayer`/`dropLayer`): troli phone (<=820px) dan tab selain Order masing-masing satu lapisan; Back menutupnya dulu. `<dialog>` TIDAK dimasukkan (Chrome Android 120+ tutup sendiri;
   belum disahkan di tablet pengguna). Troli phone dulu `top: 64px` sedangkan bar atas lebih tinggi (chip dilipat), jadi chip Shift/Edit menu masih boleh ditekan di belakang troli; kini `inset: 0`.
   Ujian F–I dalam `tests/pos-pay-logout.test.js` (gagal pada kod lama). Lapisan baharu (cth. panel skrin penuh): guna `pushLayer`/`dropLayer`, jangan tolak sejarah sendiri.
+- **APK Android (1 Dis, keputusan pengguna: domain sendiri, DUA APK, pasang terus dulu, Play Store kemudian)**: TWA (bukan Capacitor: Web Bluetooth printer hanya dalam Chrome). `android/build.js` + `bizprofit.json`/`pos.json`,
+  panduan penuh `android/README.md`. APK v1.0.0 (versionCode 1) dibina 1 Dis menunjuk `amirluqman1.github.io/bizprofit-pro-mvp/` (bar URL kecil sebab domain belum disahkan), minSdk 24, target 36. Satu kunci untuk kedua-dua,
+  alias `bizprofit`, SHA-256 `B4:1D:C9:...:84:04`; fail kunci + kata laluan dihantar kepada pengguna, juga di `/var/tmp/twa/keys/` sandbox (hilang bila container ditutup). Sandbox perlukan host `dl.google.com` (sudah dibenarkan).
+  Seterusnya: pengguna beli domain → `.nojekyll` + `.well-known/assetlinks.json`, Pages custom domain, Supabase URL, bina semula v1.0.1 (lihat README). Belum diuji di peranti sebenar (printer BLE dalam TWA perlu disahkan).
 - **Menu dikemas (28 Nov)**: kad akaun satu baris, Outlet & Akaun pengguna boleh dilipat, tajuk kumpulan Business/Tools/Settings.
 
 ### Perlu disahkan pengguna (belum diuji dengan login sebenar)

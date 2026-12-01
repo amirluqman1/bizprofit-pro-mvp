@@ -1,0 +1,16 @@
+{
+  "packageId": "com.bizprofitpro.app",
+  "launcherName": "BizProfit",
+  "name": "BizProfit Pro",
+  "host": "amirluqman1.github.io",
+  "basePath": "/bizprofit-pro-mvp",
+  "startPath": "/app/",
+  "manifestPath": "/app/manifest.webmanifest",
+  "iconPath": "/app/icons/icon-512.png",
+  "maskableIconPath": "/app/icons/maskable-512.png",
+  "themeColor": "#0F172A",
+  "backgroundColor": "#0F172A",
+  "orientation": "default",
+  "versionCode": 1,
+  "versionName": "1.0.0"
+}
