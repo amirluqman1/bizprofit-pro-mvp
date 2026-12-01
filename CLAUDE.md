@@ -2,7 +2,7 @@
 
 Sistem pengurusan F&B berbilang outlet (kewangan, stok, pekerja, gaji). PWA vanilla
 HTML/CSS/JS + Supabase. SaaS: setiap syarikat (`business_id`) terasing sepenuhnya.
-Live: https://amirluqman1.github.io/bizprofit-pro-mvp/ (GitHub Pages dari `main`).
+Live: https://amirluqman1.github.io/bizprofit-pro-mvp/ (GitHub Pages dari `main`). **Jenama akan ditukar (nama + domain `.app`), lihat "SAMBUNG DI SINI".**
 
 ## Peraturan wajib
 - **Repo ini PUBLIC.** Jangan sesekali commit `service_role` key, kata laluan, token,
@@ -337,7 +337,31 @@ antara fasa; tanya soalan "Perlu ditanya" di awal setiap fasa). Item POS di bawa
 - Fasa 14 (off day, elaun/potongan tetap, advance ansuran): draf lama, belum di repo; nombor fasa seterusnya 35.
 
 ### Nota kerja untuk sesi baru
-**SAMBUNG DI SINI (kemas kini 1 Dis petang):** Fasa 33 SUDAH aktif di production (disahkan: `pos_offline_ready` + `pos_pay_order_offline` wujud) dan bayar offline terbukti jalan di phone pengguna. Fasa 34 JUGA sudah aktif (disahkan). Tinggal pengguna tutup satu shift sebenar (tunai + QR) lalu semak Rekod: dua baris sahaja; cuba batal satu order dari Today (baris berkurang, bukan hilang). Senarai di bawah ialah nota lama sebelum itu:
+**SAMBUNG DI SINI (akhir sesi 1 Dis malam, sesi dihentikan kerana panjang):**
+A. **TUKAR JENAMA (keputusan pengguna: nama "BizProfit Pro" mesti DITUKAR, mahu bunyi PROFESIONAL + domain `.app`)**. Sebab: `bizprofitpro.com` milik syarikat lain
+   yang aktif (perunding "exit strategy" bisnes kecil, luar negara, logo "biz profit PRO"). Pengguna TOLAK nama santai (Untungla/Larisla). Senarai pendek (semakan RDAP 1 Dis,
+   `.app` KOSONG + carian web tiada produk sama): **Hidang** (`hidang.app`, cadangan Claude; `hidangpro.app` juga kosong), **OutletDesk** (`outletdesk.app`), **Dulang** (`dulang.app`),
+   TillDesk (`tilldesk.app`). ELAK nama "Kedai..." (KedaiPOS, Kedai.ai wujud) dan "Kira..." (Kira, MesinKira wujud). Banyak nama pendek `.app` sudah diambil (neraca, marjin, kaunter, mizan, margo...).
+   **Menunggu pengguna pilih nama + beli domain `.app` di Cloudflare** (akaun Cloudflare; ±USD14/tahun; sahkan email pendaftar dalam 15 hari) + semak MyIPO. Satu domain cukup untuk dua APK.
+   Selepas beli: (1) tukar jenama yang NAMPAK pengguna sahaja: tajuk/`<title>`, i18n EN+BM, manifest (`name`/`short_name`), resit POS, PDF slip gaji/P&L, README, `android/*.json`
+   (`launcherName`, `name`, `packageId` cth. `app.hidang.app`/`app.hidang.pos` boleh ditukar SEKARANG kerana APK belum diterbitkan); KEKALKAN nama dalaman (repo, kunci `bp.*`
+   localStorage, cache `bizprofit-*`, `sb-...` sesi) supaya log masuk/data offline tak hilang; naikkan cache `app/sw.js` + `pos/sw.js`. (2) domain: app di **akar domain .app** (cth.
+   `https://hidang.app/app/` dan `/pos/`) ATAU subdomain `app.` (tanya pengguna); GitHub Pages custom domain + DNS di Cloudflare (CNAME ke `amirluqman1.github.io`, **DNS only/awan kelabu**;
+   untuk akar domain guna rekod A/AAAA GitHub Pages), "Enforce HTTPS"; tambah `.nojekyll` + `.well-known/assetlinks.json` (kandungan dari `node android/build.js`); Supabase Auth Site URL +
+   Redirect URLs = domain baru; sebelum tukar: tablet POS tiada "belum dihantar"; semua log masuk semula. (3) bina APK v1.0.1 (versionCode 2) host baru, `basePath` "" (lihat `android/README.md`).
+B. **APK**: v1.0.0 dua APK dibina & dihantar 1 Dis (`com.bizprofitpro.app` / `.pos`, host lama, bar URL kecil). Kunci `.jks` + kata laluan DIHANTAR kepada pengguna (fail RAHSIA); salinan
+   `/var/tmp/twa/keys/` hilang bila container ditutup → minta pengguna beri semula fail kunci bila perlu bina (jangan commit). SDK di `/var/tmp/android/sdk`, bubblewrap di `/var/tmp/twa`
+   (hilang juga: pasang semula ikut `android/README.md`; host `dl.google.com`, `rdap.verisign.com`, `pubapi.registry.google` sudah dibenarkan dalam persekitaran "AdminFlow & BizProfit").
+   Belum diuji di peranti: printer Bluetooth dalam APK (TWA), offline dalam APK.
+C. **Selesai hari ini (1 Dis)**: Fasa 33 & 34 aktif dan disahkan di production; Fasa 34 terbukti di Rekod pengguna (shift 17:35-17:36: baris Cash RM15 + DuitNow QR RM8 = betul, satu
+   baris setiap kaedah; pengguna sangka patut satu baris, sudah dijelaskan; kalau mahu SATU baris sahaja = migration baru, tunggu pengguna minta). POS: buang nota oren "Disimpan dalam tablet"
+   dari dialog Dibayar; tajuk "Bill HH:MM" di Today guna `paid_at`; kiraan jumlah tablet dipindah ke `pos/js/calc.js` + ujian rawak 1500 bil vs DB (0 beza) + ujian UI diskaun.
+   Harness DB tempatan: kalau container baru, server Postgres mati → `su postgres -c "/usr/lib/postgresql/16/bin/pg_ctl -D /var/tmp/pgharness -o '-p 54334 -k /var/tmp -c listen_addresses=' -l /var/tmp/pgharness.log -w start"`
+   (atau padam `/var/tmp/pgharness` dan `run.sh` bina semula).
+D. **Ditangguh (pengguna)**: tutorial dalam app dengan MASKOT (Mimi kucing bertanya + Blizy ikon menerangkan; aset dalam repo private `amirluqman1/Tiktok-video-factory`
+   `motion/mascots.js` (SVG, 30 pose) + `motion/brands/bizprofit/`; suara ElevenLabs Aisyah `qAJVXEQ6QgjOQ25KuoU8` / Ashraf `NHFTLozDZneDWyQjRGAO`; cadangan: tour hidup dalam app,
+   bukan video MP4). Buat SELEPAS jenama baru + APK siap (maskot Blizy = ikon BizProfit, mungkin perlu ikut jenama baru). Ujian offline di kedai dengan printer masih belum.
+Nota lama sebelum ini:
 1. (SELESAI, Fasa 33 aktif) ~~Tindakan pengguna menunggu: jalankan migration Fasa 33~~ (`supabase/migrations/20261201_fasa33_bayar_offline_pos.sql`) di Supabase SQL Editor. Semak dengan
    `select proname from pg_proc where pronamespace='public'::regnamespace and proname in ('pos_offline_ready','pos_pay_order_offline');` (patut 2 baris). **Jangan apply sendiri.**
    Sebelum pengguna bagitahu "dah", semak dulu dengan select di atas: mungkin sudah dijalankan.
