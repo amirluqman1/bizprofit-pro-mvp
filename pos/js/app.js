@@ -882,7 +882,7 @@ async function itemsOf(ids) {
   return data || [];
 }
 const timeOf = iso => new Date(iso).toLocaleTimeString(locale(), { timeZone: 'Asia/Kuala_Lumpur', hour: '2-digit', minute: '2-digit' });
-const orderTitle = o => [o.order_no ? '#' + o.order_no : '', o.table_no ? `${t('Table')} ${o.table_no}` : '', o.label || '', o.order_type === 'bungkus' ? t('Takeaway') : ''].filter(Boolean).join(' · ') || t('Bill {x}', { x: timeOf(o.created_at) });
+const orderTitle = o => [o.order_no ? '#' + o.order_no : '', o.table_no ? `${t('Table')} ${o.table_no}` : '', o.label || '', o.order_type === 'bungkus' ? t('Takeaway') : ''].filter(Boolean).join(' · ') || t('Bill {x}', { x: timeOf(o.paid_at || o.created_at) });   // bil dibayar offline: created_at = masa dihantar, paid_at = masa bayar sebenar
 
 // Troli dari bil di pelayan (order + item).
 function cartFromServer(o, items) {
