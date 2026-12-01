@@ -2,7 +2,7 @@
 // Fail app: ambil versi TERBARU dari internet dahulu (elak masalah cache lama);
 // jika tiada internet, guna salinan tersimpan supaya app masih boleh dibuka.
 // Data Supabase tidak disimpan di sini: ia sentiasa perlukan internet.
-const CACHE = 'bizprofit-app-v66';
+const CACHE = 'bizprofit-app-v67';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/main.js', './js/pwa.js', './js/ui.js', './js/session.js', './js/router.js', './js/format.js', './js/receipt.js',
@@ -24,7 +24,8 @@ self.addEventListener('install', event => {
 
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
-    for (const key of await caches.keys()) if (key !== CACHE) await caches.delete(key);
+    // Cache dikongsi satu origin dengan POS (bizprofit-pos-*): padam versi app lama SAHAJA, jangan sentuh cache lain.
+    for (const key of await caches.keys()) if (key.startsWith('bizprofit-app-') && key !== CACHE) await caches.delete(key);
     await self.clients.claim();
   })());
 });
