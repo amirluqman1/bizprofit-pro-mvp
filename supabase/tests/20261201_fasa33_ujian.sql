@@ -2,7 +2,7 @@
 -- Syarikat A: owner, admin outlet 1, admin outlet 2, staff outlet 1. Syarikat B: owner.
 -- Memerlukan Fasa 30 (Rekod selepas tutup shift) dan Fasa 32 (diskaun).
 do $$
-declare res text := ''; gagal int := 0; n int; num numeric; j jsonb; s text; d date;
+declare res text := ''; gagal int := 0; n int; num numeric; num2 numeric; j jsonb; s text; d date;
   uO uuid := gen_random_uuid(); uAd uuid := gen_random_uuid(); uAd2 uuid := gen_random_uuid(); uS uuid := gen_random_uuid(); uB uuid := gen_random_uuid();
   bizA uuid; bizB uuid; out1 uuid; out2 uuid; outB uuid; mTeh uuid; mNasi uuid; sh uuid;
   o1 uuid := gen_random_uuid(); o2 uuid := gen_random_uuid(); o3 uuid := gen_random_uuid(); o4 uuid := gen_random_uuid(); o5 uuid := gen_random_uuid();
@@ -158,8 +158,11 @@ begin
     select count(*) into n from public.transactions where business_id = bizA and category = 'Jualan POS' and transaction_date = d and amount = 8;
     res := res || format(E'Rekod: jualan RM8 dibayar 47 jam lalu masuk tarikh %s: %s transaksi (jangka 1)\n', d, n); if n <> 1 then gagal := gagal + 1; end if;
     d := (t90 at time zone 'Asia/Kuala_Lumpur')::date;
-    select count(*) into n from public.transactions where business_id = bizA and category = 'Jualan POS' and transaction_date = d and amount = 13;
-    res := res || format(E'Rekod: jualan RM13 dibayar 90 minit lalu masuk tarikh %s: %s transaksi (jangka 1)\n', d, n); if n <> 1 then gagal := gagal + 1; end if;
+    -- Fasa 34: baris digabung ikut hari + kaedah, jadi bandingkan jumlah Rekod dengan jumlah order dibayar pada tarikh itu
+    select coalesce(sum(amount), 0) into num from public.transactions where business_id = bizA and category = 'Jualan POS' and transaction_date = d;
+    select coalesce(sum(total), 0) into num2 from public.pos_orders where shift_id = sh and status = 'dibayar' and (paid_at at time zone 'Asia/Kuala_Lumpur')::date = d;
+    res := res || format(E'Rekod: jumlah jualan tarikh %s = jumlah order dibayar tarikh itu: RM %s lawan RM %s (jangka sama, > 13)\n', d, num, num2);
+    if num <> num2 or num < 13 then gagal := gagal + 1; end if;
     select count(*) into n from public.pos_orders where business_id = bizA and status = 'dibayar' and shift_id = sh;
     res := res || format(E'Semua jualan masuk shift yang sama: %s bil dibayar (jangka 6: o1, o3, o4, o6, o8 offline + o9 dalam talian)\n', n); if n <> 6 then gagal := gagal + 1; end if;
 

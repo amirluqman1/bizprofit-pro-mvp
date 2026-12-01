@@ -104,8 +104,9 @@ begin
     select count(*), coalesce(sum(amount), 0) into n, num from public.transactions where business_id = bizA and category = 'Jualan POS' and type = 'In';
     res := res || format(E'Jualan POS dalam Rekod: %s baris, RM %s (jangka 2 baris: o1 bersih 13.00 + o2 16.00 = 29.00; o4 batal & o5 penuh refund tiada)\n', n, num);
     if n <> 2 or num <> 29 then gagal := gagal + 1; end if;
-    select count(*) into n from public.transactions where business_id = bizA and category = 'Jualan POS' and amount = 13 and description like '%lepas refund RM 2.50%';
-    res := res || format(E'Order o1 bersih RM 13 dengan nota refund: %s (jangka 1)\n', n); if n <> 1 then gagal := gagal + 1; end if;
+    -- Fasa 34: baris digabung ikut kaedah bayaran (bukan satu baris setiap order, tiada nota per order)
+    select count(*) into n from public.transactions where business_id = bizA and category = 'Jualan POS' and amount = 13 and payment_method = 'Tunai';
+    res := res || format(E'Baris Tunai RM 13 (o1 bersih lepas refund): %s (jangka 1)\n', n); if n <> 1 then gagal := gagal + 1; end if;
     select count(*) into n from public.transactions where business_id = bizA and category = 'Belanja UJI' and type = 'Out' and amount = 5 and payment_method = 'Tunai' and reference_no like 'SHIFT-%';
     res := res || format(E'Cash out masuk Rekod sebagai belanja tunai: %s (jangka 1)\n', n); if n <> 1 then gagal := gagal + 1; end if;
     select count(*) into n from public.transactions where business_id = bizA;
@@ -186,7 +187,7 @@ begin
       res := res || E'Tutup paksa shift yang sudah ditutup: DITERIMA (SALAH)\n'; gagal := gagal + 1;
     exception when others then res := res || E'Tutup paksa shift yang sudah ditutup: ditolak (betul)\n'; end;
     reset role;
-    select count(*), coalesce(sum(amount), 0) into n, num from public.transactions where business_id = bizA and reference_no = 'POS-' || left(o7::text, 8) and type = 'In';
+    select count(*), coalesce(sum(amount), 0) into n, num from public.transactions where business_id = bizA and reference_no = 'POS-' || left(sh3::text, 8) and type = 'In';   -- Fasa 34: rujukan = shift
     res := res || format(E'Tutup paksa memasukkan jualan o7: %s baris RM %s (jangka 1, 8.00)\n', n, num); if n <> 1 or num <> 8 then gagal := gagal + 1; end if;
     select count(*) into n from public.transactions where business_id = bizA and type = 'Out' and amount = 3 and category = 'Belanja UJI';
     res := res || format(E'Tutup paksa memasukkan cash out: %s (jangka 1)\n', n); if n <> 1 then gagal := gagal + 1; end if;

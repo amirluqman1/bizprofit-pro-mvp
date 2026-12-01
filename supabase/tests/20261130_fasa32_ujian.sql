@@ -161,14 +161,11 @@ begin
     res := res || format(E'Tutup shift: beza %s (jangka 0)\n', j->>'difference'); if (j->>'difference')::numeric <> 0 then gagal := gagal + 1; end if;
     reset role;
     select count(*), coalesce(sum(amount), 0) into n, num from public.transactions where business_id = bizA and category = 'Jualan POS';
-    res := res || format(E'Jualan POS dalam Rekod: %s baris, RM %s (jangka 3 baris: oA 13.95 + oB 14.00 + oE 2.50 = 30.45; oC, oD penuh refund & oF batal tiada)\n', n, num);
-    if n <> 3 or num <> 30.45 then gagal := gagal + 1; end if;
-    select count(*) into n from public.transactions where business_id = bizA and amount = 13.95 and description like '%Diskaun RM 1.55%';
-    res := res || format(E'oA dalam Rekod RM 13.95 dengan nota "Diskaun RM 1.55": %s (jangka 1)\n', n); if n <> 1 then gagal := gagal + 1; end if;
-    select count(*) into n from public.transactions where business_id = bizA and amount = 14 and description like '%Diskaun RM 2.00%';
-    res := res || format(E'oB dalam Rekod RM 14.00 dengan nota "Diskaun RM 2.00": %s (jangka 1)\n', n); if n <> 1 then gagal := gagal + 1; end if;
-    select count(*) into n from public.transactions where business_id = bizA and amount = 2.5 and description like '%lepas refund RM 2.50%' and description not like '%Diskaun%';
-    res := res || format(E'oE dalam Rekod RM 2.50 tanpa nota diskaun: %s (jangka 1)\n', n); if n <> 1 then gagal := gagal + 1; end if;
+    res := res || format(E'Jualan POS dalam Rekod: %s baris, RM %s (jangka 1 baris Tunai (Fasa 34, digabung): oA 13.95 + oB 14.00 + oE 2.50 = 30.45; oC, oD penuh refund & oF batal tiada)\n', n, num);
+    if n <> 1 or num <> 30.45 then gagal := gagal + 1; end if;
+    -- Fasa 34: nota diskaun per order tiada dalam baris gabungan; butiran diskaun kekal pada pos_orders (diuji di atas)
+    select count(*) into n from public.transactions where business_id = bizA and category = 'Jualan POS' and description like 'Jualan POS · Shift %' and payment_method = 'Tunai';
+    res := res || format(E'Baris gabungan Tunai ber-keterangan shift: %s (jangka 1)\n', n); if n <> 1 then gagal := gagal + 1; end if;
 
     -- ===== Refund SELEPAS tutup (shift baru dibuka): transaksi Out ikut kadar diskaun =====
     perform set_config('request.jwt.claims', json_build_object('sub', uS, 'role', 'authenticated')::text, true);
