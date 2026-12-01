@@ -81,7 +81,7 @@ Ujian Playwright: dalam sandbox, `serviceWorkers: 'block'` untuk ujian biasa (SW
   keluarkan sebagai ralat "HASIL UJIAN" supaya semuanya rollback.
 - Ujian mesti uji pengasingan antara syarikat (`business_id` lain) setiap kali ada table/policy baru.
 - Fasa 14 (off day, elaun/potongan tetap, advance ansuran) ada draf tapi **belum** di repo/database;
-  tunggu bahagian app siap dulu. Nombor fasa seterusnya: 35 (12b, 15–34 sudah digunakan; Fasa 33 = bayar offline, aktif di production 1 Dis; Fasa 34 = satu baris Rekod setiap kaedah bayaran, ditulis & diuji tempatan 1 Dis, BELUM dijalankan di production).
+  tunggu bahagian app siap dulu. Nombor fasa seterusnya: 35 (12b, 15–34 sudah digunakan; Fasa 33 = bayar offline, aktif di production 1 Dis; Fasa 34 = satu baris Rekod setiap kaedah bayaran, aktif di production 1 Dis).
 - Tarikh fail tak ikut susunan nombor fasa (cth. `20261123_fasa15` sebelum `20261124_fasa13`). Fasa 12b,
   15, 16, 17 asalnya dari PR #25 dan dinamakan semula supaya tak bertembung dengan draf Fasa 14.
 - Sejarah migration dalam Supabase tak lengkap (ada yang dijalankan terus di SQL Editor). Untuk tahu
@@ -270,13 +270,12 @@ Dikemas kini 30 Nov 2026. Fasa 29, 30, 31 aktif di production; Fasa 32 (diskaun 
   `bp.pos.snap.*` melalui `pos/js/offline.js`). Tanpa talian: menu + troli jalan, chip "Offline", sambung semula automatik; Bayar, simpan/batal bil, bil terbuka, Today, Summary, edit menu, shift disekat
   (`needOnline()`). **Bahagian B (1 Dis, app siap)**: bil terbuka + bayar tanpa talian disimpan dalam IndexedDB (`pos/js/outbox.js`), dihantar bila talian kembali (`syncOutbox`), resit offline tanpa nombor order, had 24 jam,
   tutup shift/log keluar disekat selagi ada yang belum dihantar, ditolak pelayan = kekal dengan sebab (dialog "Unsent sales": Retry / Send anyway untuk owner/admin). Bayar offline perlukan **migration Fasa 33**
-  (`20261201_fasa33_bayar_offline_pos.sql`: `pos_pay_order_offline` = pembalut `pos_pay_order` + masa bayar sebenar + semakan jumlah; `pos_offline_ready`), diuji tempatan 0 gagal + 8 mutasi; **belum dijalankan di production**
-  (menunggu pengguna). Tanpa migration: simpan bil offline jalan, bayar offline dimatikan (`st.hasOfflinePay`). Ujian: `tests/pos-offline-sale.test.js`. Bahagian C (skrin semak lanjutan, ujian kiraan rawak, ujian di kedai) belum. Nombor fasa seterusnya: 34.
+  (`20261201_fasa33_bayar_offline_pos.sql`: `pos_pay_order_offline` = pembalut `pos_pay_order` + masa bayar sebenar + semakan jumlah; `pos_offline_ready`), diuji tempatan 0 gagal + 8 mutasi; **aktif di production 1 Dis** (disahkan, bayar offline terbukti di phone pengguna). Tanpa migration: simpan bil offline jalan, bayar offline dimatikan (`st.hasOfflinePay`). Ujian: `tests/pos-offline-sale.test.js`. Bahagian C (skrin semak lanjutan, ujian kiraan rawak, ujian di kedai) belum. Nombor fasa seterusnya: 35.
 - **Fasa 34: Rekod = satu baris setiap kaedah bayaran (1 Dis, keputusan pengguna: "1 transaction je, bukan banyak-banyak")**: `20261201_fasa34_satu_rekod_setiap_kaedah.sql`. Bila shift ditutup `pos_post_shift` gabung order dibayar
   jadi SATU transaksi "Jualan POS" bagi setiap (tarikh bayar KL + kaedah bayar) dalam shift (contoh tunai + QR = 2 baris; shift lepas tengah malam = satu baris setiap hari). Keterangan "Jualan POS · Shift 08:34-16:20", rujukan `POS-<8 aksara id shift>`,
   created_by = orang tutup shift; tiada nota per order (diskaun/refund kekal pada `pos_orders`/`pos_refunds`). `pos_orders.transaction_id` kini ramai-ke-satu. `pos_void_order` selepas tutup: kalau transaksi dikongsi, TOLAK jumlah order itu (audit Fasa 9 rekod 'ubah'); order terakhir = padam baris;
   `pos_transactions_guard` benarkan kurangkan jumlah HANYA melalui bendera `bizprofit.pos_batal`. Refund selepas tutup kekal baris Out berasingan. Baris lama (satu order satu transaksi, Fasa 30-33) tak disentuh. Ujian tempatan `supabase/tests/20261201_fasa34_ujian.sql` 0 gagal + 6 mutasi ditangkap;
-  semakan baris Rekod per-order dalam ujian Fasa 30/32/33 dikemas kini (kini 0 gagal). **Belum dijalankan di production (menunggu pengguna).** Tiada perubahan app (teks "ditambah ke Rekod bila shift ditutup" masih betul).
+  semakan baris Rekod per-order dalam ujian Fasa 30/32/33 dikemas kini (kini 0 gagal). **Aktif di production 1 Dis** (dijalankan pengguna; disahkan: `pos_post_shift` ada `group by d, payment_method`, `pos_void_order` ada `v_others`, guard ada pengecualian kurang jumlah, `anon` tiada akses; ujian production DILANGKAU atas keputusan pengguna: "aku percaya"; 3 baris lama kekal). Tiada perubahan app (teks "ditambah ke Rekod bila shift ditutup" masih betul).
 - **Audit POS 1 Dis (keputusan pengguna: terus ke `main`)**: `app/sw.js` dulu padam SEMUA cache selain miliknya, termasuk `bizprofit-pos-*` (cache dikongsi satu origin), jadi
   setiap kali versi app dinaikkan, POS offline rosak senyap. Kini hanya padam `bizprofit-app-*` lama. Bayar: selepas `pos_pay_order` berjaya, kegagalan ambil resit/cetak TIDAK
   lagi dipapar "Payment not completed" (troli dikosongkan dulu; "Print again" ambil resit semula). Cetak: chunk gagal menyambung dari bait terakhir (bukan hantar semula dari awal).
@@ -317,7 +316,7 @@ antara fasa; tanya soalan "Perlu ditanya" di awal setiap fasa). Item POS di bawa
    disarankan); Key In di BizProfit untuk manager ke atas sahaja (buang Key In staff HANYA selepas POS dipakai);
    Pro = maksimum 2 admin seoutlet, lebih perlu pakej lain. Perlu migration (sekarang `plan_limits` Pro = 10 akaun
    staf, kira semua peranan) + kemas kini `plan.js` + README jadual peranan.
-4. **Offline POS** (WAJIB sebelum jual; pelan + keputusan dalam `docs/POS_OFFLINE.md`): A siap; B app siap, **migration Fasa 33 menunggu pengguna jalankan** lalu ujian production (rollback) dan ujian di kedai; C belum.
+4. **Offline POS** (WAJIB sebelum jual; pelan + keputusan dalam `docs/POS_OFFLINE.md`): A siap; B app siap, Fasa 33 aktif; bayar offline terbukti di phone, ujian di kedai (dengan printer) dan C belum.
 5. **Had pakej POS**: pengguna kata tunggu SaaS lengkap. Nota: `menu_items` tambah/ubah dikunci Pro ke atas (Fasa 12).
 6. POS kemudian: caj servis / SST (diskaun siap Fasa 32), skrin dapur (tablet kedua, ganti slip dapur), PIN tukar staf,
    tolak stok automatik ikut `menu_ingredients`, e-Invois (bawah RM3 juta setahun dikecualikan mulai
@@ -330,10 +329,10 @@ antara fasa; tanya soalan "Perlu ditanya" di awal setiap fasa). Item POS di bawa
    - Ujian Fasa 15 belum dijalankan; staging kosong; tiada CI untuk ujian DB.
    - Kod wang bercampur (`cents()` dalam pekerja.js, `sen()` dalam format.js, `Math.round(x*100)` di rekod.js).
    - `pekerja.js` besar (~900 baris): pertimbang pecahkan bahagian gaji.
-- Fasa 14 (off day, elaun/potongan tetap, advance ansuran): draf lama, belum di repo; nombor fasa seterusnya 34.
+- Fasa 14 (off day, elaun/potongan tetap, advance ansuran): draf lama, belum di repo; nombor fasa seterusnya 35.
 
 ### Nota kerja untuk sesi baru
-**SAMBUNG DI SINI (kemas kini 1 Dis petang):** Fasa 33 SUDAH aktif di production (disahkan: `pos_offline_ready` + `pos_pay_order_offline` wujud) dan bayar offline terbukti jalan di phone pengguna. Menunggu pengguna jalankan migration **Fasa 34** (lihat bullet Fasa 34); selepas itu semak (satu `create or replace` x3 + `pos_post_shift`), minta kebenaran untuk ujian production (rollback), dan pengguna tutup satu shift sebenar lalu semak Rekod (satu baris setiap kaedah). Senarai di bawah ialah nota lama sebelum itu:
+**SAMBUNG DI SINI (kemas kini 1 Dis petang):** Fasa 33 SUDAH aktif di production (disahkan: `pos_offline_ready` + `pos_pay_order_offline` wujud) dan bayar offline terbukti jalan di phone pengguna. Fasa 34 JUGA sudah aktif (disahkan). Tinggal pengguna tutup satu shift sebenar (tunai + QR) lalu semak Rekod: dua baris sahaja; cuba batal satu order dari Today (baris berkurang, bukan hilang). Senarai di bawah ialah nota lama sebelum itu:
 1. (SELESAI, Fasa 33 aktif) ~~Tindakan pengguna menunggu: jalankan migration Fasa 33~~ (`supabase/migrations/20261201_fasa33_bayar_offline_pos.sql`) di Supabase SQL Editor. Semak dengan
    `select proname from pg_proc where pronamespace='public'::regnamespace and proname in ('pos_offline_ready','pos_pay_order_offline');` (patut 2 baris). **Jangan apply sendiri.**
    Sebelum pengguna bagitahu "dah", semak dulu dengan select di atas: mungkin sudah dijalankan.
