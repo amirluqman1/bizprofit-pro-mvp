@@ -50,14 +50,18 @@ export async function reconnect() {
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 export async function print(bytes) {
   if (!status().connected && !(await reconnect())) throw new Error('NOT_CONNECTED');
+  let sent = 0;   // bait yang SUDAH sampai ke printer (chunk yang gagal tak dikira)
   const send = async size => {
-    for (let i = 0; i < bytes.length; i += size) {
-      const part = bytes.slice(i, i + size);
+    while (sent < bytes.length) {
+      const part = bytes.slice(sent, sent + size);
       if (channel.properties.writeWithoutResponse) await channel.writeValueWithoutResponse(part);
       else await channel.writeValueWithResponse(part);
+      sent += part.length;
       await sleep(20);
     }
   };
+  // Gagal dengan chunk 100: sambung dari bait terakhir yang berjaya dengan chunk 20. JANGAN hantar semula dari awal,
+  // kalau tak resit tercetak dua kali (dan laci duit dibuka dua kali).
   try { await send(100); } catch { await send(20); }
 }
 
