@@ -8,6 +8,7 @@ import { rm, todayKL, dateShort, dateLong } from '../format.js';
 import { isPro, proTag, freeHistoryStart } from '../plan.js';
 import { bindPicker, pickerButtons, uploadReceipt, discardReceipt, viewReceipt, receiptBtn } from '../receipt.js';
 import { t, locale } from '../i18n.js';
+import { searchFilters, cleanTerm } from '../search.js';
 
 const PAGE_SIZE = 30;
 const BASE_COLS = 'id,transaction_date,type,category,amount,description,payment_method,reference_no,outlet_id,created_at';
@@ -326,6 +327,11 @@ async function renderHistory(box) {
     ${session.role === 'staff' ? '<p class="note-line">' + icon('lock') + t('You only see transactions you entered today.') + '</p>'
       : isPro() ? '' : `<p class="note-line">${icon('lock')}<span>${t('Free plan shows last month and this month (from {d}). Older records are kept.', { d: esc(dateShort(freeHistoryStart())) })} <a href="#/pakej">${t('Upgrade to see all')}</a></span></p>`}
     <section class="card stack filter-bar" aria-label="${t('Sort and filter transactions')}">
+      <div class="search-box">${icon('search')}
+        <input id="fSearch" type="search" maxlength="60" autocomplete="off" enterkeyhint="search"
+          placeholder="${t('Search description, category, amount…')}" aria-label="${t('Search transactions')}">
+        <button type="button" class="search-clear" id="fSearchClear" aria-label="${t('Clear search')}" hidden>✕</button>
+      </div>
       <div class="seg" role="radiogroup" aria-label="${t('Transaction type')}">
         <label class="seg-opt"><input type="radio" name="fType" value="" checked>${t('All')}</label>
         <label class="seg-opt in"><input type="radio" name="fType" value="In">${icon('plus-box')}${t('In')}</label>
@@ -349,6 +355,7 @@ async function renderHistory(box) {
     const run = ++runId;
     const type = document.querySelector('input[name="fType"]:checked').value;
     const cat = $('fCat').value;
+    const term = cleanTerm($('fSearch').value);
     const sort = SORTS[Number($('fSort').value)] || SORTS[0];
     let q = sb.from('transactions')
       .select(txCols(), { count: offset ? undefined : 'exact' });
@@ -358,6 +365,7 @@ async function renderHistory(box) {
     if (!isPro()) q = q.gte('transaction_date', freeHistoryStart());   // Percuma: bulan lepas + bulan ini
     if (type) q = q.eq('type', type);
     if (cat) q = q.eq('category', cat);
+    searchFilters(term).forEach(f => { q = q.or(f); });   // carian: setiap perkataan mesti padan satu lajur
     const { data, error, count } = await q;
     if (run !== runId) return;   // tapisan dah berubah semasa menunggu
     if (error && missingReceiptCol(error)) return more();
@@ -366,12 +374,13 @@ async function renderHistory(box) {
     $('txList').insertAdjacentHTML('beforeend', data.map(rowHTML).join(''));
     offset += data.length;
     if (count != null) {
-      const filtered = type || cat;
+      const filtered = type || cat || term;
       $('fCount').hidden = !filtered;
       $('fCount').textContent = t('{n} transactions found', { n: count });
     }
     if (!offset) {
-      $('txStatus').textContent = type || cat ? t('No transactions match this filter.') : t('No transactions yet.');
+      $('txStatus').textContent = term ? t('No transactions match your search.')
+        : type || cat ? t('No transactions match this filter.') : t('No transactions yet.');
       return;
     }
     $('txStatus').hidden = true;
@@ -393,6 +402,22 @@ async function renderHistory(box) {
   document.querySelectorAll('input[name="fType"]').forEach(r => r.addEventListener('change', () => { fillCats(); reload(); }));
   $('fCat').addEventListener('change', reload);
   $('fSort').addEventListener('change', reload);
+
+  // Carian: tunggu pengguna berhenti menaip sekejap (elak satu query setiap huruf), kemudian muat semula.
+  // Cuma muat semula bila teks (selepas dibersihkan) benar-benar berubah.
+  let searchTimer = 0, lastTerm = '';
+  const applySearch = () => {
+    clearTimeout(searchTimer);
+    const term = cleanTerm($('fSearch').value);
+    if (term === lastTerm) return;
+    lastTerm = term; reload();
+  };
+  $('fSearch').addEventListener('input', () => {
+    $('fSearchClear').hidden = !$('fSearch').value;
+    clearTimeout(searchTimer); searchTimer = setTimeout(applySearch, 350);
+  });
+  $('fSearch').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); applySearch(); $('fSearch').blur(); } });
+  $('fSearchClear').addEventListener('click', () => { $('fSearch').value = ''; $('fSearchClear').hidden = true; applySearch(); $('fSearch').focus(); });
 
   bindReceiptClicks($('txList'));
   if (session.isAdminUp) {
