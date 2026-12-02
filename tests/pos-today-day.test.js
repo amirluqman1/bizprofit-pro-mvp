@@ -106,6 +106,23 @@ const labels = page => page.$$eval('#viewToday .row .main b', e => e.map(x => x.
     await page.click('[data-day="-1"]'); await page.waitForSelector('[data-day="0"]');
     assert.equal((await page.textContent('[data-day="0"]')).trim(), 'Hari ini');
   }
-  console.log('OK: pos-today-day (A-G)');
+  { // H: phone 375px, baris Today tak melimpah dan semua butang (Print/Refund/Cancel) nampak dalam skrin
+    const { page, errors } = await open(browser);
+    await page.setViewportSize({ width: 375, height: 700 });
+    await page.click('[data-day="-1"]'); await page.waitForSelector('#viewToday .row');
+    const m = await page.evaluate(() => {
+      const v = document.querySelector('#viewToday'), vw = innerWidth;
+      const btns = [...v.querySelectorAll('.row button')].map(b => b.getBoundingClientRect());
+      const row = v.querySelector('.row').getBoundingClientRect();
+      return { over: v.scrollWidth - v.clientWidth, docOver: document.documentElement.scrollWidth - vw, maxRight: Math.max(...btns.map(b => b.right)), vw, rowRight: row.right, titleH: v.querySelector('.row .main b').getBoundingClientRect().height };
+    });
+    assert.ok(m.over <= 1 && m.docOver <= 1, 'H: tiada skrol mendatar ' + JSON.stringify(m));
+    assert.ok(m.maxRight <= m.vw, 'H: butang dalam skrin ' + JSON.stringify(m));
+    assert.ok(m.rowRight <= m.vw, 'H: baris dalam skrin ' + JSON.stringify(m));
+    assert.ok(m.titleH < 50, 'H: tajuk tak berpecah perkataan demi perkataan ' + JSON.stringify(m));
+    await page.screenshot({ path: process.env.SHOT || '/tmp/today-375.png' });
+    assert.deepEqual(errors, []);
+  }
+  console.log('OK: pos-today-day (A-H)');
   await browser.close();
 })().catch(e => { console.error('GAGAL:', e.message); process.exit(1); });

@@ -105,7 +105,7 @@ input:focus { outline: 2px solid var(--blue); outline-offset: 0; }
 .cart-bar { display: none; }
 
 /* ---------- Senarai (bil terbuka / hari ini) ---------- */
-.list-view { flex: 1; overflow-y: auto; padding: 12px; display: grid; gap: 10px; align-content: start; max-width: 900px; width: 100%; margin: 0 auto; }
+.list-view { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; max-width: 900px; width: 100%; margin: 0 auto; }
 .row { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; }
 .row .main { flex: 1; min-width: 0; }
 .row .main b { display: block; font-size: 16px; }
@@ -117,6 +117,15 @@ input:focus { outline: 2px solid var(--blue); outline-offset: 0; }
 .row.void { opacity: .55; }
 .row.void .amt { text-decoration: line-through; }
 .row button { flex: none; }
+/* Phone: butiran bil satu baris penuh, jumlah + butang (Print/Refund/Cancel) di baris bawah supaya tak sempit atau terpotong */
+@media (max-width: 600px) {
+  .row { flex-wrap: wrap; row-gap: 8px; }
+  .row .main { flex: 1 1 100%; }
+  .row .main b { overflow-wrap: anywhere; }
+  .row .amt { margin-right: auto; }
+  .row { column-gap: 8px; }
+  .row .btn { padding: 8px 10px; min-height: 44px; }
+}
 .summary { display: flex; gap: 10px; flex-wrap: wrap; }
 .summary div { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
 .summary b { display: block; font-family: var(--mono); font-size: 18px; color: var(--mint); }
