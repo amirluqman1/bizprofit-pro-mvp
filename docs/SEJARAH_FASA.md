@@ -174,3 +174,8 @@ Dikemas kini 30 Nov 2026 (kerja 2 Dis: jenama OutletCFO, domain, APK natif, hala
 - **APK Android**: DIGANTIKAN 2 Dis. v1.0.0 (TWA untuk kedua-dua, kunci `bizprofit`, host `github.io`) sudah tak dipakai. Kini: POS natif Capacitor + back office TWA, kunci baru, domain `outletcfo.app`, halaman muat turun `outletcfo.app/download/`. Butiran, keputusan dan perangkap: "Nota kerja untuk sesi baru" (bawah) dan `android/README.md`.
 - **Menu dikemas (28 Nov)**: kad akaun satu baris, Outlet & Akaun pengguna boleh dilipat, tajuk kumpulan Business/Tools/Settings.
 
+
+- **Rekod → History: carian (1 Dis, permintaan pengguna)**: kotak carian di atas penapis (`#fSearch`), tapis di pelayan kerana senarai berhalaman. Padan keterangan, kategori, no. rujukan,
+  kaedah bayar, dan jumlah (`app/js/search.js`: "219" = RM 219.00–219.99, "219.5" = julat 0.1, "219.50" tepat; "RM"/pemisah ribu dibuang). Setiap perkataan mesti padan satu lajur (DAN); gabung dengan Masuk/Keluar,
+  kategori & susun. Tunggu 350ms selepas menaip. Aksara khas PostgREST (`, ( ) " \ * % _`) dibuang, bukan dilepaskan. Tiada migration. Ujian: `tests/rekod-search.test.mjs` (unit).
+  Dibina 1 Dis tapi tertinggal di branch `ccr-262c44a3-k3ayob` (tak pernah merge); dimasukkan 2 Dis, cache app v75.

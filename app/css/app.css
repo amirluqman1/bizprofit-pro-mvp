@@ -472,6 +472,13 @@ a.h-tile:active { transform: scale(.99); }
 /* Tarikh & outlet di atas: atas-bawah di phone supaya nama outlet panjang tak terpotong */
 @media (max-width: 480px) { .two.ki-top { grid-template-columns: minmax(0, 1fr); } }
 .card.filter-bar { gap: 12px; padding: 14px; }
+/* Kotak carian Sejarah: ikon kiri, butang kosongkan kanan */
+.search-box { position: relative; }
+.search-box > svg { position: absolute; left: 12px; top: 50%; width: 18px; height: 18px; margin-top: -9px; color: var(--muted); pointer-events: none; }
+.search-box input { width: 100%; padding: 11px 40px 11px 38px; font-size: 16px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--input); color: var(--text); outline: none; -webkit-appearance: none; appearance: none; }
+.search-box input::-webkit-search-cancel-button { display: none; }   /* guna butang sendiri, sama rupa di semua pelayar */
+.search-box input:focus { border-color: var(--mint); box-shadow: 0 0 0 3px var(--good-soft); }
+.search-clear { position: absolute; right: 4px; top: 50%; width: 36px; height: 36px; margin-top: -18px; border: 0; background: none; color: var(--muted); font-size: 15px; border-radius: 50%; }
 
 /* Senarai transaksi */
 .tx-list { list-style: none; margin: 0; padding: 0; }

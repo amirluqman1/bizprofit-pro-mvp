@@ -2,10 +2,10 @@
 // Fail app: ambil versi TERBARU dari internet dahulu (elak masalah cache lama);
 // jika tiada internet, guna salinan tersimpan supaya app masih boleh dibuka.
 // Data Supabase tidak disimpan di sini: ia sentiasa perlukan internet.
-const CACHE = 'bizprofit-app-v74';
+const CACHE = 'bizprofit-app-v75';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
-  './js/main.js', './js/pwa.js', './js/ui.js', './js/session.js', './js/router.js', './js/format.js', './js/receipt.js',
+  './js/main.js', './js/pwa.js', './js/ui.js', './js/session.js', './js/router.js', './js/format.js', './js/search.js', './js/receipt.js',
   './js/pages/utama.js', './js/pages/rekod.js', './js/pages/stok.js', './js/pages/smartlist.js',
   './js/pages/pekerja.js', './js/pages/laporan.js', './js/pages/menu.js', './js/pages/foodcost.js', './js/pages/pnl.js', './js/pages/jualanpos.js', './js/pages/pakej.js', './js/pages/pos.js', './js/pages/kategori.js', './js/plan.js', './js/i18n.js', './js/i18n-ms.js', './js/auth.js', './js/members.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png',
