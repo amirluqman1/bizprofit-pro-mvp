@@ -37,7 +37,7 @@ const { TwaManifest, TwaGenerator, ConsoleLog } = require(process.env.BUBBLEWRAP
     navigationDividerColor: theme, navigationDividerColorDark: theme, backgroundColor: bg,
     orientation: cfg.orientation || 'default', display: 'standalone', enableNotifications: false, shortcuts: [],
     fallbackType: 'customtabs', minSdkVersion: 24 /* Android 7.0+: androidbrowserhelper 2.8 */, appVersionCode: cfg.versionCode, appVersionName: cfg.versionName,
-    signingKey: { path: KS, alias: ALIAS }, fullScopeUrl: new URL(base + '/'), webManifestUrl: new URL(base + cfg.manifestPath), generatorApp: 'bizprofit-android-build'
+    signingKey: { path: KS, alias: ALIAS }, fullScopeUrl: new URL(base + '/'), generatorApp: 'bizprofit-android-build'
   });
   const bad = m.validate(); if (bad) throw new Error('twa-manifest tak sah: ' + bad);
 
@@ -46,6 +46,19 @@ const { TwaManifest, TwaGenerator, ConsoleLog } = require(process.env.BUBBLEWRAP
   fs.rmSync(proj, { recursive: true, force: true }); fs.mkdirSync(proj, { recursive: true });
   await new TwaGenerator().createTwaProject(proj, m, new ConsoleLog('twa'));
   fs.writeFileSync(path.join(proj, 'twa-manifest.json'), JSON.stringify(m.toJson(), null, 2));
+  // Kalau manifest/ikon diambil dari ASSET_BASE (cth. localhost), gantikan alamat itu dengan domain sebenar dalam projek yang dijana,
+  // supaya APK tak menyimpan alamat tempatan (cth. web_manifest_url).
+  if (assetBase !== base) {
+    const swap = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name);
+      if (e.isDirectory()) { if (e.name !== 'build' && e.name !== '.gradle') swap(f); continue; }
+      if (!/\.(xml|json|gradle|java|kt|properties)$/.test(e.name)) continue;
+      const t = fs.readFileSync(f, 'utf8'); if (t.includes(assetBase)) fs.writeFileSync(f, t.split(assetBase).join(base)); } };
+    swap(proj);
+    let left = '';
+    try { left = execFileSync('grep', ['-rl', assetBase, proj, '--exclude-dir=build', '--exclude-dir=.gradle'], { encoding: 'utf8' }).trim(); }
+    catch (e) { if (e.status !== 1) throw e; }   // grep keluar 1 = tiada padanan (yang kita mahu)
+    if (left) throw new Error('alamat tempatan masih ada dalam projek: ' + left);
+  }
 
   // 3) Bina, susun (zipalign) dan tandatangan (apksigner)
   const env = { ...process.env, ANDROID_HOME: SDK, ANDROID_SDK_ROOT: SDK };
@@ -67,4 +80,4 @@ const { TwaManifest, TwaGenerator, ConsoleLog } = require(process.env.BUBBLEWRAP
   if (!links.some(l => l.target.package_name === cfg.packageId)) links.push({ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: cfg.packageId, sha256_cert_fingerprints: [sha] } });
   fs.writeFileSync(linksFile, JSON.stringify(links, null, 2) + '\n');
   console.log(`SIAP: ${apk}\nassetlinks: ${linksFile} (cap jari ${sha})`);
-})().catch(e => { console.error('GAGAL:', e.message); process.exit(1); });
+})().catch(e => { console.error('GAGAL:', e.message); if (process.env.DEBUG_BUILD) console.error(e.stack); process.exit(1); });
