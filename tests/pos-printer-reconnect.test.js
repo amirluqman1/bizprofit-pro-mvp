@@ -21,7 +21,9 @@ async function open(browser, { role = 'admin', lang = 'en', bt = 'on' } = {}) {
     const ch = { properties: { writeWithoutResponse: true, write: false }, async writeValueWithoutResponse() {} };
     const mk = ok => ({ id: 'dev-1', name: 'Fake Printer', gatt: { connected: false, async connect() { window.__connects++; if (!ok()) throw new Error('out of range'); this.connected = true; return { async getPrimaryServices() { return [{ async getCharacteristics() { return [ch]; } }]; } }; } }, addEventListener() {} });
     window.__on = false; const dev = mk(() => window.__on);
-    Object.defineProperty(navigator, 'bluetooth', { configurable: true, value: { getDevices: async () => [dev], requestDevice: async () => { window.__asked++; window.__on = true; return dev; } } });
+    const api = { getDevices: async () => [dev], requestDevice: async o => { window.__asked++; window.__opts = o; window.__on = true; return dev; } };
+    if (bt === 'nodev') delete api.getDevices;   // Chrome Android lalai: getDevices() tiada
+    Object.defineProperty(navigator, 'bluetooth', { configurable: true, value: api });
     if (bt === 'on') window.__on = true;
   }, [REF, SESSION, lang, bt]);
   const page = await ctx.newPage(); const errors = [];
@@ -84,6 +86,25 @@ const isOk = page => page.evaluate(() => document.getElementById('printerBtn').c
     await page.waitForFunction(() => document.getElementById('printerBtn').classList.contains('ok'), null, { timeout: 8000 });
     assert.equal(await page.evaluate(() => window.__asked), 0);
     assert.deepEqual(errors, []); await ctx.close();
+  });
+
+  await check('D: Chrome Android tanpa getDevices -> sentuhan pertama buka senarai pilih (tapis nama), sekali sahaja', async () => {
+    const { ctx, page, errors } = await open(browser, { bt: 'nodev' });
+    await page.waitForTimeout(300);
+    assert.equal(await isOk(page), false);
+    assert.equal(await page.evaluate(() => window.__asked), 0, 'belum disentuh');
+    await page.click('.mi');
+    await page.waitForFunction(() => window.__asked === 1, null, { timeout: 4000 });
+    const o = await page.evaluate(() => window.__opts);
+    assert.deepEqual(o.filters, [{ namePrefix: 'Fake Printer' }], 'patut tapis ikut nama printer terakhir');
+    await page.waitForFunction(() => document.getElementById('printerBtn').classList.contains('ok'), null, { timeout: 4000 });
+    await ctx.close();
+    const b = await open(browser, { bt: 'nodev' });          // putus semula: tak boleh tanya dua kali
+    await b.page.waitForTimeout(300); await b.page.click('.mi'); await b.page.waitForFunction(() => window.__asked === 1);
+    await b.page.evaluate(() => { document.getElementById('printerBtn').classList.remove('ok'); });
+    await b.page.click('.mi'); await b.page.waitForTimeout(400);
+    assert.equal(await b.page.evaluate(() => window.__asked), 1, 'hanya sekali setiap kali POS dibuka');
+    assert.deepEqual(errors, []); await b.ctx.close();
   });
 
   await browser.close();

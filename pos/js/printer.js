@@ -64,10 +64,17 @@ async function attach(dev, ms = CONNECT_MS) {
 }
 
 // Pilih printer (perlu sentuhan pengguna). Hanya perlu SEKALI; selepas itu sambung semula automatik.
-export async function choose() {
-  const dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: SERVICES });
+// remembered: senarai pilih hanya tunjuk printer terakhir (tapis ikut nama), jadi pengguna tekan satu baris sahaja.
+export async function choose({ remembered = false } = {}) {
+  const nm = remembered ? recall().name : '';
+  const opts = nm ? { filters: [{ namePrefix: nm }], optionalServices: SERVICES } : { acceptAllDevices: true, optionalServices: SERVICES };
+  const dev = await navigator.bluetooth.requestDevice(opts);
   await attach(dev);
 }
+
+// Boleh sambung semula TANPA senarai pilih? getDevices() dimatikan secara lalai di Chrome Android (perlu flag),
+// jadi selepas POS ditutup dan dibuka semula, satu-satunya jalan ialah senarai pilih (perlu sentuhan pengguna).
+export const canReconnect = () => !!(device || navigator.bluetooth?.getDevices);
 
 async function doReconnect(ms) {
   try {

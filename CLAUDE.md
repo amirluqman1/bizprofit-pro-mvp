@@ -320,8 +320,10 @@ Dikemas kini 30 Nov 2026. Fasa 29, 30, 31 aktif di production; Fasa 32 (diskaun 
   (jeda 1s→15s, maks 12 kali; sambung lagi bila skrin kelihatan atau masa cetak), setiap percubaan ada had masa 8s (cetak 6s), panggilan serentak
   kongsi satu percubaan, cetak terputus di tengah disambung semula dari bait terakhir. Butang Printer: tekan 1 sambung semula tanpa senarai pilih,
   tekan 2 buka senarai pilih. Ujian: `tests/pos-printer.test.mjs` (unit), `tests/pos-printer-reconnect.test.js` (UI). Cache POS v11.
-  **BELUM disahkan di tablet sebenar**: sama ada Chrome Android memulangkan printer dari `getDevices()` selepas POS ditutup (kalau tak, tiap kali
-  buka POS masih kena tekan Printer dua kali). Uji: sambung, tutup POS, buka semula, tengok butang jadi hijau sendiri.
+  **DISAHKAN GAGAL di tablet sebenar (pengguna, 2 Dis)**: selepas POS ditutup & dibuka semula printer tetap putus, sebab `navigator.bluetooth.getDevices()` DIMATIKAN lalai di Chrome Android
+  (caniuse: "disabled by default"; perlu `chrome://flags` → Experimental Web Platform features). Jadi sambung senyap selepas POS dibuka TIDAK mungkin tanpa flag; sambung semula/auto-retry hanya berjaya
+  selagi POS TIDAK ditutup. Penyelesaian tanpa flag: sentuhan PERTAMA pada skrin (sekali setiap POS dibuka, hanya bila printer pernah disambung & `getDevices` tiada) buka senarai pilih ditapis nama printer
+  terakhir (`choose({ remembered: true })`, `canReconnect()`), peniaga tekan satu baris. Jangka panjang bebas sentuhan = APK natif pegang sambungan BLE (keputusan lama "TWA bukan Capacitor" perlu dikaji semula). Ujian UI D.
   Semasa ditulis: 0 order POS, 0 menu berkategori di production.
 - Gaji: "Jika tidak hadir" di Staf, dan angka Gaji untuk "Minggu ini" (pekerja bulanan).
 - Gaji Fasa 20: bayar satu slip sebenar (owner), manager nampak "Simpan draf" sahaja, sebab elaun tercetak dalam PDF.

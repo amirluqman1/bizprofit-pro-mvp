@@ -891,7 +891,7 @@ $('printerBtn').onclick = async () => {
     return;
   }
   try {
-    if (printer.known() && !pickNext) {
+    if (printer.known() && printer.canReconnect() && !pickNext) {
       toast(t('Connecting printer...'));
       if (await printer.reconnect({ timeout: 5000 })) toast(t('Printer connected.'));
       else { pickNext = true; toast(t('Printer not found. Switch it on, then tap Printer again to pick it from the list.'), 'error'); }
@@ -901,6 +901,19 @@ $('printerBtn').onclick = async () => {
   } catch (e) { if (e.name !== 'NotFoundError') toast(t('Could not connect printer: ') + e.message, 'error'); }
   paintPrinter();
 };
+// Chrome Android tak benarkan sambung semula senyap selepas POS dibuka (getDevices() mati lalai), jadi sentuhan PERTAMA
+// pada skrin (sekali setiap kali POS dibuka, hanya bila printer pernah disambung tetapi kini putus) membuka senarai pilih
+// yang tunjuk printer terakhir sahaja: peniaga tekan satu baris, siap. Tidak mengganggu butang atau dialog yang ditekan.
+let askedOnce = false;
+addEventListener('click', async e => {
+  const s = printer.status();
+  if (askedOnce || !printer.supported() || s.connected || s.connecting || !printer.known() || printer.canReconnect()) return;
+  if (e.target.closest?.('dialog, #printerBtn')) return;
+  askedOnce = true;
+  try { await printer.choose({ remembered: true }); toast(t('Printer connected.')); }
+  catch (err) { if (err.name !== 'NotFoundError') toast(t('Could not connect printer: ') + err.message, 'error'); }
+  paintPrinter();
+}, true);
 
 // ================= Bil terbuka =================
 // Bil terbuka di pelayan + bil offline belum dihantar. Bil di pelayan disimpan (saveBills) untuk senarai offline.
