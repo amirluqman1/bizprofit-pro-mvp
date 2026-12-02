@@ -2,7 +2,7 @@
 
 Sistem pengurusan F&B berbilang outlet (kewangan, stok, pekerja, gaji). PWA vanilla
 HTML/CSS/JS + Supabase. SaaS: setiap syarikat (`business_id`) terasing sepenuhnya.
-Live: https://amirluqman1.github.io/bizprofit-pro-mvp/ (GitHub Pages dari `main`). **Jenama baharu: OutletCFO (diputuskan 2 Dis; nama paparan sudah di `main`; domain `outletcfo.app` AKTIF dengan HTTPS 2 Dis; APK POS natif + APK back office dibina 2 Dis, menunggu ujian di peranti), lihat "SAMBUNG DI SINI" A1.**
+Live: **https://outletcfo.app/app/** (back office) dan **https://outletcfo.app/pos/** (POS), GitHub Pages dari `main` (alamat lama `amirluqman1.github.io/bizprofit-pro-mvp/` melencong ke domain baru). Jenama: **OutletCFO** (nama dalaman `bizprofit-*`, repo `bizprofit-pro-mvp` sengaja kekal). Muat turun APK: **https://outletcfo.app/download/**. Baca "SAMBUNG DI SINI" dahulu.
 
 ## Peraturan wajib
 - **Repo ini PUBLIC.** Jangan sesekali commit `service_role` key, kata laluan, token,
@@ -45,7 +45,8 @@ harga lama masih boleh dibaca. Pengecualian: transaksi untuk Free terhad kepada 
 - `supabase/migrations/`: `YYYYMMDD_faseN_nama.sql`. `supabase/tests/`: `YYYYMMDD_faseN_ujian.sql`.
 - `pos/`: app POS kaunter (tablet). Import modul dari `../../app/js/`; teks juga guna `t()` + `i18n-ms.js`.
   Resit ESC/POS ASCII sahaja, 32 aksara sebaris (`pos/js/printer.js`). `pos/uji-printer.html` = halaman ujian printer.
-- `android/`: bina APK (TWA, `@bubblewrap/core`) untuk OutletCFO (`com.outletcfo.app`) dan POS (`com.outletcfo.pos`); config + `build.js` + README. Kunci `.jks` TIDAK dalam repo.
+- `android/`: APK Android. **POS = natif Capacitor** (`android/native/`: `build.mjs`, `make-assets.py`, `targets/pos.json`, plugin `@capacitor-community/bluetooth-le`) dan **back office = TWA** (`android/build.js` + `bizprofit.json`, Bubblewrap). `publish-download.mjs` menerbitkan APK ke `download/` (halaman muat turun awam). Kunci `.jks` TIDAK dalam repo. Panduan penuh `android/README.md`. `pos.json` (TWA lama untuk POS) tak lagi dipakai.
+- `download/`: halaman muat turun APK (`index.html`, `apk.json`, `outletcfo-pos.apk`, `outletcfo-backoffice.apk`), AWAM. `app/js/pages/jualanpos.js`: halaman Jualan POS ikut tarikh (back office). `pos/js/printer-native.js`: penyesuai Bluetooth natif.
 - `design/`: konsep reka bentuk sahaja, bukan sebahagian app. `docs/`: pelan kerja (cth. `POS_PELAN.md`).
 - `index.html` & `inventory-emerald-v1.html` di root hanya melencong ke `app/`.
 
@@ -133,7 +134,7 @@ Ujian Playwright: dalam sandbox, `serviceWorkers: 'block'` untuk ujian biasa (SW
 - Satu commit satu perubahan yang logik.
 
 ## Status semasa (kemas kini atau buang bahagian ini bila selesai)
-Dikemas kini 30 Nov 2026. Fasa 29, 30, 31 aktif di production; Fasa 32 (diskaun POS) aktif di production; kerja POS/kategori terus ke `main` (tanpa PR). Ujian SQL production Fasa 30 & 31 dijalankan 30 Nov: 0 gagal kedua-duanya (rollback disahkan bersih).
+Dikemas kini 30 Nov 2026 (kerja 2 Dis: jenama OutletCFO, domain, APK natif, halaman muat turun, Jualan POS; lihat "Nota kerja untuk sesi baru"). Fasa 29, 30, 31 aktif di production; Fasa 32 (diskaun POS) aktif di production; kerja POS/kategori terus ke `main` (tanpa PR). Ujian SQL production Fasa 30 & 31 dijalankan 30 Nov: 0 gagal kedua-duanya (rollback disahkan bersih).
 
 ### Sudah siap & aktif di production
 - **Gaji (PR #41, Fasa 18)**: gaji bulanan pro-rata ikut hari kalendar (sebulan penuh = gaji penuh; "Minggu ini"
@@ -297,17 +298,16 @@ Dikemas kini 30 Nov 2026. Fasa 29, 30, 31 aktif di production; Fasa 32 (diskaun 
 - **POS butang "Open cash drawer" (2 Dis, laporan pengguna: "takde butang open cash drawer")**: menu ☰ -> Open cash drawer (`#openDrawer`, `pos/js/app.js`), hantar `ESC p` pin 2 + pin 5 melalui printer (`printer.escpos().drawer()`), TIADA rekod di pangkalan data (tanpa migration).
   **Manager ke atas sahaja** (`session.isManagerUp`; staf biasa tak nampak) kerana "no sale" tak meninggalkan jejak; kalau pengguna mahu staf boleh juga, ubah satu baris `hidden` (dan pertimbang log audit = migration, perlu izin). Laci tak buka kalau printer belum bersambung (toast ralat). Ujian `tests/pos-open-drawer.test.js` (5 kes, 3 mutasi tertangkap).
   Cache: `app/sw.js` v72, `pos/sw.js` v10. Belum diuji di Z58-III sebenar (laci DK masih belum disahkan, lihat bahagian "Perlu disahkan").
-- **Jualan POS ikut tarikh di back office (2 Dis, permintaan pengguna: "summary POS hanya 1 hari, buat dalam app siap kalendar untuk pilih")**: halaman `#/jualanpos` (`app/js/pages/jualanpos.js`, Menu → Tools → "POS sales", owner/admin sahaja, `tab: false`).
+- **[DI CABANG `ccr-61da6ac4-pvngza` SAHAJA (`d74ee7d`), BELUM DI `main`: menunggu pengguna setuju merge]** **Jualan POS ikut tarikh di back office (2 Dis, permintaan pengguna: "summary POS hanya 1 hari, buat dalam app siap kalendar untuk pilih")**: halaman `#/jualanpos` (`app/js/pages/jualanpos.js`, Menu → Tools → "POS sales", owner/admin sahaja, `tab: false`).
   Pemilih tarikh = kawalan `datenav` + dialog julat Laporan (pratetap Hari ini/Semalam/Minggu/Bulan/7 & 30 hari + kalendar `<input type=date>` From/To, maks 120 hari, tak boleh masa depan). Sumber SAMA dengan tab Summary POS (`pos_orders` dibayar + `pos_order_items` + `pos_refunds`, ikut `paid_at` waktu KL),
   mengikut outlet global app (All outlets = jumlah semua + tab Outlet). Tab: Day (julat >1 hari), Category, Item, Payment, Staff. **Hanya owner/admin kerana RLS `baca order pos` memberi manager order HARI INI sahaja** (data tarikh lama separuh = memperdaya); tiada migration. Tahan DB lama (lajur `discount_amount` dicuba dulu, `pos_refunds` gagal = tile refund disembunyi).
   Ujian `tests/app-jualanpos.test.js` (14 kes, pangkalan data palsu yang menapis seperti PostgREST; 6 mutasi tertangkap). Cache `app/sw.js` v73. Belum dilihat pengguna dengan data sebenar. Pilihan lanjutan jika diminta: eksport CSV, buka manager (perlu migration RLS), senarai order bagi satu hari.
-- **APK Android (1 Dis, keputusan pengguna: domain sendiri, DUA APK, pasang terus dulu, Play Store kemudian)**: TWA (bukan Capacitor: Web Bluetooth printer hanya dalam Chrome). `android/build.js` + `bizprofit.json`/`pos.json`,
-  panduan penuh `android/README.md`. APK v1.0.0 (versionCode 1) dibina 1 Dis menunjuk `amirluqman1.github.io/bizprofit-pro-mvp/` (bar URL kecil sebab domain belum disahkan), minSdk 24, target 36. Satu kunci untuk kedua-dua,
-  alias `bizprofit`, SHA-256 `B4:1D:C9:...:84:04`; fail kunci + kata laluan dihantar kepada pengguna, juga di `/var/tmp/twa/keys/` sandbox (hilang bila container ditutup). Sandbox perlukan host `dl.google.com` (sudah dibenarkan).
-  Seterusnya: pengguna beli domain → `.nojekyll` + `.well-known/assetlinks.json`, Pages custom domain, Supabase URL, bina semula v1.0.1 (lihat README). Belum diuji di peranti sebenar (printer BLE dalam TWA perlu disahkan).
+- **APK Android**: DIGANTIKAN 2 Dis. v1.0.0 (TWA untuk kedua-dua, kunci `bizprofit`, host `github.io`) sudah tak dipakai. Kini: POS natif Capacitor + back office TWA, kunci baru, domain `outletcfo.app`, halaman muat turun `outletcfo.app/download/`. Butiran, keputusan dan perangkap: "Nota kerja untuk sesi baru" (bawah) dan `android/README.md`.
 - **Menu dikemas (28 Nov)**: kad akaun satu baris, Outlet & Akaun pengguna boleh dilipat, tajuk kumpulan Business/Tools/Settings.
 
 ### Perlu disahkan pengguna (belum diuji dengan login sebenar)
+- **(2 Dis) Di tablet POS (APK natif) dengan printer Z58-III**: kepala POS tak lagi bertindih bar status (`viewport-fit=cover` dibuang); mod OFFLINE (tutup wifi, tutup app, buka semula tanpa internet); butang Open cash drawer (menu ☰) + laci terbuka bila bayar tunai; cetak resit tunai penuh; Back; kebenaran Bluetooth kali pertama; pasang di tablet KEDUA melalui `outletcfo.app/download/`.
+- **(2 Dis) Jualan POS (`#/jualanpos`) dengan data sebenar**: pilih Semalam / 7 hari / julat Custom dan banding dengan jualan sebenar + tutup shift; semak diskaun, refund dan pecahan staf. Hanya owner/admin nampak.
 - Fasa 31 (selepas dijalankan): Menu → Categories: tambah 'Kopi', tukar nama satu kategori yang dah dipakai (semak Rekod lama ikut nama baru), sembunyi (hilang dari Key In), padam yang tak dipakai; kategori POS/Gaji dikunci.
 - POS Fasa 30 (selepas dijalankan): bayar order, Rekod TIADA jualan; tutup shift, Rekod ada satu transaksi setiap order + cash out; refund sebelum tutup (jumlah bersih), tutup paksa oleh owner/admin.
 - POS Fasa 35 (migration sudah aktif; tinggal uji di app sebenar): Menu → POS (kaunter) → Discount buttons, tambah "Student" RM 2 + simpan; di POS bayar bil, tekan butang itu (jumlah turun RM2, sebab terisi), bayar, semak resit + Today papar sebab "Student"; staf biasa nampak butang tapi tak boleh ubah senarai.
@@ -337,6 +337,8 @@ Dikemas kini 30 Nov 2026. Fasa 29, 30, 31 aktif di production; Fasa 32 (diskaun 
 - Supabase → Authentication: benarkan sign-up + Redirect URL `https://amirluqman1.github.io/bizprofit-pro-mvp/`.
 
 ### Seterusnya (ikut keutamaan; tanya pengguna dahulu sebelum mula)
+0. **(2 Dis) Merge halaman Jualan POS ke `main`** (commit `d74ee7d`, hanya di cabang `ccr-61da6ac4-pvngza`; pengguna belum jawab). Lepas itu minta pengguna uji dengan data sebenar. Lanjutan kalau diminta: eksport CSV, buka kepada manager (perlu migration RLS: polisi `baca order pos` kini beri manager hanya hari ini), senarai order bagi satu hari.
+0b. **(2 Dis) Maklum balas ujian tablet POS natif** (senarai "Perlu disahkan" di atas). Kalau offline dalam WebView gagal: bundel fail POS dalam APK. Kosmetik: jalur belakang bar status putih/hitam ikut tetingkap (baiki dengan `android:windowBackground` dalam `build.mjs` + APK baru, versionCode 3).
 **POS: ikut `docs/POS_PELAN.md`** (P1–P8, susunan ikut kebergantungan; satu fasa satu PR; pengguna uji di kedai
 antara fasa; tanya soalan "Perlu ditanya" di awal setiap fasa). Item POS di bawah sudah dimasukkan ke pelan itu.
 1. **Maklum balas ujian POS sebenar** → baiki apa yang pengguna jumpa.
@@ -362,54 +364,40 @@ antara fasa; tanya soalan "Perlu ditanya" di awal setiap fasa). Item POS di bawa
 - Fasa 14 (off day, elaun/potongan tetap, advance ansuran): draf lama, belum di repo; nombor fasa seterusnya 36.
 
 ### Nota kerja untuk sesi baru
-**SAMBUNG DI SINI (dikemas kini 2 Dis lewat malam; baca A1 dahulu):**
-A0. **JENAMA DIPUTUSKAN: "OutletCFO" (pengguna, 2 Dis; jangan tanya nama semula).** Dipilih selepas semakan: domain `outletcfo.app` kosong (RDAP), carian web tiada produk sama nama,
-   `@outletcfo` di Instagram kosong (pengguna sahkan). Ditolak: ProfitWise (ada app iOS konsep sama), MarginHQ (bayang MarginEdge), BizLedger (ada app sama konsep + iBizLedger), OutletIQ (bersih tapi tak sebut kewangan).
-   Risiko diketahui: "CFO" dipakai produk lain (CFO Cash, YourCFO, CFOly); "outlet" sering muncul sebagai kedai pakaian di media sosial (cari susah). TRADEMARK MyIPO (kelas 9 & 42) BELUM disemak, pengguna kena buat sendiri.
-   **Sudah dibuat (2 Dis, branch kerja, belum merge ke `main`)**: semua teks paparan "BizProfit (Pro)" jadi "OutletCFO" / "OutletCFO POS" (tajuk, manifest, `i18n-ms.js` EN+BM, resit POS, PDF slip & P&L, mesej jemputan,
-   README, komen), `packageId` APK jadi `com.outletcfo.app` / `com.outletcfo.pos` (APK lama v1.0.0 `com.bizprofitpro.*` ialah app berasingan di peranti), cache `bizprofit-app-v71` + `bizprofit-pos-v9`.
-   **Sengaja kekal**: nama dalaman `bizprofit-*` (cache), kunci `bp.*`, sesi `sb-...`, alias kunci APK `bizprofit`, nama fail `android/bizprofit.json`, nama repo/URL Pages. Ujian POS lulus; log masuk app + POS diperiksa visual pada 375px.
-   **Tinggal**: lihat A1 (domain sudah dibeli). Nama "BizProfit" dalam `design/` dan `docs/` tak ditukar (konsep lama).
-A1. **DOMAIN `outletcfo.app` (2 Dis, dibuat bersama pengguna di phone; PENGGUNA BARU PADA DOMAIN: bimbing SATU langkah satu masa, minta screenshot, jangan beri 3 langkah serentak)**:
-   - **Dibeli** di Cloudflare Registrar (USD 8.86, sah hingga Dis 2027, auto-renew On, WHOIS privacy/redaction On, akaun Individual). Pemilik = pengguna; sahkan emel pendaftar kalau diminta (15 hari).
-   - **Keputusan: akar domain** (`https://outletcfo.app/app/` dan `/pos/`), bukan subdomain. Satu domain untuk dua APK.
-   - **DNS di Cloudflare (disemak: 5 rekod, semua "DNS only" awan KELABU)**: 4 rekod `A` nama `@` ke `185.199.108.153`, `.109.153`, `.110.153`, `.111.153` (nombor rasmi GitHub Pages) + `CNAME` `www` -> `amirluqman1.github.io`.
-     **JANGAN tukar ke "Proxied" (oren)**: halang GitHub keluarkan sijil HTTPS. Amaran oren Cloudflare "Proxying is required..." sengaja diabaikan.
-   - **GitHub Pages**: Custom domain `outletcfo.app` disimpan, DNS check successful, **"Enforce HTTPS" sudah ditick (2 Dis)**. GitHub tambah commit `Create CNAME` (fail `CNAME`, jangan padam).
-   - **STATUS 2 Dis lewat malam: SIAP & DISAHKAN pengguna**: `https://outletcfo.app/app/` dan `/pos/` terbuka dengan HTTPS; log masuk di domain baru berjaya dan data (Home, Rekod) keluar betul.
-     **Supabase Auth sudah ditukar oleh pengguna**: Site URL = `https://outletcfo.app/app/`; Redirect URLs = `https://outletcfo.app/**` + yang lama `https://amirluqman1.github.io/bizprofit-pro-mvp/**` (dikekalkan sementara). App jana pautan emel guna `location.origin + location.pathname` (tiada URL mutlak dalam kod).
-     **Repo di `main`**: README ke domain baru, `android/bizprofit.json` + `pos.json` (`host` `outletcfo.app`, `basePath` "", versionCode 2 / 1.0.1), `.nojekyll`, `.well-known/assetlinks.json` (cap jari awam dalam `android/README.md`, untuk `com.outletcfo.app` dan `.pos`).
-   - **Had sandbox**: tak boleh semak DNS/laman `outletcfo.app` (DNS sandbox hanya host dibenarkan) dan tak boleh baca/ubah API Pages (proksi 403). Pengguna sahaja buat tetapan Pages / Supabase / Cloudflare di dashboard (phone, satu langkah satu masa).
-   - **TINGGAL**:
-     1. Sahkan `https://outletcfo.app/.well-known/assetlinks.json` boleh dibuka (minta pengguna buka; patut keluar JSON dengan dua pakej).
-     2. **APK DIBINA 2 Dis (keputusan pengguna: kunci C + app natif untuk POS)**: `com.outletcfo.pos` = **Capacitor natif** (`android/native/`, `build.mjs`, plugin `@capacitor-community/bluetooth-le`) kerana Chrome Android tak boleh sambung semula printer tanpa sentuhan
-        (pengguna uji flag Experimental Web Platform features: TIDAK jalan); `com.outletcfo.app` = **TWA** (muat turun PDF slip/P&L perlukan enjin Chrome, WebView natif tak kendali muat turun `blob:`). Kedua-dua v1.0.1 (versionCode 2), bertandatangan kunci BARU
-        (alias `outletcfo`, SHA-256 `75:E9:77:3D:...:0E:29:D2`, sah hingga 2054; `.jks` + kata laluan DIHANTAR kepada pengguna 2 Dis, salinan `/var/tmp/outletcfo-keys/` hilang bila container ditutup; `.well-known/assetlinks.json` sudah dikemas kini untuk kunci ini).
-        Cara bina dan perangkap (429 Maven Central, `ASSET_BASE`, JDK 21, SDK 36) dalam `android/README.md`. Bahagian web: `pos/js/printer-native.js` (penyesuai bentuk Web Bluetooth di atas jambatan Capacitor), `tests/pos-native-printer.test.js` (7 kes, mutasi tertangkap).
-        **DISAHKAN pengguna di peranti (2 Dis)**: TWA back office tiada bar URL (selepas `assetlinks.json` baru live + nyahpasang/pasang semula); POS natif berjalan (jambatan Capacitor berfungsi untuk `server.url`); **printer auto-sambung selepas app ditutup dan dibuka semula**.
-        POS dulu dilukis di bawah bar status (kepala bertindih jam): punca `viewport-fit=cover` dalam `pos/index.html` (Capacitor serah urusan inset kepada halaman); dibuang (`205b940`, cache POS v14), BELUM disahkan pengguna.
-        **BELUM diuji di peranti**: (c) offline POS / service worker dalam WebView (buka app tanpa internet selepas pernah dibuka), (d) butang Open cash drawer + laci tunai, Back, kebenaran Bluetooth kali pertama, (e) kepala POS tak lagi bertindih bar status dan jalur belakang bar status (warna tetingkap putih/hitam, kosmetik; baiki dengan `android:windowBackground` dalam `build.mjs` + APK baru).
-        Kalau (a) atau (c) gagal: pilihan cadangan = bundel fail POS dalam APK (kemas kini POS perlukan APK baru). APK lama v1.0.0 `com.bizprofitpro.*` ialah app berasingan; nyahpasang. Storan WebView berasingan daripada Chrome: log masuk semula, bil offline belum dihantar di Chrome tak berpindah.
-     2b. **Halaman muat turun APK (2 Dis, pilihan pengguna "Cara 2")**: `https://outletcfo.app/download/` (`download/index.html` + `outletcfo-pos.apk` + `outletcfo-backoffice.apk` + `apk.json`). AWAM (pengguna dimaklumkan). Kemas kini: `node android/publish-download.mjs <pos.apk> <backoffice.apk> <versi>` kemudian commit + push `main` (lihat `android/README.md`). Pasang di tablet lain: log masuk akaun admin/staf outlet itu (bukan owner), sambung printer sekali.
-     3. Bila semua pengguna dah pindah ke domain baru: buang Redirect URL lama `github.io` di Supabase (pilihan).
-     4. Kemas kini maskot/tutorial (nota D) ikut jenama baru, kemudian.
-   - **Handle `@outletcfo` sudah didaftar pengguna (2 Dis)**. **Belum dibuat**: trademark MyIPO TIDAK disemak (pengguna pilih teruskan, 2 Dis: "dah guna url outletcfo takde orang pakai"); emel jenama (cth. `hello@outletcfo.app`) tak perlu sekarang (registrant guna Gmail akaun Cloudflare, jangan guna emel di domain sama untuk registrant).
-A. **TUKAR JENAMA (keputusan pengguna: nama "BizProfit Pro" mesti DITUKAR, mahu bunyi PROFESIONAL + domain `.app`)**. Sebab: `bizprofitpro.com` milik syarikat lain
-   yang aktif (perunding "exit strategy" bisnes kecil, luar negara, logo "biz profit PRO"). Pengguna TOLAK nama santai (Untungla/Larisla). Senarai pendek (semakan RDAP 1 Dis,
-   `.app` KOSONG + carian web tiada produk sama): **Hidang** (`hidang.app`, cadangan Claude; `hidangpro.app` juga kosong), **OutletDesk** (`outletdesk.app`), **Dulang** (`dulang.app`),
-   TillDesk (`tilldesk.app`). ELAK nama "Kedai..." (KedaiPOS, Kedai.ai wujud) dan "Kira..." (Kira, MesinKira wujud). Banyak nama pendek `.app` sudah diambil (neraca, marjin, kaunter, mizan, margo...).
-   **Menunggu pengguna pilih nama + beli domain `.app` di Cloudflare** (akaun Cloudflare; ±USD14/tahun; sahkan email pendaftar dalam 15 hari) + semak MyIPO. Satu domain cukup untuk dua APK.
-   Selepas beli: (1) tukar jenama yang NAMPAK pengguna sahaja: tajuk/`<title>`, i18n EN+BM, manifest (`name`/`short_name`), resit POS, PDF slip gaji/P&L, README, `android/*.json`
-   (`launcherName`, `name`, `packageId` cth. `app.hidang.app`/`app.hidang.pos` boleh ditukar SEKARANG kerana APK belum diterbitkan); KEKALKAN nama dalaman (repo, kunci `bp.*`
-   localStorage, cache `bizprofit-*`, `sb-...` sesi) supaya log masuk/data offline tak hilang; naikkan cache `app/sw.js` + `pos/sw.js`. (2) domain: app di **akar domain .app** (cth.
-   `https://hidang.app/app/` dan `/pos/`) ATAU subdomain `app.` (tanya pengguna); GitHub Pages custom domain + DNS di Cloudflare (CNAME ke `amirluqman1.github.io`, **DNS only/awan kelabu**;
-   untuk akar domain guna rekod A/AAAA GitHub Pages), "Enforce HTTPS"; tambah `.nojekyll` + `.well-known/assetlinks.json` (kandungan dari `node android/build.js`); Supabase Auth Site URL +
-   Redirect URLs = domain baru; sebelum tukar: tablet POS tiada "belum dihantar"; semua log masuk semula. (3) bina APK v1.0.1 (versionCode 2) host baru, `basePath` "" (lihat `android/README.md`).
-B. **APK**: v1.0.0 dua APK dibina & dihantar 1 Dis (`com.bizprofitpro.app` / `.pos`, host lama, bar URL kecil). Kunci `.jks` + kata laluan DIHANTAR kepada pengguna (fail RAHSIA); salinan
-   `/var/tmp/twa/keys/` hilang bila container ditutup → minta pengguna beri semula fail kunci bila perlu bina (jangan commit). SDK di `/var/tmp/android/sdk`, bubblewrap di `/var/tmp/twa`
-   (hilang juga: pasang semula ikut `android/README.md`; host `dl.google.com`, `rdap.verisign.com`, `pubapi.registry.google` sudah dibenarkan dalam persekitaran "AdminFlow & BizProfit").
-   Belum diuji di peranti: printer Bluetooth dalam APK (TWA), offline dalam APK.
-C. **Selesai hari ini (1 Dis)**: Fasa 33 & 34 aktif dan disahkan di production; Fasa 34 terbukti di Rekod pengguna (shift 17:35-17:36: baris Cash RM15 + DuitNow QR RM8 = betul, satu
+**SAMBUNG DI SINI (dikemas kini 2 Dis, akhir sesi panjang; baca ini dahulu).**
+
+**0. Mula sesi: buat ini dahulu**
+- `git fetch origin`. Cabang kerja `ccr-61da6ac4-pvngza` ada commit `d74ee7d` (halaman Jualan POS) yang BELUM di `main`. Tanya pengguna sama ada nak merge, atau kalau dia dah kata "ya": `git merge-base --is-ancestor origin/main HEAD && git push origin HEAD:main`.
+- Sesi lain boleh push ke `main` serentak (cth. sesi lain membaiki sambung semula printer 2 Dis): sentiasa `git fetch` + `git merge --ff-only origin/main` sebelum kerja, dan `merge-base --is-ancestor` sebelum push.
+- Container baru = `/var/tmp` kosong (SDK Android, Gradle, bubblewrap, kunci, hasil bina, `~/.gradle`) dan `localhost:8765` mati. Pasang semula ikut `android/README.md`. Kunci `.jks` + kata laluan: HANYA pengguna yang pegang (dihantar sebagai lampiran 2 Dis); minta semula bila nak bina APK baru. Jangan commit.
+- Pengguna guna PHONE dan baru pada domain/APK: bimbing SATU langkah satu masa, minta screenshot, jangan beri banyak langkah serentak. Penerangan santai BM, ringkas tapi lengkap.
+
+**1. Keputusan pengguna (jangan tanya semula)**
+- Jenama **OutletCFO** (2 Dis). Ditolak: ProfitWise, MarginHQ, BizLedger, OutletIQ, nama BM (Hidang/Dulang). Risiko diketahui: "CFO" dipakai produk lain; "outlet" sering muncul sebagai kedai pakaian di media sosial. **Trademark MyIPO TIDAK disemak** (pengguna pilih teruskan). Handle `@outletcfo` sudah didaftar pengguna. Emel registrant domain = Gmail akaun Cloudflare (jangan guna emel di domain sama).
+- Domain `outletcfo.app` (Cloudflare, USD 8.86, sah Dis 2027, auto-renew On, WHOIS privacy On), **akar domain**: `/app/` dan `/pos/`. DNS = 4 rekod A `@` ke `185.199.108-111.153` + CNAME `www` -> `amirluqman1.github.io`, SEMUA "DNS only" (awan KELABU; JANGAN Proxied, halang sijil HTTPS GitHub). GitHub Pages custom domain + Enforce HTTPS aktif (fail `CNAME`, `.nojekyll`). Supabase Auth: Site URL `https://outletcfo.app/app/`, Redirect URLs `https://outletcfo.app/**` + yang lama `github.io/...` (kekalkan sementara).
+- **APK**: POS = **natif Capacitor** (Chrome Android tak boleh sambung semula printer senyap: `getDevices()` dimatikan; flag Experimental Web Platform features diuji pengguna: TIDAK jalan). Back office = **TWA** (muat turun PDF slip gaji/P&L = `blob:` tak dikendali WebView natif). Satu kunci BARU untuk kedua-dua (pilihan "C"): alias `outletcfo`, PKCS12, SHA-256 `75:E9:77:3D:...:0E:29:D2`, sah hingga 2054, `.well-known/assetlinks.json` ikut kunci ini. Pakej `com.outletcfo.pos` / `com.outletcfo.app`, versi 1.0.1 (versionCode 2). APK lama `com.bizprofitpro.*` (kunci `bizprofit`) = app berasingan, nyahpasang.
+- Halaman muat turun **AWAM** `outletcfo.app/download/` (pengguna pilih "Cara 2" dan dimaklumkan APK boleh dimuat turun sesiapa dengan pautan; tiada rahsia; app tetap perlu log masuk). Kemas kini: `node android/publish-download.mjs <pos.apk> <backoffice.apk> <versi>` kemudian commit + push `main` (~4.6 MB masuk sejarah git setiap kali).
+- Kata laluan kunci pernah dipaparkan dalam sembang (diketahui pengguna). Play Store kelak: guna Play App Signing.
+- Jualan POS di back office: owner/admin SAHAJA (RLS manager = hari ini sahaja); tiada migration.
+- Butang "Open cash drawer": manager ke atas sahaja, tiada rekod DB.
+- Peraturan Git: back office / fail dikongsi (`app/js/*`) = cabang kerja + tanya "merge?" (pengguna selalu jawab "ya"/"merge terus"); POS terus ke `main` selepas uji. Migration TIDAK pernah dijalankan tanpa pengguna.
+
+**2. Keadaan sekarang (disahkan pengguna di peranti, 2 Dis)**
+- `https://outletcfo.app/app/` dan `/pos/` hidup (HTTPS), log masuk di domain baru berjaya, data keluar betul.
+- APK back office: TIADA bar URL (selepas `assetlinks.json` baru live; kadang perlu nyahpasang + pasang semula kerana Android/Google simpan keputusan pengesahan lama).
+- APK POS natif berjalan (jambatan Capacitor berfungsi untuk halaman jauh `server.url`), **printer auto-sambung selepas app ditutup dan dibuka semula**, bar atas POS dulu tertimpa bar status (punca `viewport-fit=cover`, dibuang `205b940`; BELUM disahkan pengguna).
+- Halaman muat turun dibuka pengguna: OK. Hasil bina ada dalam `download/` (SHA-256 dalam `apk.json`).
+- Log masuk app natif BERASINGAN daripada Chrome (storan WebView): log masuk semula, bil POS offline belum dihantar di Chrome tak berpindah. Tablet lain: akaun admin/staf outlet itu (bukan owner supaya outlet terkunci), sambung printer sekali.
+
+**3. Cara kerja dan perangkap sandbox (jangan ulang kesilapan)**
+- DNS sandbox hanya host dibenarkan: TAK boleh capai `outletcfo.app` atau semak DNS; API Pages GitHub = 403. Tetapan Pages/Supabase/Cloudflare hanya pengguna di dashboard. Untuk bina TWA guna `ASSET_BASE=http://localhost:8765` (`python3 -m http.server 8765` dari root repo); `build.js` gantikan alamat tempatan dengan domain sebenar dan GAGAL kalau ada yang tertinggal.
+- Bina POS natif: JDK 21 (ada), SDK `platforms;android-36` + `build-tools;36.0.0` (dari `dl.google.com`), Gradle dari `services.gradle.org` -> GitHub Releases, pakej dari Maven Central yang sering beri **429 Too Many Requests** (bukan ralat kod): jalankan semula `./gradlew assembleRelease` dalam `android/native/build/pos/android` (Gradle menyambung dari simpanan), letak `org.gradle.parallel=false` dalam `~/.gradle/gradle.properties`, boleh guna gelung cuba semula 10x jeda 20s. `node build.mjs pos <keluar>` (env `ANDROID_HOME`, `KEYSTORE`, `KEY_ALIAS`, `KS_PASS`). Capacitor dipin `~8.3.7`, bluetooth-le `~8.4.0` (`package-lock.json` dalam repo).
+- `sleep` di latar depan disekat: guna Bash `run_in_background` + gelung `until`, atau alat Monitor (perlu dimuat melalui ToolSearch). Tool hasil bina besar: lampir fail melalui SendUserFile.
+- Ujian (`tests/`): `python3 -m http.server 8765` dari root repo; `SB_JS=<supabase.js 2.81.1 UMD dari npm pack dalam scratchpad>` `NODE_PATH=/opt/node-tools/node_modules` `node tests/<nama>.test.js`. Ujian baharu: `pos-native-printer` (7, jambatan Capacitor palsu), `pos-open-drawer` (5), `app-jualanpos` (14, DB palsu menapis seperti PostgREST), `pos-printer-reconnect` (4) dan `pos-printer.test.mjs` (sesi lain). Amalan: ujian MUTASI (rosakkan kod, ujian mesti gagal), kemudian pulihkan.
+- Cache service worker: `app/sw.js` v73, `pos/sw.js` v14 (naikkan setiap ubah fail `app/` / `pos/`; fail JS baru ke `SHELL`). POS dimuat dari web, jadi pembetulan web sampai tanpa APK baru; APK baru hanya untuk plugin/kebenaran/ikon/nama/domain/bingkai natif.
+- Kod web MESTI tahan APK lama (periksa `window.Capacitor` / plugin ada sebelum guna).
+
+C. **(Lama) Selesai 1 Dis**: Fasa 33 & 34 aktif dan disahkan di production; Fasa 34 terbukti di Rekod pengguna (shift 17:35-17:36: baris Cash RM15 + DuitNow QR RM8 = betul, satu
    baris setiap kaedah; pengguna sangka patut satu baris, sudah dijelaskan; kalau mahu SATU baris sahaja = migration baru, tunggu pengguna minta). POS: buang nota oren "Disimpan dalam tablet"
    dari dialog Dibayar; tajuk "Bill HH:MM" di Today guna `paid_at`; kiraan jumlah tablet dipindah ke `pos/js/calc.js` + ujian rawak 1500 bil vs DB (0 beza) + ujian UI diskaun.
    Harness DB tempatan: kalau container baru, server Postgres mati → `su postgres -c "/usr/lib/postgresql/16/bin/pg_ctl -D /var/tmp/pgharness -o '-p 54334 -k /var/tmp -c listen_addresses=' -l /var/tmp/pgharness.log -w start"`
