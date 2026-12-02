@@ -958,6 +958,8 @@ export const MS = {
   "Print failed: ": "Gagal cetak: ",
   "Printer": "Printer",
   "Connect printer": "Sambung printer",
+  "Connecting printer...": "Menyambung printer...",
+  "Printer not found. Switch it on, then tap Printer again to pick it from the list.": "Printer tak dijumpai. Hidupkan printer, kemudian tekan Printer sekali lagi untuk pilih dari senarai.",
   "This browser cannot use Bluetooth. Use Chrome on Android.": "Pelayar ini tak boleh guna Bluetooth. Guna Chrome di Android.",
   "Print a test receipt?": "Cetak resit ujian?",
   "Printer OK": "Printer OK",

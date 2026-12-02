@@ -315,6 +315,13 @@ Dikemas kini 30 Nov 2026. Fasa 29, 30, 31 aktif di production; Fasa 32 (diskaun 
   jangkaan laci betul semasa tutup shift) dan refund QR.
 - POS: setup menu di #/pos, buat order sebenar, cetak resit, semak "Jualan POS" di Rekod, bil terbuka, batal.
   Semak juga sama ada printer bersambung sendiri bila POS dibuka semula (`navigator.bluetooth.getDevices`).
+  **Printer sambung semula automatik (2 Dis, aduan pengguna: printer kena sambung semula setiap kali POS ditutup, kelam-kabut waktu ramai; terus ke `main`)**:
+  `printer.js` ingat id printer terakhir (`bp.pos.printer`), `start()` sambung semula bila POS dibuka, cuba lagi sendiri bila terputus
+  (jeda 1s→15s, maks 12 kali; sambung lagi bila skrin kelihatan atau masa cetak), setiap percubaan ada had masa 8s (cetak 6s), panggilan serentak
+  kongsi satu percubaan, cetak terputus di tengah disambung semula dari bait terakhir. Butang Printer: tekan 1 sambung semula tanpa senarai pilih,
+  tekan 2 buka senarai pilih. Ujian: `tests/pos-printer.test.mjs` (unit), `tests/pos-printer-reconnect.test.js` (UI). Cache POS v11.
+  **BELUM disahkan di tablet sebenar**: sama ada Chrome Android memulangkan printer dari `getDevices()` selepas POS ditutup (kalau tak, tiap kali
+  buka POS masih kena tekan Printer dua kali). Uji: sambung, tutup POS, buka semula, tengok butang jadi hijau sendiri.
   Semasa ditulis: 0 order POS, 0 menu berkategori di production.
 - Gaji: "Jika tidak hadir" di Staf, dan angka Gaji untuk "Minggu ini" (pekerja bulanan).
 - Gaji Fasa 20: bayar satu slip sebenar (owner), manager nampak "Simpan draf" sahaja, sebab elaun tercetak dalam PDF.

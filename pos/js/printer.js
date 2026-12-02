@@ -1,5 +1,11 @@
 // Printer resit Bluetooth (BLE) + arahan ESC/POS untuk kertas 58mm.
 // Terbukti dengan ZyWell Z58-III: servis 000018f0-..., tulis ke 00002af1-... (writeWithoutResponse).
+//
+// Sambungan: pengguna pilih printer SEKALI (choose). Selepas itu printer disambung semula SENDIRI:
+//  - bila POS dibuka semula (start): getDevices() + peranti terakhir yang diingat;
+//  - bila sambungan terputus (printer tidur / keluar jangkauan): cuba lagi dengan jeda 1s, 2s, 4s ... maksimum 15s;
+//  - bila skrin kembali kelihatan, dan masa cetak (print) kalau belum bersambung.
+// Setiap percubaan ada had masa (gatt.connect() asalnya boleh tergantung lama).
 const SERVICES = [
   '000018f0-0000-1000-8000-00805f9b34fb', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
   '49535343-fe7d-4ae5-8fa9-9fafd205e455', '0000ff00-0000-1000-8000-00805f9b34fb',
@@ -7,52 +13,102 @@ const SERVICES = [
   '0000ae30-0000-1000-8000-00805f9b34fb', '0000ae00-0000-1000-8000-00805f9b34fb'
 ];
 export const WIDTH = 32;                 // aksara sebaris (58mm, font A)
-let device = null, channel = null;
+const CONNECT_MS = 8000;                 // had masa satu percubaan sambung
+const PRINT_CONNECT_MS = 6000;           // had masa sambung semasa cetak (peniaga sedang menunggu)
+const MAX_AUTO_TRIES = 12;               // selepas ini berhenti sampai skrin dibuka semula / cetak / tekan butang
+const STORE = 'bp.pos.printer';
+let device = null, channel = null, inflight = null, retryTimer = null, retryN = 0, wanted = false, started = false;
+const hooked = new WeakSet();
 const listeners = new Set();
 const emit = () => listeners.forEach(fn => fn(status()));
 
 export const supported = () => 'bluetooth' in navigator;
-export const status = () => ({ connected: !!(channel && device?.gatt?.connected), name: device?.name || '' });
+export const status = () => ({ connected: !!(channel && device?.gatt?.connected), connecting: !!inflight, name: device?.name || '' });
 export const onStatus = fn => { listeners.add(fn); return () => listeners.delete(fn); };
 
-async function attach(dev) {
+// Ingat printer terakhir (id peranti Chrome) supaya sambung semula memilih yang betul, bukan sebarang peranti yang pernah dibenarkan.
+const recall = () => { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; } };
+const remember = d => { try { localStorage.setItem(STORE, JSON.stringify({ id: d.id || '', name: d.name || '' })); } catch { /* abaikan */ } };
+// Ada printer yang pernah disambung (dalam ingatan atau tersimpan)? Kalau ada, sambung semula dulu sebelum buka senarai pilih.
+export const known = () => !!(device || recall().id);
+
+const withTimeout = (p, ms, onTimeout) => new Promise((resolve, reject) => {
+  const timer = setTimeout(() => { try { onTimeout?.(); } catch { /* abaikan */ } reject(new Error('TIMEOUT')); }, ms);
+  p.then(v => { clearTimeout(timer); resolve(v); }, e => { clearTimeout(timer); reject(e); });
+});
+
+function scheduleRetry() {
+  if (retryTimer || !wanted || !device || status().connected || retryN >= MAX_AUTO_TRIES) return;
+  if (typeof document !== 'undefined' && document.hidden) return;      // jimat bateri; sambung semula bila skrin kelihatan
+  const wait = Math.min(1000 * 2 ** retryN, 15000); retryN++;
+  retryTimer = setTimeout(async () => { retryTimer = null; if (!(await reconnect())) scheduleRetry(); }, wait);
+}
+
+async function attach(dev, ms = CONNECT_MS) {
   device = dev;
-  device.addEventListener('gattserverdisconnected', () => { channel = null; emit(); }, { once: true });
-  const server = await device.gatt.connect();
-  channel = null;
+  if (!hooked.has(dev)) {          // satu pendengar sahaja setiap peranti, walau berapa kali sambung semula
+    hooked.add(dev);
+    dev.addEventListener('gattserverdisconnected', () => { channel = null; emit(); retryN = 0; scheduleRetry(); });
+  }
+  const server = await withTimeout(dev.gatt.connect(), ms, () => dev.gatt.disconnect());
+  let found = null;
   for (const s of await server.getPrimaryServices()) {
     for (const c of await s.getCharacteristics()) {
-      if (!channel && (c.properties.writeWithoutResponse || c.properties.write)) channel = c;
+      if (!found && (c.properties.writeWithoutResponse || c.properties.write)) found = c;
     }
   }
-  if (!channel) throw new Error('No writable channel on this printer');
+  if (!found) throw new Error('No writable channel on this printer');
+  channel = found; wanted = true; retryN = 0; clearTimeout(retryTimer); retryTimer = null;
+  remember(dev);
   emit();
 }
 
-// Pilih printer (perlu sentuhan pengguna). Chrome ingat kebenaran untuk sambungan semula.
+// Pilih printer (perlu sentuhan pengguna). Hanya perlu SEKALI; selepas itu sambung semula automatik.
 export async function choose() {
   const dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: SERVICES });
   await attach(dev);
 }
 
-// Cuba sambung semula ke printer yang pernah dibenarkan (jika Chrome sokong getDevices).
-export async function reconnect() {
-  if (status().connected) return true;
+async function doReconnect(ms) {
   try {
-    if (device) { await attach(device); return true; }
+    if (device) { await attach(device, ms); return true; }
     if (!navigator.bluetooth?.getDevices) return false;
-    const list = await navigator.bluetooth.getDevices();
-    for (const d of list) { try { await attach(d); return true; } catch { /* cuba seterusnya */ } }
+    let list = await navigator.bluetooth.getDevices();
+    const id = recall().id, mine = list.filter(d => d.id === id);
+    if (mine.length) list = mine;                      // ada printer terakhir: cuba itu sahaja
+    for (const d of list) { try { await attach(d, ms); return true; } catch { /* cuba seterusnya */ } }
   } catch { /* abaikan */ }
   return false;
 }
 
+// Sambung semula ke printer yang dikenali. Panggilan serentak berkongsi satu percubaan (tak bertindih).
+export function reconnect({ timeout = CONNECT_MS } = {}) {
+  if (status().connected) return Promise.resolve(true);
+  if (!inflight) { inflight = doReconnect(timeout).finally(() => { inflight = null; emit(); }); emit(); }
+  return inflight;
+}
+
+// Dipanggil sekali bila POS dibuka: sambung semula, dan teruskan cuba sendiri kalau printer belum hidup.
+export async function start() {
+  if (!started) {
+    started = true;
+    wanted = !!recall().id;
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && wanted && !status().connected) { retryN = 0; reconnect().then(ok => { if (!ok) scheduleRetry(); }); }
+    });
+  }
+  const ok = await reconnect();
+  if (!ok) scheduleRetry();
+  return ok;
+}
+
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 export async function print(bytes) {
-  if (!status().connected && !(await reconnect())) throw new Error('NOT_CONNECTED');
+  if (!status().connected && !(await reconnect({ timeout: PRINT_CONNECT_MS }))) throw new Error('NOT_CONNECTED');
   let sent = 0;   // bait yang SUDAH sampai ke printer (chunk yang gagal tak dikira)
   const send = async size => {
     while (sent < bytes.length) {
+      if (!channel) throw new Error('NOT_CONNECTED');
       const part = bytes.slice(sent, sent + size);
       if (channel.properties.writeWithoutResponse) await channel.writeValueWithoutResponse(part);
       else await channel.writeValueWithResponse(part);
@@ -61,8 +117,12 @@ export async function print(bytes) {
     }
   };
   // Gagal dengan chunk 100: sambung dari bait terakhir yang berjaya dengan chunk 20. JANGAN hantar semula dari awal,
-  // kalau tak resit tercetak dua kali (dan laci duit dibuka dua kali).
-  try { await send(100); } catch { await send(20); }
+  // kalau tak resit tercetak dua kali (dan laci duit dibuka dua kali). Kalau sambungan terputus di tengah cetakan,
+  // sambung semula dahulu, kemudian teruskan dari bait yang belum sampai.
+  try { await send(100); } catch {
+    if (!status().connected && !(await reconnect({ timeout: PRINT_CONNECT_MS }))) throw new Error('NOT_CONNECTED');
+    await send(20);
+  }
 }
 
 // ---------- ESC/POS ----------

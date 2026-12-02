@@ -138,7 +138,7 @@ async function enter() {
   renderOrder();
   refreshOpenCount();
   if (!st.offline) syncOutbox();
-  printer.reconnect().then(paintPrinter);
+  printer.start().then(paintPrinter);   // sambung semula printer terakhir; cuba lagi sendiri kalau belum hidup
 }
 
 // Fasa 33 dijalankan? (pos_offline_ready). Kalau belum, jual/bayar offline dimatikan (simpan bil masih boleh).
@@ -878,17 +878,27 @@ async function tryPrint(bytes, fromDone) {
 function paintPrinter() {
   const s = printer.status();
   $('printerBtn').classList.toggle('ok', s.connected);
-  $('printerLabel').textContent = s.connected ? (s.name || t('Printer')) : t('Connect printer');
+  $('printerLabel').textContent = s.connected ? (s.name || t('Printer')) : s.connecting ? t('Connecting printer...') : t('Connect printer');
 }
 printer.onStatus(paintPrinter);
+// Tekan 1 (printer pernah disambung): cuba sambung semula, TANPA senarai pilih. Kalau gagal, tekan 2 buka senarai pilih.
+// (Senarai pilih perlukan sentuhan baharu; menunggu sambungan menghabiskan sentuhan tadi, jadi tak boleh dalam tekanan yang sama.)
+let pickNext = false;
 $('printerBtn').onclick = async () => {
   if (!printer.supported()) { toast(t('This browser cannot use Bluetooth. Use Chrome on Android.'), 'error'); return; }
   if (printer.status().connected) {
     if (confirm(t('Print a test receipt?'))) tryPrint(printer.escpos().init().align('center').text('OutletCFO POS').text(t('Printer OK')).feed(4).cut().bytes());
     return;
   }
-  try { await printer.choose(); toast(t('Printer connected.')); }
-  catch (e) { if (e.name !== 'NotFoundError') toast(t('Could not connect printer: ') + e.message, 'error'); }
+  try {
+    if (printer.known() && !pickNext) {
+      toast(t('Connecting printer...'));
+      if (await printer.reconnect({ timeout: 5000 })) toast(t('Printer connected.'));
+      else { pickNext = true; toast(t('Printer not found. Switch it on, then tap Printer again to pick it from the list.'), 'error'); }
+    } else {
+      await printer.choose(); pickNext = false; toast(t('Printer connected.'));
+    }
+  } catch (e) { if (e.name !== 'NotFoundError') toast(t('Could not connect printer: ') + e.message, 'error'); }
   paintPrinter();
 };
 
