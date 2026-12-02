@@ -6,6 +6,7 @@
 //  - bila sambungan terputus (printer tidur / keluar jangkauan): cuba lagi dengan jeda 1s, 2s, 4s ... maksimum 15s;
 //  - bila skrin kembali kelihatan, dan masa cetak (print) kalau belum bersambung.
 // Setiap percubaan ada had masa (gatt.connect() asalnya boleh tergantung lama).
+import { isNative, nativeBluetooth } from './printer-native.js';
 const SERVICES = [
   '000018f0-0000-1000-8000-00805f9b34fb', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
   '49535343-fe7d-4ae5-8fa9-9fafd205e455', '0000ff00-0000-1000-8000-00805f9b34fb',
@@ -19,10 +20,13 @@ const MAX_AUTO_TRIES = 12;               // selepas ini berhenti sampai skrin di
 const STORE = 'bp.pos.printer';
 let device = null, channel = null, inflight = null, retryTimer = null, retryN = 0, wanted = false, started = false;
 const hooked = new WeakSet();
+// Pengangkutan: app Android natif (Capacitor) guna plugin Bluetooth yang boleh sambung semula senyap; Chrome guna Web Bluetooth.
+let nativeBt = null;
+const bt = () => (isNative() ? (nativeBt ||= nativeBluetooth({ recall })) : navigator.bluetooth);
 const listeners = new Set();
 const emit = () => listeners.forEach(fn => fn(status()));
 
-export const supported = () => 'bluetooth' in navigator;
+export const supported = () => isNative() || 'bluetooth' in navigator;
 export const status = () => ({ connected: !!(channel && device?.gatt?.connected), connecting: !!inflight, name: device?.name || '' });
 export const onStatus = fn => { listeners.add(fn); return () => listeners.delete(fn); };
 
@@ -68,19 +72,19 @@ async function attach(dev, ms = CONNECT_MS) {
 export async function choose({ remembered = false } = {}) {
   const nm = remembered ? recall().name : '';
   const opts = nm ? { filters: [{ namePrefix: nm }], optionalServices: SERVICES } : { acceptAllDevices: true, optionalServices: SERVICES };
-  const dev = await navigator.bluetooth.requestDevice(opts);
+  const dev = await bt().requestDevice(opts);
   await attach(dev);
 }
 
 // Boleh sambung semula TANPA senarai pilih? getDevices() dimatikan secara lalai di Chrome Android (perlu flag),
 // jadi selepas POS ditutup dan dibuka semula, satu-satunya jalan ialah senarai pilih (perlu sentuhan pengguna).
-export const canReconnect = () => !!(device || navigator.bluetooth?.getDevices);
+export const canReconnect = () => !!(device || bt()?.getDevices);
 
 async function doReconnect(ms) {
   try {
     if (device) { await attach(device, ms); return true; }
-    if (!navigator.bluetooth?.getDevices) return false;
-    let list = await navigator.bluetooth.getDevices();
+    if (!bt()?.getDevices) return false;
+    let list = await bt().getDevices();
     const id = recall().id, mine = list.filter(d => d.id === id);
     if (mine.length) list = mine;                      // ada printer terakhir: cuba itu sahaja
     for (const d of list) { try { await attach(d, ms); return true; } catch { /* cuba seterusnya */ } }
