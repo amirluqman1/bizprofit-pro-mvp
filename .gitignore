@@ -3,3 +3,10 @@
 *.jks
 *.keystore
 android/keys/
+
+# Android natif: hanya skrip + konfigurasi dalam repo. Hasil janaan, kunci dan pakej npm TIDAK.
+android/native/node_modules/
+android/native/build/
+android/native/out/
+*.jks
+*.keystore

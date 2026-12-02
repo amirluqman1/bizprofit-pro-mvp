@@ -20,21 +20,24 @@ const { TwaManifest, TwaGenerator, ConsoleLog } = require(process.env.BUBBLEWRAP
   const PASS = fs.readFileSync(process.env.KEY_PASS_FILE, 'utf8').trim();
   if (!SDK || !KS) throw new Error('ANDROID_HOME dan KEYSTORE wajib');
   const origin = `https://${cfg.host}`, base = origin + (cfg.basePath || '');
+  // ASSET_BASE (pilihan): ambil manifest + ikon dari tempat lain semasa MEMBINA (cth. http://localhost:8765 dari salinan repo, bila
+  // sandbox tak boleh capai domain sebenar). Tetapan dalam APK (host, startUrl) kekal domain sebenar.
+  const assetBase = process.env.ASSET_BASE ? process.env.ASSET_BASE.replace(/\/$/, '') + (cfg.basePath || '') : base;
 
   // 1) Mula dari manifest web sebenar, kemudian tetapkan nilai kita (pakej, nama, warna, versi, kunci)
-  const m = await TwaManifest.fromWebManifest(base + cfg.manifestPath);
+  const m = await TwaManifest.fromWebManifest(assetBase + cfg.manifestPath);
   const ColorLib = require(require.resolve('color', { paths: [process.env.BUBBLEWRAP || __dirname] }));   // pakej 'color' yang sama dengan Bubblewrap
   const C = hex => (ColorLib.default || ColorLib)(hex);   // Bubblewrap perlukan objek Color, bukan teks
   const theme = C(cfg.themeColor), bg = C(cfg.backgroundColor);
   Object.assign(m, {
     packageId: cfg.packageId, host: cfg.host, name: cfg.name, launcherName: cfg.launcherName,
     startUrl: (cfg.basePath || '') + cfg.startPath,
-    iconUrl: base + cfg.iconPath, maskableIconUrl: cfg.maskableIconPath ? base + cfg.maskableIconPath : undefined,
+    iconUrl: assetBase + cfg.iconPath, maskableIconUrl: cfg.maskableIconPath ? assetBase + cfg.maskableIconPath : undefined,
     themeColor: theme, themeColorDark: theme, navigationColor: theme, navigationColorDark: theme,
     navigationDividerColor: theme, navigationDividerColorDark: theme, backgroundColor: bg,
     orientation: cfg.orientation || 'default', display: 'standalone', enableNotifications: false, shortcuts: [],
     fallbackType: 'customtabs', minSdkVersion: 24 /* Android 7.0+: androidbrowserhelper 2.8 */, appVersionCode: cfg.versionCode, appVersionName: cfg.versionName,
-    signingKey: { path: KS, alias: ALIAS }, fullScopeUrl: new URL(base + '/'), generatorApp: 'bizprofit-android-build'
+    signingKey: { path: KS, alias: ALIAS }, fullScopeUrl: new URL(base + '/'), webManifestUrl: new URL(base + cfg.manifestPath), generatorApp: 'bizprofit-android-build'
   });
   const bad = m.validate(); if (bad) throw new Error('twa-manifest tak sah: ' + bad);
 
