@@ -121,6 +121,7 @@ async function enter() {
   $('app').hidden = false;
   $('topOutlet').textContent = session.outlets.find(o => o.id === st.outletId)?.name || '';
   $('whoami').textContent = `${session.user.email} · ${session.outlets.find(o => o.id === st.outletId)?.name || ''}`;
+  $('openDrawer').hidden = !session.isManagerUp;   // buka laci tanpa jualan: manager ke atas sahaja
   st.cart = newCart();
   if (!menuEditReady) { setupDialogs(); setupShift({ st, onChange: () => saveData(st), syncNow: syncOutbox }); menuEditReady = true; }
   document.querySelector('[data-view="summary"]').hidden = !session.isManagerUp;   // tab Summary: manager ke atas
@@ -1133,6 +1134,14 @@ $('moreBtn').onclick = () => {
 };
 document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { setLang(b.dataset.lang); renderThemeList(); if (menuEditReady) setupDialogs(); $('moreDialog').close(); renderOrder(); paintPrinter(); if (st.view !== 'order') showView(st.view); });
 $('changeOutlet').onclick = () => { $('moreDialog').close(); pickedOutlet.set(''); pickOutlet(); };
+// Buka laci duit tanpa jualan (tukar duit kecil, semak laci). Hanya hantar arahan ke printer: tiada rekod di pangkalan data,
+// jadi dihadkan kepada manager ke atas. Laci tidak buka jika printer belum bersambung.
+$('openDrawer').onclick = async () => {
+  if (!session.isManagerUp) return;
+  if (!printer.status().connected) { toast(t('Connect the printer first to open the cash drawer.'), 'error'); return; }
+  try { await printer.print(printer.escpos().init().drawer().bytes()); $('moreDialog').close(); toast(t('Cash drawer opened.')); }
+  catch (e) { toast(t('Could not open the cash drawer: ') + e.message, 'error'); }
+};
 $('logout').onclick = async () => {
   if (st.pending > 0) { toast(t('Send unsent sales before logging out.'), 'error'); return; }   // jualan belum dihantar mesti dihantar oleh pengguna yang sama
   if (!confirm(t('Log out from this tablet?'))) return;

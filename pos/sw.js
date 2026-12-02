@@ -2,7 +2,7 @@
 // Strategi: rangkaian dahulu (versi terkini bila ada talian), jatuh balik ke simpanan bila rangkaian gagal atau lambat.
 // Panggilan ke Supabase TIDAK disentuh (data diurus oleh pos/js/offline.js).
 // Tambah fail JS/CSS baharu dalam pos/ atau app/js yang diimport POS? Tambah ke SHELL dan naikkan CACHE.
-const CACHE = 'bizprofit-pos-v9';
+const CACHE = 'bizprofit-pos-v10';
 const SHELL = [
   './', './index.html', './pos.css', './manifest.webmanifest',
   './js/app.js', './js/printer.js', './js/shift.js', './js/modifiers.js', './js/inject.js', './js/refund.js', './js/theme.js', './js/menu-edit.js', './js/offline.js', './js/outbox.js', './js/backstack.js', './js/calc.js',
