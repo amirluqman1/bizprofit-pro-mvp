@@ -1100,10 +1100,15 @@ async function renderSummary() {
   };
 }
 
+// Hari yang dipapar di tab Today. Owner/admin boleh pilih hari lepas (untuk batal/refund order semalam selepas shift ditutup);
+// manager ke bawah kekal hari ini sahaja (RLS pun hanya beri mereka order hari ini). Dipulihkan ke hari ini bila POS dibuka semula.
+let todayPick = '';
 async function renderToday() {
   const box = $('viewToday');
   box.innerHTML = `<div class="empty">${t('Loading…')}</div>`;
-  const today = todayKL();
+  const realToday = todayKL();
+  const today = session.isAdminUp && todayPick && todayPick < realToday ? todayPick : realToday;
+  const isPast = today !== realToday;
   // Ikut masa BAYAR / BATAL (waktu Malaysia), sama dengan Rekod & shift, bukan order_date (tarikh bil dibuka).
   const from = new Date(`${today}T00:00:00+08:00`).toISOString(), to = new Date(`${addDays(today, 1)}T00:00:00+08:00`).toISOString();
   const { data, error } = await sb.from('pos_orders').select('*').eq('outlet_id', st.outletId)
@@ -1119,7 +1124,11 @@ async function renderToday() {
   // Refund (Fasa 26, owner/admin): null = belum dijalankan, butang Refund disembunyi.
   const refunds = session.isAdminUp ? await refundTotals(paid.map(o => o.id)) : null;
   const refundSum = refunds ? [...refunds.values()].reduce((a, v) => a + v, 0) : 0;
-  box.innerHTML = `<div id="todayShift"></div><div class="summary"><div><b>${rm(sum / 100)}</b><span>${t('{n} paid orders', { n: paid.length })}</span></div>
+  const dayNav = session.isAdminUp ? `<div class="daynav"><button type="button" class="btn ghost" data-day="-1" aria-label="${t('Previous day')}">‹</button>
+      <input type="date" id="todayDate" value="${esc(today)}" max="${esc(realToday)}" aria-label="${t('Date')}">
+      <button type="button" class="btn ghost" data-day="1" aria-label="${t('Next day')}" ${isPast ? '' : 'disabled'}>›</button>
+      ${isPast ? `<button type="button" class="btn ghost" data-day="0">${t('Today')}</button>` : ''}</div>` : '';
+  box.innerHTML = `${dayNav}${isPast ? '' : '<div id="todayShift"></div>'}<div class="summary"><div><b>${rm(sum / 100)}</b><span>${t('{n} paid orders', { n: paid.length })}</span></div>
       ${Object.entries(byMethod).map(([m, v]) => `<div><b>${rm(v / 100)}</b><span>${esc(m)}</span></div>`).join('')}
       ${discSum ? `<div><b>${rm(discSum / 100)}</b><span>${t('Discounts given')}</span></div>` : ''}
       ${refundSum ? `<div><b class="neg">−${rm(refundSum / 100)}</b><span>${t('Refunds')}</span></div>` : ''}</div>
@@ -1127,9 +1136,21 @@ async function renderToday() {
         <small>${timeOf(when(o))} · ${o.status === 'batal' ? `${t('Cancelled')}${o.void_reason ? ': ' + esc(o.void_reason) : ''}` : esc(o.payment_method || '')}${Number(o.discount_amount) > 0 && o.status !== 'batal' ? ` · ${t('Discount')} −${rm(o.discount_amount)}${o.discount_reason ? ' (' + esc(o.discount_reason) + ')' : ''}` : ''}</small></div>
         <span class="amt">${rm(o.total)}${refunds?.get(o.id) ? `<small class="neg">−${rm(refunds.get(o.id) / 100)}</small>` : ''}</span>
         ${o.status === 'dibayar' ? `<button type="button" class="btn ghost" data-print="${esc(o.id)}">${t('Print')}</button>${refunds ? `<button type="button" class="btn ghost" data-refund="${esc(o.id)}">${t('Refund')}</button>` : ''}${session.isAdminUp && !refunds?.get(o.id) ? `<button type="button" class="btn link danger" data-void="${esc(o.id)}">${t('Cancel')}</button>` : ''}` : ''}
-      </div>`).join('') : `<div class="empty">${t('No orders yet today.')}</div>`}`;
-  renderShiftToday($('todayShift'));
+      </div>`).join('') : `<div class="empty">${isPast ? t('No orders on this day.') : t('No orders yet today.')}</div>`}`;
+  if (!isPast) renderShiftToday($('todayShift'));
+  box.onchange = e => {
+    if (e.target.id !== 'todayDate' || !e.target.value) return;
+    todayPick = e.target.value >= realToday ? '' : e.target.value;   // tak boleh hari depan
+    renderToday();
+  };
   box.onclick = async e => {
+    const dn = e.target.closest('[data-day]');
+    if (dn) {
+      const step = Number(dn.dataset.day);
+      todayPick = step === 0 ? '' : (addDays(today, step) >= realToday ? '' : addDays(today, step));
+      renderToday();
+      return;
+    }
     const pr = e.target.closest('[data-print]');
     if (pr) {
       try { const r = await fetchReceipt(pr.dataset.print); st.lastReceipt = r; tryPrint(receiptBytes(r)); }
@@ -1140,6 +1161,9 @@ async function renderToday() {
     if (rf) { openRefund(orders.find(o => o.id === rf.dataset.refund), { onDone: renderToday, print: bytes => tryPrint(bytes) }); return; }
     const v = e.target.closest('[data-void]');
     if (!v) return;
+    // Order hari lepas dibayar tunai: pembatalan ditolak dari jangkaan laci shift yang sedang dibuka (void_shift_id), jadi beri amaran.
+    const vo = orders.find(o => o.id === v.dataset.void);
+    if (isPast && isCash(vo?.payment_method) && !confirm(t('This is a cash order from an earlier day. Cancelling it takes the cash out of the drawer of the shift that is open now. Continue?'))) return;
     const reason = prompt(t('Reason for cancelling this paid order:'));
     if (reason === null) return;
     const { error: err } = await sb.rpc('pos_void_order', { p_order: v.dataset.void, p_reason: reason });
