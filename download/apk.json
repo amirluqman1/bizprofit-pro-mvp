@@ -1,0 +1,15 @@
+{
+  "updated": "2026-12-02",
+  "pos": {
+    "file": "outletcfo-pos.apk",
+    "version": "1.0.1",
+    "size": 3403078,
+    "sha256": "58de4629706a9de89d7ded1184ebd0a1e2e34b841b508ab09a024e13d563a25c"
+  },
+  "app": {
+    "file": "outletcfo-backoffice.apk",
+    "version": "1.0.1",
+    "size": 1210134,
+    "sha256": "25b30474c512ba67900ef3c099572e3e4e1d746bcd39ae64b0b30e08f052ff73"
+  }
+}

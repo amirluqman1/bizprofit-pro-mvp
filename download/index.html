@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0F172A">
+<title>Download OutletCFO</title>
+<link rel="icon" href="../app/icons/icon-192.png">
+<style>
+  :root { --bg:#f4f6fb; --card:#fff; --ink:#0f172a; --mute:#5b6577; --line:#dde3ee; --blue:#2f6bff; --green:#0f7b55; --warn:#8a5a00; --warnbg:#fff5dd; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0b1222; --card:#131c33; --ink:#e8edf7; --mute:#9aa6bd; --line:#26324d; --blue:#6f98ff; --green:#22b07d; --warn:#f4c26b; --warnbg:#2a2412; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  .wrap { max-width:560px; margin:0 auto; padding:20px 16px 48px; }
+  header { display:flex; align-items:center; gap:12px; margin:8px 0 18px; }
+  header img { width:48px; height:48px; border-radius:12px; }
+  header h1 { font-size:22px; margin:0; letter-spacing:-.02em; } header h1 span { color:var(--blue); }
+  header p { margin:0; color:var(--mute); font-size:14px; }
+  .lang { margin-left:auto; display:flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  .lang button { border:0; background:transparent; color:var(--mute); padding:8px 12px; font:inherit; font-weight:600; cursor:pointer; }
+  .lang button[aria-pressed="true"] { background:var(--blue); color:#fff; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px; margin:0 0 14px; }
+  .card h2 { font-size:18px; margin:0 0 4px; } .card p { margin:0 0 12px; color:var(--mute); }
+  .btn { display:block; text-align:center; padding:16px; border-radius:14px; background:var(--green); color:#fff; font-size:18px; font-weight:700; text-decoration:none; }
+  .btn:active { transform:translateY(1px); }
+  .meta { margin:10px 0 0; font-size:13px; color:var(--mute); }
+  details { margin-top:8px; font-size:13px; color:var(--mute); } summary { cursor:pointer; }
+  code { display:block; word-break:break-all; font:12px/1.4 ui-monospace,Menlo,Consolas,monospace; margin-top:6px; padding:8px; border-radius:8px; background:var(--bg); color:var(--ink); }
+  ol { margin:8px 0 0; padding-left:22px; } li { margin:7px 0; }
+  .note { background:var(--warnbg); color:var(--warn); border-radius:12px; padding:12px 14px; font-size:14px; margin:0 0 14px; }
+  h3 { font-size:16px; margin:0 0 4px; }
+  footer { color:var(--mute); font-size:13px; text-align:center; margin-top:22px; }
+  [data-l] { display:none; } html[data-lang="en"] [data-l="en"], html[data-lang="ms"] [data-l="ms"] { display:revert; }
+  html[data-lang="en"] span[data-l="en"], html[data-lang="ms"] span[data-l="ms"] { display:inline; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="../app/icons/icon-192.png" alt="">
+    <div><h1>Outlet<span>CFO</span></h1><p data-l="en">Android app download</p><p data-l="ms">Muat turun app Android</p></div>
+    <div class="lang" role="group" aria-label="Language"><button type="button" data-set="en">EN</button><button type="button" data-set="ms">BM</button></div>
+  </header>
+
+  <section class="card">
+    <h2>OutletCFO POS</h2>
+    <p data-l="en">For the counter tablet: orders, payment, receipts. Connects to the Bluetooth printer and remembers it.</p>
+    <p data-l="ms">Untuk tablet kaunter: order, bayaran, resit. Bersambung ke printer Bluetooth dan mengingatinya.</p>
+    <a class="btn" id="posBtn" href="outletcfo-pos.apk" download>
+      <span data-l="en">Download POS (APK)</span><span data-l="ms">Muat turun POS (APK)</span>
+    </a>
+    <div class="meta" id="posMeta"></div>
+    <details><summary><span data-l="en">Check file (SHA-256)</span><span data-l="ms">Semak fail (SHA-256)</span></summary><code id="posSha"></code></details>
+  </section>
+
+  <section class="card">
+    <h2>OutletCFO</h2>
+    <p data-l="en">Back office for owners and admins: records, stock, reports, staff and payroll.</p>
+    <p data-l="ms">Back office untuk owner dan admin: rekod, stok, laporan, pekerja dan gaji.</p>
+    <a class="btn" id="appBtn" href="outletcfo-backoffice.apk" download>
+      <span data-l="en">Download OutletCFO (APK)</span><span data-l="ms">Muat turun OutletCFO (APK)</span>
+    </a>
+    <div class="meta" id="appMeta"></div>
+    <details><summary><span data-l="en">Check file (SHA-256)</span><span data-l="ms">Semak fail (SHA-256)</span></summary><code id="appSha"></code></details>
+  </section>
+
+  <section class="card">
+    <h3 data-l="en">How to install</h3><h3 data-l="ms">Cara pasang</h3>
+    <ol data-l="en">
+      <li>Tap the download button above, then open the file when it finishes.</li>
+      <li>If Android asks, allow <b>Install unknown apps</b> for your browser (one time).</li>
+      <li>Tap <b>Install</b>. If Play Protect warns, choose <b>Install anyway</b> (the app is not from the Play Store).</li>
+      <li>Open the app and log in. On the POS tablet, tap <b>Printer</b>, allow Bluetooth, and pick the printer once.</li>
+    </ol>
+    <ol data-l="ms">
+      <li>Tekan butang muat turun di atas, kemudian buka fail bila siap.</li>
+      <li>Kalau Android minta, benarkan <b>Install unknown apps</b> untuk pelayar anda (sekali sahaja).</li>
+      <li>Tekan <b>Install</b>. Kalau Play Protect beri amaran, pilih <b>Install anyway</b> (app ini bukan dari Play Store).</li>
+      <li>Buka app dan log masuk. Di tablet POS, tekan <b>Printer</b>, benarkan Bluetooth, dan pilih printer sekali sahaja.</li>
+    </ol>
+  </section>
+
+  <p class="note" data-l="en"><b>Updating?</b> Install the new file over the old one. Your login and data stay. Use the same account type per tablet: an outlet admin or staff account (not the owner) so the outlet stays fixed.</p>
+  <p class="note" data-l="ms"><b>Kemas kini?</b> Pasang fail baru atas yang lama. Log masuk dan data kekal. Guna akaun admin atau staf outlet itu di setiap tablet (bukan owner) supaya outlet terkunci.</p>
+
+  <footer><span data-l="en">Only install files from this page. Different from the Chrome version: the app keeps its own login.</span><span data-l="ms">Pasang fail dari halaman ini sahaja. Berbeza daripada versi Chrome: app ini simpan log masuk sendiri.</span></footer>
+</div>
+<script>
+  // Bahasa: lalai English, boleh tukar ke BM dan diingat pada peranti ini (localStorage boleh gagal dalam mod peribadi).
+  const root = document.documentElement;
+  const get = () => { try { return localStorage.getItem('dl.lang'); } catch { return null; } };
+  const put = v => { try { localStorage.setItem('dl.lang', v); } catch { /* abaikan */ } };
+  function setLang(l) { root.dataset.lang = l; root.lang = l === 'ms' ? 'ms' : 'en'; document.title = l === 'ms' ? 'Muat turun OutletCFO' : 'Download OutletCFO';
+    document.querySelectorAll('.lang button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.set === l))); }
+  document.querySelectorAll('.lang button').forEach(b => b.onclick = () => { setLang(b.dataset.set); put(b.dataset.set); });
+  setLang(get() === 'ms' ? 'ms' : 'en');
+
+  // Versi, saiz dan SHA-256 dibaca daripada apk.json (ditulis oleh android/publish-download.mjs). Butang berfungsi walaupun ini gagal.
+  const mb = n => (n / 1048576).toFixed(1) + ' MB';
+  fetch('apk.json', { cache: 'no-store' }).then(r => r.json()).then(j => {
+    for (const [k, id] of [['pos', 'pos'], ['app', 'app']]) {
+      const f = j[k]; if (!f) continue;
+      document.getElementById(id + 'Btn').setAttribute('href', f.file);
+      document.getElementById(id + 'Meta').textContent = 'v' + f.version + ' · ' + mb(f.size) + ' · ' + j.updated;
+      document.getElementById(id + 'Sha').textContent = f.sha256;
+    }
+  }).catch(() => { /* tanpa maklumat versi */ });
+</script>
+</body>
+</html>

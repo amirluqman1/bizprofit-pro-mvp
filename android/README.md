@@ -36,6 +36,15 @@ Hanya skrip + config + `package-lock.json` dalam repo; projek janaan, `node_modu
 (sambung semula, had masa, cetak sambung dari bait terakhir) dikongsi dengan Chrome. Aktif hanya bila `window.Capacitor.isNativePlatform()`. Ujian: `tests/pos-native-printer.test.js`.
 Printer yang diingat disimpan sebagai alamat MAC dalam `localStorage['bp.pos.printer']`; `getDevices()` natif pulangkan printer itu terus supaya sambung semula berlaku tanpa sentuhan.
 
+## Terbitkan APK (halaman muat turun)
+`https://outletcfo.app/download/` (folder `download/` dalam repo, dihidangkan GitHub Pages): butang muat turun untuk kedua-dua APK, arahan pasang EN/BM, versi + SHA-256. APK di situ AWAM (sesiapa dengan pautan boleh muat turun;
+bertandatangan, tiada rahsia, app tetap perlu log masuk). Selepas membina APK baru:
+```bash
+node android/publish-download.mjs <pos.apk> <backoffice.apk> <versionName>   # salin sebagai outletcfo-pos.apk + outletcfo-backoffice.apk, tulis download/apk.json (SHA-256, saiz)
+git add download && git commit -m "Android: publish APK <versi>" && git push   # ke main
+```
+Setiap penerbitan menambah ~4.6 MB pada sejarah git (APK binari). Kalau repo jadi terlalu besar, pindah ke GitHub Releases atau Play Store (Play App Signing).
+
 ## Bina: back office (TWA)
 Keperluan: SDK, JDK, `npm i @bubblewrap/core` dalam folder lain (cth. `/var/tmp/twa`), kunci `.jks` + fail kata laluan.
 ```bash

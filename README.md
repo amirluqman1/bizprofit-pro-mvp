@@ -4,6 +4,7 @@ Sistem pengurusan F&B berbilang outlet: kewangan, stok, pekerja dan gaji.
 Dibina sebagai PWA (HTML, CSS, JavaScript) dengan Supabase. Sedia untuk SaaS (setiap syarikat terasing).
 
 **App:** https://outletcfo.app/app/  ·  **POS:** https://outletcfo.app/pos/
+**Muat turun APK Android:** https://outletcfo.app/download/
 
 ## Ciri
 - **Home** — sekilas hari ini: Profit Bersih (dengan trend 7 hari), Jualan, Perbelanjaan, Transaksi; *Needs attention* (stok habis/rendah, food cost outlet > 35%); transaksi terkini
