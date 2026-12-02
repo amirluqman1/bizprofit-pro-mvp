@@ -298,7 +298,7 @@ Dikemas kini 30 Nov 2026 (kerja 2 Dis: jenama OutletCFO, domain, APK natif, hala
 - **POS butang "Open cash drawer" (2 Dis, laporan pengguna: "takde butang open cash drawer")**: menu ☰ -> Open cash drawer (`#openDrawer`, `pos/js/app.js`), hantar `ESC p` pin 2 + pin 5 melalui printer (`printer.escpos().drawer()`), TIADA rekod di pangkalan data (tanpa migration).
   **Manager ke atas sahaja** (`session.isManagerUp`; staf biasa tak nampak) kerana "no sale" tak meninggalkan jejak; kalau pengguna mahu staf boleh juga, ubah satu baris `hidden` (dan pertimbang log audit = migration, perlu izin). Laci tak buka kalau printer belum bersambung (toast ralat). Ujian `tests/pos-open-drawer.test.js` (5 kes, 3 mutasi tertangkap).
   Cache: `app/sw.js` v72, `pos/sw.js` v10. Belum diuji di Z58-III sebenar (laci DK masih belum disahkan, lihat bahagian "Perlu disahkan").
-- **[DI CABANG `ccr-61da6ac4-pvngza` SAHAJA (`d74ee7d`), BELUM DI `main`: menunggu pengguna setuju merge]** **Jualan POS ikut tarikh di back office (2 Dis, permintaan pengguna: "summary POS hanya 1 hari, buat dalam app siap kalendar untuk pilih")**: halaman `#/jualanpos` (`app/js/pages/jualanpos.js`, Menu → Tools → "POS sales", owner/admin sahaja, `tab: false`).
+- **[Merge ke `main` 2 Dis atas arahan pengguna]** **Jualan POS ikut tarikh di back office (2 Dis, permintaan pengguna: "summary POS hanya 1 hari, buat dalam app siap kalendar untuk pilih")**: halaman `#/jualanpos` (`app/js/pages/jualanpos.js`, Menu → Tools → "POS sales", owner/admin sahaja, `tab: false`).
   Pemilih tarikh = kawalan `datenav` + dialog julat Laporan (pratetap Hari ini/Semalam/Minggu/Bulan/7 & 30 hari + kalendar `<input type=date>` From/To, maks 120 hari, tak boleh masa depan). Sumber SAMA dengan tab Summary POS (`pos_orders` dibayar + `pos_order_items` + `pos_refunds`, ikut `paid_at` waktu KL),
   mengikut outlet global app (All outlets = jumlah semua + tab Outlet). Tab: Day (julat >1 hari), Category, Item, Payment, Staff. **Hanya owner/admin kerana RLS `baca order pos` memberi manager order HARI INI sahaja** (data tarikh lama separuh = memperdaya); tiada migration. Tahan DB lama (lajur `discount_amount` dicuba dulu, `pos_refunds` gagal = tile refund disembunyi).
   Ujian `tests/app-jualanpos.test.js` (14 kes, pangkalan data palsu yang menapis seperti PostgREST; 6 mutasi tertangkap). Cache `app/sw.js` v73. Belum dilihat pengguna dengan data sebenar. Pilihan lanjutan jika diminta: eksport CSV, buka manager (perlu migration RLS), senarai order bagi satu hari.
@@ -337,7 +337,7 @@ Dikemas kini 30 Nov 2026 (kerja 2 Dis: jenama OutletCFO, domain, APK natif, hala
 - Supabase → Authentication: benarkan sign-up + Redirect URL `https://amirluqman1.github.io/bizprofit-pro-mvp/`.
 
 ### Seterusnya (ikut keutamaan; tanya pengguna dahulu sebelum mula)
-0. **(2 Dis) Merge halaman Jualan POS ke `main`** (commit `d74ee7d`, hanya di cabang `ccr-61da6ac4-pvngza`; pengguna belum jawab). Lepas itu minta pengguna uji dengan data sebenar. Lanjutan kalau diminta: eksport CSV, buka kepada manager (perlu migration RLS: polisi `baca order pos` kini beri manager hanya hari ini), senarai order bagi satu hari.
+0. **(2 Dis) Jualan POS sudah di `main`** (dimerge atas arahan pengguna). Tinggal: minta pengguna uji dengan data sebenar. Lanjutan kalau diminta: eksport CSV, buka kepada manager (perlu migration RLS), senarai order bagi satu hari.
 0b. **(2 Dis) Maklum balas ujian tablet POS natif** (senarai "Perlu disahkan" di atas). Kalau offline dalam WebView gagal: bundel fail POS dalam APK. Kosmetik: jalur belakang bar status putih/hitam ikut tetingkap (baiki dengan `android:windowBackground` dalam `build.mjs` + APK baru, versionCode 3).
 **POS: ikut `docs/POS_PELAN.md`** (P1–P8, susunan ikut kebergantungan; satu fasa satu PR; pengguna uji di kedai
 antara fasa; tanya soalan "Perlu ditanya" di awal setiap fasa). Item POS di bawah sudah dimasukkan ke pelan itu.
@@ -367,7 +367,7 @@ antara fasa; tanya soalan "Perlu ditanya" di awal setiap fasa). Item POS di bawa
 **SAMBUNG DI SINI (dikemas kini 2 Dis, akhir sesi panjang; baca ini dahulu).**
 
 **0. Mula sesi: buat ini dahulu**
-- `git fetch origin`. Cabang kerja `ccr-61da6ac4-pvngza` ada commit `d74ee7d` (halaman Jualan POS) yang BELUM di `main`. Tanya pengguna sama ada nak merge, atau kalau dia dah kata "ya": `git merge-base --is-ancestor origin/main HEAD && git push origin HEAD:main`.
+- `git fetch origin`. Halaman Jualan POS sudah di `main` (2 Dis). Untuk push ke `main`: `git merge-base --is-ancestor origin/main HEAD && git push origin HEAD:main`.
 - Sesi lain boleh push ke `main` serentak (cth. sesi lain membaiki sambung semula printer 2 Dis): sentiasa `git fetch` + `git merge --ff-only origin/main` sebelum kerja, dan `merge-base --is-ancestor` sebelum push.
 - Container baru = `/var/tmp` kosong (SDK Android, Gradle, bubblewrap, kunci, hasil bina, `~/.gradle`) dan `localhost:8765` mati. Pasang semula ikut `android/README.md`. Kunci `.jks` + kata laluan: HANYA pengguna yang pegang (dihantar sebagai lampiran 2 Dis); minta semula bila nak bina APK baru. Jangan commit.
 - Pengguna guna PHONE dan baru pada domain/APK: bimbing SATU langkah satu masa, minta screenshot, jangan beri banyak langkah serentak. Penerangan santai BM, ringkas tapi lengkap.

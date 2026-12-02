@@ -11,6 +11,7 @@ Dibina sebagai PWA (HTML, CSS, JavaScript) dengan Supabase. Sedia untuk SaaS (se
 - **Rekod** — Key In transaksi dan sejarah
 - **Stok** — inventori dengan − / +, senarai beli untuk WhatsApp, sejarah perubahan
 - **Report** — harian, mingguan, bulanan, tahunan; banding tempoh sebelum, purata & hari terbaik, prestasi outlet, perbelanjaan ikut kategori, jualan ikut kaedah bayaran, kongsi ringkasan ke WhatsApp
+- **POS sales** (Menu → Tools, owner/admin) — jualan POS untuk mana-mana hari atau julat melalui kalendar: jumlah, purata setiap order, diskaun, refund, jualan bersih, dan pecahan ikut hari, kategori, item, kaedah bayar, staf (dan outlet); sumber sama dengan tab Summary di POS
 - **Pekerja** — kehadiran harian, gaji harian/mingguan/bulanan, OT, elaun, potongan, advance, slip gaji
   - Gaji bulanan: sebulan penuh = gaji penuh; tempoh lebih pendek dikira pro-rata ikut hari kalendar (gaji ÷ hari dalam bulan itu)
   - Tidak hadir (mingguan/bulanan), tetapan setiap pekerja: bayar penuh, potong gaji sehari (gaji ÷ hari bekerja), atau potong RM tetap sehari. Separuh hari = separuh potongan; cuti tidak dipotong
