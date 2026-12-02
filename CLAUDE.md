@@ -2,7 +2,7 @@
 
 Sistem pengurusan F&B berbilang outlet (kewangan, stok, pekerja, gaji). PWA vanilla
 HTML/CSS/JS + Supabase. SaaS: setiap syarikat (`business_id`) terasing sepenuhnya.
-Live: https://amirluqman1.github.io/bizprofit-pro-mvp/ (GitHub Pages dari `main`). **Jenama baharu: OutletCFO (diputuskan 2 Dis; nama paparan sudah di `main`; domain `outletcfo.app` AKTIF dengan HTTPS 2 Dis; tinggal bina APK baru), lihat "SAMBUNG DI SINI" A1.**
+Live: https://amirluqman1.github.io/bizprofit-pro-mvp/ (GitHub Pages dari `main`). **Jenama baharu: OutletCFO (diputuskan 2 Dis; nama paparan sudah di `main`; domain `outletcfo.app` AKTIF dengan HTTPS 2 Dis; APK POS natif + APK back office dibina 2 Dis, menunggu ujian di peranti), lihat "SAMBUNG DI SINI" A1.**
 
 ## Peraturan wajib
 - **Repo ini PUBLIC.** Jangan sesekali commit `service_role` key, kata laluan, token,
@@ -323,7 +323,7 @@ Dikemas kini 30 Nov 2026. Fasa 29, 30, 31 aktif di production; Fasa 32 (diskaun 
   **DISAHKAN GAGAL di tablet sebenar (pengguna, 2 Dis)**: selepas POS ditutup & dibuka semula printer tetap putus, sebab `navigator.bluetooth.getDevices()` DIMATIKAN lalai di Chrome Android
   (caniuse: "disabled by default"; perlu `chrome://flags` → Experimental Web Platform features). Jadi sambung senyap selepas POS dibuka TIDAK mungkin tanpa flag; sambung semula/auto-retry hanya berjaya
   selagi POS TIDAK ditutup. Penyelesaian tanpa flag: sentuhan PERTAMA pada skrin (sekali setiap POS dibuka, hanya bila printer pernah disambung & `getDevices` tiada) buka senarai pilih ditapis nama printer
-  terakhir (`choose({ remembered: true })`, `canReconnect()`), peniaga tekan satu baris. Jangka panjang bebas sentuhan = APK natif pegang sambungan BLE (keputusan lama "TWA bukan Capacitor" perlu dikaji semula). Ujian UI D.
+  terakhir (`choose({ remembered: true })`, `canReconnect()`), peniaga tekan satu baris. Penyelesaian bebas sentuhan = APK natif pegang sambungan BLE: SUDAH dibina 2 Dis untuk POS (lihat A1 item 2), belum diuji di peranti. Ujian UI D.
   Semasa ditulis: 0 order POS, 0 menu berkategori di production.
 - Gaji: "Jika tidak hadir" di Staf, dan angka Gaji untuk "Minggu ini" (pekerja bulanan).
 - Gaji Fasa 20: bayar satu slip sebenar (owner), manager nampak "Simpan draf" sahaja, sebab elaun tercetak dalam PDF.
@@ -378,9 +378,12 @@ A1. **DOMAIN `outletcfo.app` (2 Dis, dibuat bersama pengguna di phone; PENGGUNA 
    - **Had sandbox**: tak boleh semak DNS/laman `outletcfo.app` (DNS sandbox hanya host dibenarkan) dan tak boleh baca/ubah API Pages (proksi 403). Pengguna sahaja buat tetapan Pages / Supabase / Cloudflare di dashboard (phone, satu langkah satu masa).
    - **TINGGAL**:
      1. Sahkan `https://outletcfo.app/.well-known/assetlinks.json` boleh dibuka (minta pengguna buka; patut keluar JSON dengan dua pakej).
-     2. **APK v1.0.1 (2 Dis: DITAHAN, menunggu pengguna pilih A atau C)**: sandbox baru TIADA kunci lama, TIADA SDK/bubblewrap (pasang semula, `dl.google.com`), `keytool`/java ada. Oleh sebab `packageId` baru (`com.outletcfo.*`) ialah app berasingan, kunci lama TIDAK wajib.
-        **A** = pengguna lampirkan `.jks` lama + beri kata laluan (cap jari `assetlinks.json` kekal). **C (cadangan Claude)** = Claude jana kunci BARU + kata laluan rawak, bina dua APK, hantar `.jks` + APK sebagai lampiran (SendUserFile) dan beritahu kata laluan sekali; WAJIB kemas kini cap jari dalam `.well-known/assetlinks.json`, `android/README.md` dan nota ini, kemudian push; pengguna WAJIB simpan `.jks` + kata laluan (hilang = pengguna nyahpasang/pasang semula untuk setiap kemas kini; Play Store kelak guna Play App Signing). Kata laluan apa pun akan nampak dalam transkrip sesi (risiko diketahui, dimaklumkan kepada pengguna).
-        Asal: perlukan fail kunci `.jks` + kata laluan DARI PENGGUNA (jangan commit, jangan tampal dalam chat); SDK + bubblewrap pasang semula ikut `android/README.md`; bina dua APK, hantar kepada pengguna. APK lama v1.0.0 (`com.bizprofitpro.*`) ialah app berasingan; nyahpasang bila yang baru berjaya. Belum diuji di peranti: printer BLE dalam APK, offline dalam APK.
+     2. **APK DIBINA 2 Dis (keputusan pengguna: kunci C + app natif untuk POS)**: `com.outletcfo.pos` = **Capacitor natif** (`android/native/`, `build.mjs`, plugin `@capacitor-community/bluetooth-le`) kerana Chrome Android tak boleh sambung semula printer tanpa sentuhan
+        (pengguna uji flag Experimental Web Platform features: TIDAK jalan); `com.outletcfo.app` = **TWA** (muat turun PDF slip/P&L perlukan enjin Chrome, WebView natif tak kendali muat turun `blob:`). Kedua-dua v1.0.1 (versionCode 2), bertandatangan kunci BARU
+        (alias `outletcfo`, SHA-256 `75:E9:77:3D:...:0E:29:D2`, sah hingga 2054; `.jks` + kata laluan DIHANTAR kepada pengguna 2 Dis, salinan `/var/tmp/outletcfo-keys/` hilang bila container ditutup; `.well-known/assetlinks.json` sudah dikemas kini untuk kunci ini).
+        Cara bina dan perangkap (429 Maven Central, `ASSET_BASE`, JDK 21, SDK 36) dalam `android/README.md`. Bahagian web: `pos/js/printer-native.js` (penyesuai bentuk Web Bluetooth di atas jambatan Capacitor), `tests/pos-native-printer.test.js` (7 kes, mutasi tertangkap).
+        **BELUM diuji di peranti (sandbox tiada Android)**: (a) jambatan Capacitor tersuntik untuk halaman jauh `server.url`, (b) printer auto-sambung selepas app ditutup, (c) offline POS / service worker dalam WebView, (d) laci, Back, (e) TWA tanpa bar URL (perlukan `assetlinks.json` baru LIVE di `main`).
+        Kalau (a) atau (c) gagal: pilihan cadangan = bundel fail POS dalam APK (kemas kini POS perlukan APK baru). APK lama v1.0.0 `com.bizprofitpro.*` ialah app berasingan; nyahpasang. Storan WebView berasingan daripada Chrome: log masuk semula, bil offline belum dihantar di Chrome tak berpindah.
      3. Bila semua pengguna dah pindah ke domain baru: buang Redirect URL lama `github.io` di Supabase (pilihan).
      4. Kemas kini maskot/tutorial (nota D) ikut jenama baru, kemudian.
    - **Handle `@outletcfo` sudah didaftar pengguna (2 Dis)**. **Belum dibuat**: trademark MyIPO TIDAK disemak (pengguna pilih teruskan, 2 Dis: "dah guna url outletcfo takde orang pakai"); emel jenama (cth. `hello@outletcfo.app`) tak perlu sekarang (registrant guna Gmail akaun Cloudflare, jangan guna emel di domain sama untuk registrant).
