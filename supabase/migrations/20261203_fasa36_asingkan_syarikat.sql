@@ -36,8 +36,15 @@
 --   * ada jadual baharu berlajur business_id yang fungsi ini belum diurus (elak data tertinggal);
 --   * selepas pindah, mana-mana FK yatim ATAU rujukan antara dua syarikat berbeza
 --     (cth. gaji dibayar guna transaksi outlet lain) -> batal dan rollback semuanya.
--- Trigger/FK dimatikan sementara (session_replication_role=replica, tempatan pada transaksi)
--- supaya pengawal transaksi/audit tak mencatat "ubah" palsu; integriti disahkan sendiri di hujung.
+-- Trigger/FK mesti dimatikan sementara supaya pengawal transaksi/audit tak mencatat "ubah" palsu
+-- dan FK komposit tak menghalang. Di Supabase, set_config('session_replication_role') DARI DALAM
+-- fungsi ditolak (hanya pernyataan SET oleh postgres dibenarkan), jadi PEMANGGIL yang menetapkannya,
+-- dalam transaksi yang sama (fungsi menolak kalau tak ditetapkan, sebelum mengubah apa-apa):
+--     begin;
+--     set local session_replication_role = replica;
+--     select public.asingkan_outlet(<outlet>, '<nama syarikat>', <user pemilik>);
+--     commit;
+-- Integriti disahkan sendiri di hujung fungsi (kalau gagal, ralat; jangan commit).
 -- category_audit (sejarah kategori peringkat syarikat) sengaja kekal pada syarikat asal.
 -- =====================================================================
 begin;
@@ -125,8 +132,12 @@ begin
     end if;
   end loop;
 
+  -- trigger/FK mesti sudah dimatikan oleh pemanggil (lihat header); kalau tidak, berhenti sebelum mengubah apa-apa
+  if current_setting('session_replication_role') <> 'replica' then
+    raise exception 'Mula dengan: begin; set local session_replication_role = replica; kemudian panggil fungsi ini; commit;';
+  end if;
+
   -- ===== Pindah =====
-  perform set_config('session_replication_role', 'replica', true);
 
   insert into public.businesses (name, plan, plan_until, trial_ends_at)
     select p_nama, plan, plan_until, trial_ends_at from public.businesses where id = old_b
@@ -189,7 +200,6 @@ begin
 
   insert into public.business_split_log (old_business, new_business, outlet_id, new_name, owner_user, moved)
     values (old_b, new_b, p_outlet, p_nama, p_pemilik, moved);
-  perform set_config('session_replication_role', 'origin', true);
   return new_b;
 end $$;
 

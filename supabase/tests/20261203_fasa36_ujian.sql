@@ -127,17 +127,29 @@ begin
 
     -- ===== Gagal separuh jalan = rollback penuh (gaji A2 dibayar guna transaksi A1) =====
     update public.payroll set transaction_id = t1 where id = pr2;
+    set local session_replication_role = replica;
     begin perform public.asingkan_outlet(a2, 'UJI F36 B', uAd2);
       res := res || E'rujukan silang syarikat: DITERIMA (SALAH)\n'; gagal := gagal + 1;
     exception when others then got := sqlerrm; res := res || format(E'rujukan silang syarikat: ditolak (betul): %s\n', left(got, 60)); end;
+    set local session_replication_role = origin;
     select count(*) into n from public.businesses where name = 'UJI F36 B';
     select count(*) into n2 from public.outlets where id = a2 and business_id = bizA;
     res := res || format(E'rollback penuh (tiada syarikat baru, A2 masih di A): %s\n', case when n = 0 and n2 = 1 then 'OK' else 'GAGAL' end);
     if not (n = 0 and n2 = 1) then gagal := gagal + 1; end if;
     update public.payroll set transaction_id = t2b where id = pr2;
 
+    -- ===== Tanpa replica: ditolak sebelum mengubah apa-apa =====
+    begin perform public.asingkan_outlet(a2, 'UJI F36 B', uAd2);
+      res := res || E'tanpa session_replication_role=replica: DITERIMA (SALAH)\n'; gagal := gagal + 1;
+    exception when others then res := res || format(E'tanpa session_replication_role=replica: ditolak (betul): %s\n', left(sqlerrm, 40)); end;
+    select count(*) into n from public.outlets where id = a2 and business_id = bizA;
+    res := res || format(E'tanpa replica: tiada apa berubah: %s\n', case when n = 1 then 'OK' else 'GAGAL' end);
+    if n <> 1 then gagal := gagal + 1; end if;
+
     -- ===== Pindah sebenar =====
+    set local session_replication_role = replica;
     newb := public.asingkan_outlet(a2, 'UJI F36 B', uAd2);
+    set local session_replication_role = origin;
     res := res || format(E'asingkan_outlet berjaya: %s\n', case when newb is not null and newb <> bizA then 'OK' else 'GAGAL' end);
     if newb is null or newb = bizA then gagal := gagal + 1; end if;
 
@@ -312,7 +324,9 @@ begin
     -- ===== Pindah kali kedua: A3 pula (membuktikan ia boleh diulang; A1 kekal) =====
     insert into auth.users (id, email, aud, role) values (uOwner2, 'uji-f36-owner2@example.com', 'authenticated', 'authenticated') on conflict do nothing;
     insert into public.staff_profiles (user_id, business_id, outlet_id, role) values (uOwner2, bizA, a3, 'admin');
+    set local session_replication_role = replica;
     newb2 := public.asingkan_outlet(a3, 'UJI F36 D', uOwner2);
+    set local session_replication_role = origin;
     select count(*) into n from public.outlets where business_id = bizA;
     res := res || format(E'pindah A3 pula: A1 sahaja kekal di asal, syarikat baru berbeza: %s\n', case when n = 1 and newb2 <> newb and newb2 <> bizA then 'OK' else 'GAGAL' end);
     if not (n = 1 and newb2 <> newb and newb2 <> bizA) then gagal := gagal + 1; end if;
