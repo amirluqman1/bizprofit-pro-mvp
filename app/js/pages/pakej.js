@@ -38,7 +38,7 @@ export default {
       return `<article class="pk-card${on ? ' on' : ''}${k === 'pro' ? ' hl' : ''}">
         <h3>${t(p.name)}</h3>
         <p class="pk-price"><small>RM</small>${p.price}<span>${t('/month')}</span></p>
-        <p class="pk-lim">${p.outlets === 1 ? t('1 outlet') : t('Up to {n} outlets', { n: p.outlets })} · ${p.staff === null ? t('unlimited staff') : t('{n} staff accounts', { n: p.staff })}</p>
+        <p class="pk-lim">${p.outlets === 1 ? t('1 outlet') : t('Up to {n} outlets', { n: p.outlets })} · ${p.staff === null ? t('unlimited accounts') : t('{n} accounts incl. owner', { n: p.staff })}</p>
         ${action}
       </article>`;
     };
