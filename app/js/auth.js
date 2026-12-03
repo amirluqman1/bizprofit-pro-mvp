@@ -3,7 +3,7 @@
 // Keselamatan sebenar di database (Fasa 17): role & syarikat ditetapkan oleh
 // setup_business() / accept_invite(), bukan oleh borang ini.
 import { $, esc, toast, store } from './ui.js';
-import { sb, loadAccount, NO_PROFILE, clearPosSnapshots } from './session.js';
+import { sb, loadAccount, NO_PROFILE, clearPosSnapshots, markLogin } from './session.js';
 import { t } from './i18n.js';
 
 const APP_URL = location.origin + location.pathname;
@@ -152,6 +152,7 @@ async function submit(form) {
         toast(/confirm/i.test(error.message) ? t('Please confirm your email first. Check your inbox.') : t('Wrong email or password.'), 'error');
         return;
       }
+      markLogin();
       await afterAuth(data.user);
     } else if (act === 'signup') {
       const joining = invite?.valid;

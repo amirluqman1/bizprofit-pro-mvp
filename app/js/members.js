@@ -75,7 +75,7 @@ async function load() {
       <span class="mb-ic">${icon('user')}</span>
       <div class="mb-main"><b>${esc(x.email)}${x.user_id === me ? ` <i class="tag">${t('You')}</i>` : ''}${st[x.user_id]?.active === false ? ` <i class="tag">${t('Suspended')}</i>` : ''}</b>
         <small>${esc(t(ROLE[x.role] || x.role))} · ${esc(outletName(x.outlet_id))}${x.last_sign_in_at ? ' · ' + esc(t('last login {d}', { d: shortDate(x.last_sign_in_at) })) : ''}</small>
-        ${(devs[x.user_id] || []).map(d => `<small>${esc(d.label || t('Device'))} · ${esc(t('last used {d}', { d: shortDate(d.last_seen) }))}${d.allowed ? '' : ` <i class="tag">${t('Extra device')}</i>`}</small>`).join('')}</div>
+        ${(devs[x.user_id] || []).map(d => `<small>${esc(d.label || t('Device'))} · ${esc(t('last used {d}', { d: shortDate(d.last_seen) }))}${d.allowed ? '' : ` <i class="tag">${t('Inactive')}</i>`}</small>`).join('')}</div>
       ${st[x.user_id]?.limited && x.role !== 'owner' ? `<button class="btn ghost sm" type="button" data-keep="${esc(x.user_id)}" data-on="${st[x.user_id].kept ? '' : '1'}">${t(st[x.user_id].kept ? 'Stop keeping' : 'Keep active')}</button>` : ''}
       ${canReset(x) && devs[x.user_id]?.length ? `<button class="btn ghost sm" type="button" data-reset="${esc(x.user_id)}" data-email="${esc(x.email)}">${t('Reset device')}</button>` : ''}
       ${canRemove(x) ? `<button class="btn ghost sm" type="button" data-remove="${esc(x.user_id)}" data-email="${esc(x.email)}">${t('Remove')}</button>` : ''}

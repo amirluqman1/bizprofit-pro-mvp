@@ -70,7 +70,7 @@ begin
   exception when others then res := res || E'register: ID terlalu pendek ditolak: OK\n'; end;
   reset role;
   select count(*) into n from public.account_devices where user_id = sA;
-  res := res || format(E'enforce: peranti disekat tak direkod (jumlah kekal 2) = %s: %s\n', n, case when n = 2 then 'OK' else 'GAGAL' end); if n <> 2 then gagal := gagal + 1; end if;
+  res := res || format(E'enforce: peranti disekat direkod sebagai tak aktif (jumlah 3, sejak Fasa 41) = %s: %s\n', n, case when n = 3 then 'OK' else 'GAGAL' end); if n <> 3 then gagal := gagal + 1; end if;
 
   -- akaun tanpa peranti + tanpa header: ada ruang, lepas
   perform set_config('request.jwt.claims', json_build_object('sub', mA, 'role', 'authenticated')::text, true);
@@ -97,7 +97,7 @@ begin
 
   -- ===== list_devices ikut peranan =====
   select count(*) into n from public.list_devices();
-  res := res || format(E'owner A nampak baris syarikatnya = %s (5 akaun + peranti sA 2 = jangka 6): %s\n', n, case when n = 6 then 'OK' else 'GAGAL' end); if n <> 6 then gagal := gagal + 1; end if;
+  res := res || format(E'owner A nampak baris syarikatnya = %s (5 akaun + peranti sA 3 = jangka 7): %s\n', n, case when n = 7 then 'OK' else 'GAGAL' end); if n <> 7 then gagal := gagal + 1; end if;
   select count(*) into n from public.list_devices() where user_id in (oB, sB);
   res := res || format(E'owner A tak nampak syarikat B = %s: %s\n', n, case when n = 0 then 'OK' else 'GAGAL' end); if n <> 0 then gagal := gagal + 1; end if;
   perform set_config('request.jwt.claims', json_build_object('sub', aA, 'role', 'authenticated')::text, true);
@@ -133,7 +133,7 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', oA, 'role', 'authenticated')::text, true);
   set local role authenticated;
   n := public.reset_devices(sA);
-  res := res || format(E'owner reset semua peranti staf = %s dipadam: %s\n', n, case when n = 1 then 'OK' else 'GAGAL' end); if n <> 1 then gagal := gagal + 1; end if;
+  res := res || format(E'owner reset semua peranti staf = %s dipadam (jangka 2): %s\n', n, case when n = 2 then 'OK' else 'GAGAL' end); if n <> 2 then gagal := gagal + 1; end if;
   n := public.reset_devices(aA);
   res := res || E'owner reset admin: OK\n';
   perform public.reset_devices(oA);

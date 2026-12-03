@@ -49,6 +49,7 @@ async function run(browser, { registerResult = 'ok', gate403 = false, gateCode =
   assert.ok(r.seen.headers.length > 0 && r.seen.headers.every(h => h === id1), 'semua permintaan membawa x-device-id');
   assert.equal(r.seen.register.length, 1, 'register_device dipanggil sekali');
   assert.equal(r.seen.register[0].p_device, id1);
+  assert.equal(r.seen.register[0].p_takeover, false, 'buka app dengan sesi sedia ada: tiada takeover');
   assert.match(r.seen.register[0].p_label, /Web/);
   assert.equal(await r.page.locator('#deviceLock').count(), 0, 'tiada skrin sekat');
   await r.page.reload(); await r.page.waitForTimeout(800);
@@ -58,14 +59,14 @@ async function run(browser, { registerResult = 'ok', gate403 = false, gateCode =
   // 2. register_device = blocked -> skrin sekat (EN)
   r = await run(browser, { registerResult: 'blocked' });
   await r.page.goto(BASE + '/app/'); await r.page.waitForSelector('#deviceLock', { timeout: 5000 });
-  assert.match(await r.page.locator('#deviceLock').innerText(), /locked to another device/);
+  assert.match(await r.page.locator('#deviceLock').innerText(), /in use on another device/);
   assert.deepEqual(r.seen.errors, []); await r.ctx.close(); console.log('OK 2 blocked -> skrin sekat');
 
   // 3. HTTP 403 device_locked dari mana-mana permintaan -> skrin sekat (BM)
   r = await run(browser, { gate403: true });
   await r.page.addInitScript(() => localStorage.setItem('bp.lang', 'ms'));
   await r.page.goto(BASE + '/app/'); await r.page.waitForSelector('#deviceLock', { timeout: 5000 });
-  assert.match(await r.page.locator('#deviceLock').innerText(), /dikunci pada peranti lain/);
+  assert.match(await r.page.locator('#deviceLock').innerText(), /digunakan di peranti lain/);
   assert.equal(await r.page.locator('#deviceLock').count(), 1, 'satu skrin sahaja'); await r.ctx.close(); console.log('OK 3 403 device_locked -> skrin sekat BM');
 
   // 4. Header ditolak pelayar (CORS): app masih boleh dibuka, tiada skrin sekat
@@ -83,11 +84,20 @@ async function run(browser, { registerResult = 'ok', gate403 = false, gateCode =
   r.page.on('dialog', d => d.accept());
   await r.page.goto(BASE + '/app/#/menu'); await r.page.waitForSelector('#mbFold'); await r.page.click('#mbFold summary'); await r.page.waitForTimeout(500);
   const txt = await r.page.locator('#mbList').innerText();
-  assert.match(txt, /Android · Chrome/); assert.match(txt, /Extra device/);
+  assert.match(txt, /Android · Chrome/); assert.match(txt, /Inactive/);
   assert.equal(await r.page.locator('[data-reset]').count(), 1, 'butang reset hanya untuk akaun ada peranti');
   await r.page.click('[data-reset="u2"]'); await r.page.waitForTimeout(500);
   assert.deepEqual(r.seen.reset, [{ p_user: 'u2' }]);
   assert.deepEqual(r.seen.errors, []); await r.ctx.close(); console.log('OK 5 Menu reset peranti');
+
+  // 5b. Selepas log masuk sebenar (bendera bp.takeover): takeover=true sekali sahaja, bendera dibersihkan
+  r = await run(browser);
+  await r.page.addInitScript(() => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('bp.takeover', '1'); sessionStorage.setItem('seeded', '1'); } });
+  await r.page.goto(BASE + '/app/'); await r.page.waitForTimeout(1200);
+  assert.equal(r.seen.register[0].p_takeover, true, 'selepas log masuk: takeover');
+  assert.ok(!(await r.page.evaluate(() => localStorage.getItem('bp.takeover'))), 'bendera dibersihkan');
+  await r.page.reload(); await r.page.waitForTimeout(800);
+  assert.equal(r.seen.register[r.seen.register.length - 1].p_takeover, false, 'muat semula: tiada takeover'); await r.ctx.close(); console.log('OK 5b takeover selepas log masuk sahaja');
 
   // 6. 403 account_suspended -> skrin "digantung"
   r = await run(browser, { gate403: true, gateCode: 'account_suspended' });

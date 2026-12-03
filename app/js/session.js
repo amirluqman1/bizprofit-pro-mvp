@@ -39,10 +39,10 @@ export function showDeviceLocked(kind = 'device') {
   d.id = 'deviceLock';
   d.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px;background:#0f172a;color:#fff;text-align:center;font-family:system-ui,sans-serif';
   d.innerHTML = `<div style="max-width:360px"><div style="font-size:44px">&#128274;</div>
-    <h2 style="margin:12px 0 8px">${esc(kind === 'suspended' ? t('This account is suspended') : t('This account is locked to another device'))}</h2>
+    <h2 style="margin:12px 0 8px">${esc(kind === 'suspended' ? t('This account is suspended') : t('This account is in use on another device'))}</h2>
     <p style="opacity:.85;line-height:1.5">${esc(kind === 'suspended'
       ? t('Your plan no longer covers this many accounts. Ask the owner to renew or upgrade the plan; the account opens again once it is paid. Your records are kept.')
-      : t('Each account works on one phone only. Ask your owner or admin to reset this account\'s device in Menu, then sign in again.'))}</p>
+      : t('Each account can be used on one device at a time. To use it here, log out and log in again; the other device will be logged out.'))}</p>
     <button id="dlOut" style="margin-top:16px;padding:12px 20px;border:0;border-radius:10px;font-size:16px;font-weight:600;cursor:pointer">${esc(t('Log out'))}</button></div>`;
   document.body.appendChild(d);
   d.querySelector('#dlOut').onclick = async () => {
@@ -87,10 +87,16 @@ export const sb = (typeof SUPABASE_URL === 'string' && typeof SUPABASE_KEY === '
 
 // Daftar peranti ini untuk akaun yang log masuk. Pulangkan 'ok' atau 'blocked'.
 // Fungsi belum wujud / tiada talian / ralat lain: anggap 'ok' (jangan kunci sesiapa kerana ralat).
+// Tandakan log masuk SEBENAR (kata laluan): peranti ini mengambil alih sebagai peranti aktif akaun (Fasa 41).
+// Buka semula app dengan sesi sedia ada TIDAK mengambil alih (supaya peranti lama tak mencuri semula).
+export function markLogin() { store.set('bp.takeover', '1'); }
 async function registerDevice() {
+  const takeover = store.get('bp.takeover') === '1';
   try {
-    const { data, error } = await sb.rpc('register_device', { p_device: deviceId(), p_label: deviceLabel() });
-    return !error && data === 'blocked' ? 'blocked' : 'ok';
+    let r = await sb.rpc('register_device', { p_device: deviceId(), p_label: deviceLabel(), p_takeover: takeover });
+    if (r.error && takeover) r = await sb.rpc('register_device', { p_device: deviceId(), p_label: deviceLabel() });   // DB lama (Fasa 39 sahaja)
+    if (!r.error && takeover) store.set('bp.takeover', '');
+    return !r.error && r.data === 'blocked' ? 'blocked' : 'ok';
   } catch { return 'ok'; }
 }
 
@@ -151,7 +157,7 @@ export async function loadAccount(user) {
   if (pe) return t('Could not load profile. Check your internet and try again.');
   if (!p) return NO_PROFILE;
   session.profile = p;
-  if (await registerDevice() === 'blocked') { showDeviceLocked(); return t('This account is locked to another device'); }
+  if (await registerDevice() === 'blocked') { showDeviceLocked(); return t('This account is in use on another device'); }
 
   const [{ data: biz }, { data: outlets, error: oe }] = await Promise.all([
     sb.from('businesses').select('*').maybeSingle(),   // '*' supaya tak gagal sebelum kolum pakej wujud

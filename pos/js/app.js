@@ -2,7 +2,7 @@
 // Semua harga, jumlah dan baki muktamad dikira oleh DATABASE (pos_pay_order, Fasa 19).
 // App ini hanya papar anggaran dan menghantar menu + kuantiti.
 import { $, esc, toast } from '../../app/js/ui.js';
-import { sb, session, loadAccount, NO_PROFILE } from '../../app/js/session.js';
+import { sb, session, loadAccount, NO_PROFILE, markLogin } from '../../app/js/session.js';
 import { rm, todayKL, addDays } from '../../app/js/format.js';
 import { t, getLang, setLang, applyStatic, locale } from '../../app/js/i18n.js';
 import * as printer from './printer.js';
@@ -78,6 +78,7 @@ $('loginForm').addEventListener('submit', async e => {
   const { data, error } = await sb.auth.signInWithPassword({ email: $('loginEmail').value.trim(), password: $('loginPw').value });
   $('loginBtn').disabled = false;
   if (error) { showLogin(/fetch|network/i.test(error.message || '') ? t('No internet connection.') : t('Wrong email or password.')); return; }
+  markLogin();
   await afterLogin(data.user);
 });
 
