@@ -1,5 +1,5 @@
 -- Ujian Fasa 37: had akaun pakej kira owner sekali (semua dibatalkan). Hasil keluar sebagai ralat "HASIL UJIAN".
--- Syarikat F (free, had 2), P (pro, had 10), B (business, tanpa had), G (free, untuk uji pengasingan).
+-- Syarikat F (free, had 2), P (pro, had 5 sejak Fasa 38), B (business, tanpa had), G (free, untuk uji pengasingan).
 do $$
 declare res text := ''; gagal int := 0; n int; got text; r text; i int;
   bizT uuid; oT uuid; bizF uuid; bizP uuid; bizB uuid; bizG uuid; oF uuid; oP uuid; oB uuid; oG uuid;
@@ -54,23 +54,23 @@ begin
       res := res || E'pindah akaun ke syarikat Free penuh: DITERIMA (SALAH)\n'; gagal := gagal + 1;
     exception when others then res := res || E'pindah akaun ke syarikat Free penuh: ditolak (betul)\n'; end;
 
-    -- ===== Pro (had 10 termasuk owner) =====
+    -- ===== Pro (had 5 termasuk owner) =====
     insert into public.staff_profiles (user_id, business_id, outlet_id, role) values (u[20], bizP, oP, 'owner');
-    for i in 21 .. 29 loop
+    for i in 21 .. 24 loop
       insert into public.staff_profiles (user_id, business_id, outlet_id, role) values (u[i], bizP, oP, 'staff');
     end loop;
     select count(*) into n from public.staff_profiles where business_id = bizP;
-    res := res || format(E'Pro: owner + 9 staf = %s akaun lepas (jangka 10): %s\n', n, case when n = 10 then 'OK' else 'GAGAL' end);
-    if n <> 10 then gagal := gagal + 1; end if;
+    res := res || format(E'Pro: owner + 4 staf = %s akaun lepas (jangka 5): %s\n', n, case when n = 5 then 'OK' else 'GAGAL' end);
+    if n <> 5 then gagal := gagal + 1; end if;
     begin insert into public.staff_profiles (user_id, business_id, outlet_id, role) values (u[30], bizP, oP, 'staff');
-      res := res || E'Pro: akaun ke-11 DITERIMA (SALAH)\n'; gagal := gagal + 1;
-    exception when others then res := res || E'Pro: akaun ke-11 ditolak (betul)\n'; end;
+      res := res || E'Pro: akaun ke-6 DITERIMA (SALAH)\n'; gagal := gagal + 1;
+    exception when others then res := res || E'Pro: akaun ke-6 ditolak (betul)\n'; end;
 
-    -- ===== Percubaan 30 hari (syarikat baru: plan free tapi trial aktif = had Pro, 10) =====
+    -- ===== Percubaan 30 hari (syarikat baru: plan free tapi trial aktif = had Pro, 5) =====
     insert into public.businesses (name, plan) values ('UJI F37 T', 'free') returning id into bizT;
     insert into public.outlets (business_id, name) values (bizT, 'UJI F37 T1') returning id into oT;
     insert into public.staff_profiles (user_id, business_id, outlet_id, role) values (u[32], bizT, oT, 'owner'), (u[33], bizT, oT, 'staff'), (u[34], bizT, oT, 'staff');
-    res := res || E'Percubaan 30 hari: owner + 2 staf lepas (had Pro 10 semasa percubaan): OK\n';
+    res := res || E'Percubaan 30 hari: owner + 2 staf lepas (had Pro 5 semasa percubaan): OK\n';
     update public.businesses set trial_ends_at = now() - interval '1 day' where id = bizT;
     begin insert into public.staff_profiles (user_id, business_id, outlet_id, role) values (u[35], bizT, oT, 'staff');
       res := res || E'Percubaan tamat (Free, sudah 3 akaun): tambah DITERIMA (SALAH)\n'; gagal := gagal + 1;

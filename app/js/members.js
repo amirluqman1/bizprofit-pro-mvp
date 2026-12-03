@@ -56,18 +56,24 @@ const ROLE_NOTE = {
 };
 
 async function load() {
-  const [m, inv] = await Promise.all([
+  const [m, inv, dv] = await Promise.all([
     sb.rpc('list_members'),
     sb.from('staff_invites').select('id,token,role,outlet_id,label,created_at,expires_at')
-      .is('used_at', null).gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false })
+      .is('used_at', null).gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false }),
+    sb.rpc('list_devices')   // Fasa 39; jika belum wujud (error) senarai peranti tak dipapar
   ]);
+  const devs = {};   // user_id -> [peranti]
+  (dv.error ? [] : dv.data || []).forEach(d => { (devs[d.user_id] = devs[d.user_id] || []); if (d.device_id) devs[d.user_id].push(d); });
+  const canReset = x => !dv.error && (dv.data || []).some(d => d.user_id === x.user_id);
   if (m.error) { $('mbList').innerHTML = `<p class="note">${t('Could not load user accounts.')}</p>`; return; }
   const me = session.user.id;
   const canRemove = x => x.user_id !== me && x.role !== 'owner' && (session.isOwner || x.role !== 'admin');
   const members = (m.data || []).map(x => `<div class="mb-row">
       <span class="mb-ic">${icon('user')}</span>
       <div class="mb-main"><b>${esc(x.email)}${x.user_id === me ? ` <i class="tag">${t('You')}</i>` : ''}</b>
-        <small>${esc(t(ROLE[x.role] || x.role))} · ${esc(outletName(x.outlet_id))}${x.last_sign_in_at ? ' · ' + esc(t('last login {d}', { d: shortDate(x.last_sign_in_at) })) : ''}</small></div>
+        <small>${esc(t(ROLE[x.role] || x.role))} · ${esc(outletName(x.outlet_id))}${x.last_sign_in_at ? ' · ' + esc(t('last login {d}', { d: shortDate(x.last_sign_in_at) })) : ''}</small>
+        ${(devs[x.user_id] || []).map(d => `<small>${esc(d.label || t('Device'))} · ${esc(t('last used {d}', { d: shortDate(d.last_seen) }))}${d.allowed ? '' : ` <i class="tag">${t('Extra device')}</i>`}</small>`).join('')}</div>
+      ${canReset(x) && devs[x.user_id]?.length ? `<button class="btn ghost sm" type="button" data-reset="${esc(x.user_id)}" data-email="${esc(x.email)}">${t('Reset device')}</button>` : ''}
       ${canRemove(x) ? `<button class="btn ghost sm" type="button" data-remove="${esc(x.user_id)}" data-email="${esc(x.email)}">${t('Remove')}</button>` : ''}
     </div>`).join('');
   const pending = (inv.data || []).map(x => `<div class="mb-row pending">
@@ -126,6 +132,13 @@ export function bindMembers(view) {
       const { error } = await sb.from('staff_invites').delete().eq('id', c.dataset.cancel);
       if (error) { toast(t('Not deleted: ') + error.message, 'error'); return; }
       toast(t('Invite cancelled.')); load(); return;
+    }
+    const rs = e.target.closest('[data-reset]');
+    if (rs) {
+      if (!confirm(t('Reset the device for {x}? They can then sign in on one new phone.', { x: rs.dataset.email }))) return;
+      const { error } = await sb.rpc('reset_devices', { p_user: rs.dataset.reset });
+      if (error) { toast(t('Could not reset: ') + error.message, 'error'); return; }
+      toast(t('Device reset.')); load(); return;
     }
     const r = e.target.closest('[data-remove]');
     if (r) {

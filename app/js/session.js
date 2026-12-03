@@ -1,5 +1,5 @@
 // Sambungan Supabase, akaun yang login, syarikat dan outlet.
-import { store } from './ui.js';
+import { store, esc } from './ui.js';
 import { t } from './i18n.js';
 
 export const ROLE_NAME = { owner: 'Owner', admin: 'Admin', manager: 'Manager', staff: 'Staff' };   // tukar dengan t() semasa papar
@@ -8,13 +8,89 @@ export const ALL_OUTLETS = 'all';
 export const NO_PROFILE = 'NO_PROFILE';
 
 /* global SUPABASE_URL, SUPABASE_KEY, supabase */
+
+// ===== Kunci peranti (Fasa 39): satu akaun satu fon =====
+// Setiap pelayar/fon/APK ada ID rawak sendiri, dihantar dalam header `x-device-id` pada setiap permintaan.
+// Database (device_gate) menolak peranti yang tak dibenarkan dengan HTTP 403 kod `device_locked`.
+let memDevice = null;   // jika localStorage gagal (mod peribadi): ID hanya untuk sesi ini
+export function deviceId() {
+  let id = store.get('bp.device');
+  if (typeof id !== 'string' || id.length < 16) {
+    id = memDevice || (globalThis.crypto?.randomUUID ? crypto.randomUUID()
+      : Array.from({ length: 4 }, () => Math.random().toString(16).slice(2, 10).padEnd(8, '0')).join(''));
+    store.set('bp.device', id);
+  }
+  memDevice = id;
+  return id;
+}
+function deviceLabel() {
+  const ua = navigator.userAgent || '';
+  const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : /Windows/.test(ua) ? 'Windows' : /Mac/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : '';
+  const br = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : '';
+  return [window.Capacitor ? 'APK' : 'Web', os, br].filter(Boolean).join(' · ');
+}
+
+// Skrin sekat (satu sahaja). Gaya sebaris supaya berfungsi di app dan POS.
+let lockShown = false;
+export function showDeviceLocked() {
+  if (lockShown || typeof document === 'undefined') return;
+  lockShown = true;
+  const d = document.createElement('div');
+  d.id = 'deviceLock';
+  d.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px;background:#0f172a;color:#fff;text-align:center;font-family:system-ui,sans-serif';
+  d.innerHTML = `<div style="max-width:360px"><div style="font-size:44px">&#128274;</div>
+    <h2 style="margin:12px 0 8px">${esc(t('This account is locked to another device'))}</h2>
+    <p style="opacity:.85;line-height:1.5">${esc(t('Each account works on one phone only. Ask your owner or admin to reset this account\'s device in Menu, then sign in again.'))}</p>
+    <button id="dlOut" style="margin-top:16px;padding:12px 20px;border:0;border-radius:10px;font-size:16px;font-weight:600;cursor:pointer">${esc(t('Log out'))}</button></div>`;
+  document.body.appendChild(d);
+  d.querySelector('#dlOut').onclick = async () => {
+    try { await sb?.auth.signOut(); } catch { /* abaikan */ }
+    location.reload();
+  };
+}
+
+// fetch dengan header peranti. Jika pelayar menolak header (CORS) pada permintaan PERTAMA, cuba sekali tanpa header
+// supaya app tak mati (kunci peranti tak berfungsi, tapi semuanya lain jalan). 'unknown' -> 'ok' | 'off'.
+let headerState = 'unknown';
+async function deviceFetch(input, init) {
+  const send = async withHeader => {
+    if (!withHeader) return fetch(input, init);
+    const h = new Headers(init?.headers || (input instanceof Request ? input.headers : undefined));
+    h.set('x-device-id', deviceId());
+    return input instanceof Request ? fetch(new Request(input, { headers: h }), init) : fetch(input, { ...init, headers: h });
+  };
+  let res;
+  if (headerState === 'unknown') {
+    try { res = await send(true); headerState = 'ok'; }
+    catch (e) {
+      if (!(e instanceof TypeError)) throw e;
+      res = await send(false);      // kalau ini juga gagal: memang tiada talian (lontar ralat)
+      headerState = 'off';
+    }
+  } else res = await send(headerState === 'ok');
+  if (res.status === 403 && String(res.url).includes('/rest/v1/')) {
+    res.clone().json().then(j => { if (j?.code === 'device_locked') showDeviceLocked(); }).catch(() => {});
+  }
+  return res;
+}
+
 export const sb = (typeof SUPABASE_URL === 'string' && typeof SUPABASE_KEY === 'string')
   ? supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
       // Kunci pelayar (navigator.locks) boleh tersekat selepas log keluar/muat semula
       // pada sesetengah Chrome Android. App ini satu tab, jadi jalankan terus.
-      auth: { lock: (_name, _timeout, fn) => fn() }
+      auth: { lock: (_name, _timeout, fn) => fn() },
+      global: { fetch: deviceFetch }
     })
   : null;
+
+// Daftar peranti ini untuk akaun yang log masuk. Pulangkan 'ok' atau 'blocked'.
+// Fungsi belum wujud / tiada talian / ralat lain: anggap 'ok' (jangan kunci sesiapa kerana ralat).
+async function registerDevice() {
+  try {
+    const { data, error } = await sb.rpc('register_device', { p_device: deviceId(), p_label: deviceLabel() });
+    return !error && data === 'blocked' ? 'blocked' : 'ok';
+  } catch { return 'ok'; }
+}
 
 export const session = {
   user: null,       // { id, email }
@@ -73,6 +149,7 @@ export async function loadAccount(user) {
   if (pe) return t('Could not load profile. Check your internet and try again.');
   if (!p) return NO_PROFILE;
   session.profile = p;
+  if (await registerDevice() === 'blocked') { showDeviceLocked(); return t('This account is locked to another device'); }
 
   const [{ data: biz }, { data: outlets, error: oe }] = await Promise.all([
     sb.from('businesses').select('*').maybeSingle(),   // '*' supaya tak gagal sebelum kolum pakej wujud

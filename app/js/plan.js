@@ -8,14 +8,14 @@ import { t } from './i18n.js';
 // staff = had jumlah akaun syarikat TERMASUK owner (Fasa 37; mesti sama dengan plan_limits() di database)
 export const PLANS = {
   free:     { name: 'Free',     price: 0,  outlets: 1,  staff: 2 },
-  pro:      { name: 'Pro',      price: 15, outlets: 1,  staff: 10 },
+  pro:      { name: 'Pro',      price: 15, outlets: 1,  staff: 5 },
   business: { name: 'Business', price: 80, outlets: 10, staff: null }   // null = tanpa had
 };
 
 // Senarai untuk jadual banding (true = ada, false = tiada, teks = had).
 export const FEATURES = [
   ['Outlets', '1', '1', 'Up to 10'],
-  ['Accounts (including owner)', '2', '10', 'Unlimited'],
+  ['Accounts (including owner)', '2', '5', 'Unlimited'],
   ['Key In, Home, Stock & WhatsApp shopping list', true, true, true],
   ['Daily report', true, true, true],
   ['Weekly report', 'This week', true, true],
