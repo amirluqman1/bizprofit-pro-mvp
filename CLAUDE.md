@@ -146,10 +146,10 @@ Ujian Playwright: dalam sandbox, `serviceWorkers: 'block'` untuk ujian biasa (SW
 - Satu commit satu perubahan yang logik.
 
 ## Status semasa (ringkas; butiran penuh dalam `docs/`)
-Dikemas kini 4 Dis 2026. Fasa 12–41 SEMUA aktif di production (Fasa 14 = draf lama, belum di repo; nombor fasa seterusnya **43**).
+Dikemas kini 4 Dis 2026. Fasa 12–42 SEMUA aktif di production (Fasa 14 = draf lama, belum di repo; nombor fasa seterusnya **43**).
 - Fasa 36: `asingkan_outlet` (3 syarikat keluarga sudah diasingkan 3 Dis: Amir Food, RA World Resources, Kedai Tiga Intan; semua Business). Fasa 37/38: had akaun kira owner, Pro 5.
 - Fasa 39-41: kunci peranti, gantung akaun lebihan, satu peranti aktif; `device_gate` dipasang dan mod enforce HIDUP (lihat seksyen Kunci peranti).
-- **Fasa 42 (takeover dimatikan, `allow_takeover`) SIAP di repo tetapi BELUM di-apply di production dan app (mesej skrin sekat) belum di-merge ke `main`** (tunggu "ya" pengguna). Production sudah ketat kerana susunan permintaan.
+- **Fasa 42 (takeover dimatikan, `allow_takeover` = false) AKTIF di production 3 Dis (disahkan dengan select) dan app (mesej skrin sekat) sudah di `main`.** Peraturan disengajakan, bukan kebetulan susunan permintaan.
 - Belum dibuat: Brevo (SMTP emel dari `outletcfo.app`, pengguna dah ada domain tetapi belum buat akaun Brevo; bimbing satu langkah satu masa); halaman utama + dasar privasi `outletcfo.app`; app iOS (ditangguh pengguna, iOS guna Safari PWA, cetak Bluetooth tak jalan).
 Ciri utama yang sudah jalan: gaji (Fasa 18–21), POS lengkap (menu/modifier/add-on/refund/shift/diskaun/offline/butang diskaun), urus kategori (31),
 jenama OutletCFO + domain `outletcfo.app`, APK (POS natif Capacitor + back office TWA), halaman Jualan POS (`#/jualanpos`, owner/admin).
