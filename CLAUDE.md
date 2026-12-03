@@ -83,7 +83,7 @@ Ujian Playwright: dalam sandbox, `serviceWorkers: 'block'` untuk ujian biasa (SW
   keluarkan sebagai ralat "HASIL UJIAN" supaya semuanya rollback.
 - Ujian mesti uji pengasingan antara syarikat (`business_id` lain) setiap kali ada table/policy baru.
 - Fasa 14 (off day, elaun/potongan tetap, advance ansuran) ada draf tapi **belum** di repo/database;
-  tunggu bahagian app siap dulu. Nombor fasa seterusnya: 36 (12b, 15–35 sudah digunakan; Fasa 35 = butang diskaun tetap, aktif di production 1 Dis; Fasa 33 = bayar offline, aktif di production 1 Dis; Fasa 34 = satu baris Rekod setiap kaedah bayaran, aktif di production 1 Dis).
+  tunggu bahagian app siap dulu. Nombor fasa seterusnya: 37 (12b, 15–36 sudah digunakan; Fasa 36 = fungsi `asingkan_outlet` (pecah satu outlet jadi syarikat sendiri), di repo tapi BELUM dijalankan di production, lihat `docs/SEJARAH_FASA.md`; Fasa 35 = butang diskaun tetap, aktif di production 1 Dis; Fasa 33 = bayar offline, aktif di production 1 Dis; Fasa 34 = satu baris Rekod setiap kaedah bayaran, aktif di production 1 Dis).
 - Tarikh fail tak ikut susunan nombor fasa (cth. `20261123_fasa15` sebelum `20261124_fasa13`). Fasa 12b,
   15, 16, 17 asalnya dari PR #25 dan dinamakan semula supaya tak bertembung dengan draf Fasa 14.
 - Sejarah migration dalam Supabase tak lengkap (ada yang dijalankan terus di SQL Editor). Untuk tahu
@@ -134,7 +134,7 @@ Ujian Playwright: dalam sandbox, `serviceWorkers: 'block'` untuk ujian biasa (SW
 - Satu commit satu perubahan yang logik.
 
 ## Status semasa (ringkas; butiran penuh dalam `docs/`)
-Dikemas kini 2 Dis 2026. Fasa 12–35 SEMUA aktif di production (Fasa 14 = draf lama, belum di repo; nombor fasa seterusnya **36**).
+Dikemas kini 2 Dis 2026. Fasa 12–35 SEMUA aktif di production (Fasa 14 = draf lama, belum di repo; nombor fasa seterusnya **37**; Fasa 36 menunggu pengguna jalankan).
 Ciri utama yang sudah jalan: gaji (Fasa 18–21), POS lengkap (menu/modifier/add-on/refund/shift/diskaun/offline/butang diskaun), urus kategori (31),
 jenama OutletCFO + domain `outletcfo.app`, APK (POS natif Capacitor + back office TWA), halaman Jualan POS (`#/jualanpos`, owner/admin).
 
