@@ -175,7 +175,7 @@ export const MS = {
   'See Pro plan · RM {n}/month': 'Lihat pakej Pro · RM {n}/bulan',
   'Pro feature': 'Ciri Pro',
   'Outlets': 'Outlet',
-  'Staff accounts (besides owner)': 'Akaun staf (selain owner)',
+  'Accounts (including owner)': 'Akaun (termasuk owner)',
   'Key In, Home, Stock & WhatsApp shopping list': 'Key In, Utama, Stok & senarai beli WhatsApp',
   'Daily report': 'Laporan harian',
   'Weekly report': 'Laporan mingguan',

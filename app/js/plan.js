@@ -15,7 +15,7 @@ export const PLANS = {
 // Senarai untuk jadual banding (true = ada, false = tiada, teks = had).
 export const FEATURES = [
   ['Outlets', '1', '1', 'Up to 10'],
-  ['Staff accounts (besides owner)', '2', '10', 'Unlimited'],
+  ['Accounts (including owner)', '2', '10', 'Unlimited'],
   ['Key In, Home, Stock & WhatsApp shopping list', true, true, true],
   ['Daily report', true, true, true],
   ['Weekly report', 'This week', true, true],
