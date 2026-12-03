@@ -21,7 +21,7 @@ Dibina sebagai PWA (HTML, CSS, JavaScript) dengan Supabase. Sedia untuk SaaS (se
 - **PWA** — pasang di skrin utama; boleh dibuka tanpa internet (data perlukan internet)
 - **Had akaun ikut pakej (termasuk owner)** — Free 2, Pro 5, Business tanpa had; dikuatkuasa di database (trigger), turun pakej tak memadam akaun lama cuma tak boleh tambah
 - **Akaun digantung bila pakej turun (Fasa 40)** — akaun melebihi had pakej dikunci pada hari selepas pakej tamat (owner dahulu, kemudian paling lama; owner boleh tukar siapa kekal aktif); aktif semula bila bayar. Data tak dipadam
-- **Satu akaun satu peranti aktif (Fasa 39 + 41)** — akaun hanya boleh digunakan di satu peranti pada satu masa; log masuk di peranti baru mengambil alih dan peranti lama keluar. Owner/admin boleh reset di Menu (owner: semua akaun, admin: manager/staf outletnya). Dikuatkuasa di database; mod 'observe' dahulu, 'enforce' bila sedia
+- **Satu akaun satu peranti (Fasa 39, 41, 42)** — akaun terkunci pada satu peranti; peranti lain tak boleh masuk walau tahu kata laluan. Staf tukar fon: owner (semua akaun) atau admin (manager/staf outletnya) tekan Reset device di Menu. Dikuatkuasa di database (mod enforce di production)
 - **Akaun** — daftar sendiri (syarikat + outlet pertama, trial Pro 30 hari), lupa kata laluan, jemput staf melalui pautan WhatsApp (sekali guna, 7 hari), owner tambah outlet
 - **Bahasa** — English (asal) atau Bahasa Melayu; tukar di Menu, disimpan dalam peranti
 - **Pakej** — Free / Pro / Business. Free: laporan, Key In dan sejarah transaksi terhad kepada bulan lepas + bulan ini (dikunci di database; data lama tidak dipadam dan kembali bila naik taraf)

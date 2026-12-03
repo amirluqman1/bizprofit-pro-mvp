@@ -39,10 +39,10 @@ export function showDeviceLocked(kind = 'device') {
   d.id = 'deviceLock';
   d.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px;background:#0f172a;color:#fff;text-align:center;font-family:system-ui,sans-serif';
   d.innerHTML = `<div style="max-width:360px"><div style="font-size:44px">&#128274;</div>
-    <h2 style="margin:12px 0 8px">${esc(kind === 'suspended' ? t('This account is suspended') : t('This account is in use on another device'))}</h2>
+    <h2 style="margin:12px 0 8px">${esc(kind === 'suspended' ? t('This account is suspended') : t('This account is locked to another device'))}</h2>
     <p style="opacity:.85;line-height:1.5">${esc(kind === 'suspended'
       ? t('Your plan no longer covers this many accounts. Ask the owner to renew or upgrade the plan; the account opens again once it is paid. Your records are kept.')
-      : t('Each account can be used on one device at a time. To use it here, log out and log in again; the other device will be logged out.'))}</p>
+      : t('Each account works on one device only. Ask your owner or admin to reset this account\'s device in Menu, then open the app again.'))}</p>
     <button id="dlOut" style="margin-top:16px;padding:12px 20px;border:0;border-radius:10px;font-size:16px;font-weight:600;cursor:pointer">${esc(t('Log out'))}</button></div>`;
   document.body.appendChild(d);
   d.querySelector('#dlOut').onclick = async () => {
@@ -152,12 +152,14 @@ export function weekStartDay() {
 // Muat profil, syarikat dan outlet. Pulangkan mesej ralat, atau null jika berjaya.
 export async function loadAccount(user) {
   session.user = user;
+  // Daftar peranti DAHULU (sebelum baca data lain): dalam mod enforce peranti tak aktif ditolak pada permintaan lain,
+  // jadi log masuk baru mesti sempat mengambil alih melalui register_device (Fasa 42).
+  if (await registerDevice() === 'blocked') { showDeviceLocked(); return t('This account is locked to another device'); }
   const { data: p, error: pe } = await sb.from('staff_profiles')
     .select('role,outlet_id').eq('user_id', user.id).maybeSingle();
   if (pe) return t('Could not load profile. Check your internet and try again.');
   if (!p) return NO_PROFILE;
   session.profile = p;
-  if (await registerDevice() === 'blocked') { showDeviceLocked(); return t('This account is in use on another device'); }
 
   const [{ data: biz }, { data: outlets, error: oe }] = await Promise.all([
     sb.from('businesses').select('*').maybeSingle(),   // '*' supaya tak gagal sebelum kolum pakej wujud

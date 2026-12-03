@@ -59,14 +59,14 @@ async function run(browser, { registerResult = 'ok', gate403 = false, gateCode =
   // 2. register_device = blocked -> skrin sekat (EN)
   r = await run(browser, { registerResult: 'blocked' });
   await r.page.goto(BASE + '/app/'); await r.page.waitForSelector('#deviceLock', { timeout: 5000 });
-  assert.match(await r.page.locator('#deviceLock').innerText(), /in use on another device/);
+  assert.match(await r.page.locator('#deviceLock').innerText(), /locked to another device/);
   assert.deepEqual(r.seen.errors, []); await r.ctx.close(); console.log('OK 2 blocked -> skrin sekat');
 
   // 3. HTTP 403 device_locked dari mana-mana permintaan -> skrin sekat (BM)
   r = await run(browser, { gate403: true });
   await r.page.addInitScript(() => localStorage.setItem('bp.lang', 'ms'));
   await r.page.goto(BASE + '/app/'); await r.page.waitForSelector('#deviceLock', { timeout: 5000 });
-  assert.match(await r.page.locator('#deviceLock').innerText(), /digunakan di peranti lain/);
+  assert.match(await r.page.locator('#deviceLock').innerText(), /dikunci pada peranti lain/);
   assert.equal(await r.page.locator('#deviceLock').count(), 1, 'satu skrin sahaja'); await r.ctx.close(); console.log('OK 3 403 device_locked -> skrin sekat BM');
 
   // 4. Header ditolak pelayar (CORS): app masih boleh dibuka, tiada skrin sekat

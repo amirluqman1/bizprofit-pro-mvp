@@ -9,7 +9,7 @@ begin
   insert into public.businesses (name, plan) values ('UJI F41', 'business') returning id into biz;
   insert into public.outlets (business_id, name) values (biz, 'F41 1') returning id into o1;
   insert into public.staff_profiles (user_id, business_id, outlet_id, role) values (u1, biz, o1, 'owner'), (u2, biz, o1, 'staff'), (u3, biz, o1, 'staff');
-  update public.device_lock_config set mode = 'enforce', max_devices = 1;
+  update public.device_lock_config set mode = 'enforce', max_devices = 1, allow_takeover = true;   -- Fasa 42 mematikan takeover secara asal; ujian ini menguji ciri itu
 
   -- 1. akaun sedia ada tanpa rekod: app dibuka (tiada takeover) -> peranti pertama jadi aktif
   perform set_config('request.jwt.claims', json_build_object('sub', u2, 'role', 'authenticated')::text, true);
