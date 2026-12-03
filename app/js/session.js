@@ -32,15 +32,17 @@ function deviceLabel() {
 
 // Skrin sekat (satu sahaja). Gaya sebaris supaya berfungsi di app dan POS.
 let lockShown = false;
-export function showDeviceLocked() {
+export function showDeviceLocked(kind = 'device') {
   if (lockShown || typeof document === 'undefined') return;
   lockShown = true;
   const d = document.createElement('div');
   d.id = 'deviceLock';
   d.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px;background:#0f172a;color:#fff;text-align:center;font-family:system-ui,sans-serif';
   d.innerHTML = `<div style="max-width:360px"><div style="font-size:44px">&#128274;</div>
-    <h2 style="margin:12px 0 8px">${esc(t('This account is locked to another device'))}</h2>
-    <p style="opacity:.85;line-height:1.5">${esc(t('Each account works on one phone only. Ask your owner or admin to reset this account\'s device in Menu, then sign in again.'))}</p>
+    <h2 style="margin:12px 0 8px">${esc(kind === 'suspended' ? t('This account is suspended') : t('This account is locked to another device'))}</h2>
+    <p style="opacity:.85;line-height:1.5">${esc(kind === 'suspended'
+      ? t('Your plan no longer covers this many accounts. Ask the owner to renew or upgrade the plan; the account opens again once it is paid. Your records are kept.')
+      : t('Each account works on one phone only. Ask your owner or admin to reset this account\'s device in Menu, then sign in again.'))}</p>
     <button id="dlOut" style="margin-top:16px;padding:12px 20px;border:0;border-radius:10px;font-size:16px;font-weight:600;cursor:pointer">${esc(t('Log out'))}</button></div>`;
   document.body.appendChild(d);
   d.querySelector('#dlOut').onclick = async () => {
@@ -69,7 +71,7 @@ async function deviceFetch(input, init) {
     }
   } else res = await send(headerState === 'ok');
   if (res.status === 403 && String(res.url).includes('/rest/v1/')) {
-    res.clone().json().then(j => { if (j?.code === 'device_locked') showDeviceLocked(); }).catch(() => {});
+    res.clone().json().then(j => { if (j?.code === 'device_locked') showDeviceLocked(); else if (j?.code === 'account_suspended') showDeviceLocked('suspended'); }).catch(() => {});
   }
   return res;
 }

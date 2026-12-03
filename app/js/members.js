@@ -56,12 +56,15 @@ const ROLE_NOTE = {
 };
 
 async function load() {
-  const [m, inv, dv] = await Promise.all([
+  const [m, inv, dv, as] = await Promise.all([
     sb.rpc('list_members'),
     sb.from('staff_invites').select('id,token,role,outlet_id,label,created_at,expires_at')
       .is('used_at', null).gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false }),
-    sb.rpc('list_devices')   // Fasa 39; jika belum wujud (error) senarai peranti tak dipapar
+    sb.rpc('list_devices'),   // Fasa 39; jika belum wujud (error) senarai peranti tak dipapar
+    sb.rpc('account_status')  // Fasa 40 (owner sahaja); jika belum wujud / bukan owner: kosong
   ]);
+  const st = {};            // user_id -> { kept, active, limited }
+  (as.error ? [] : as.data || []).forEach(x => { st[x.user_id] = x; });
   const devs = {};   // user_id -> [peranti]
   (dv.error ? [] : dv.data || []).forEach(d => { (devs[d.user_id] = devs[d.user_id] || []); if (d.device_id) devs[d.user_id].push(d); });
   const canReset = x => !dv.error && (dv.data || []).some(d => d.user_id === x.user_id);
@@ -70,9 +73,10 @@ async function load() {
   const canRemove = x => x.user_id !== me && x.role !== 'owner' && (session.isOwner || x.role !== 'admin');
   const members = (m.data || []).map(x => `<div class="mb-row">
       <span class="mb-ic">${icon('user')}</span>
-      <div class="mb-main"><b>${esc(x.email)}${x.user_id === me ? ` <i class="tag">${t('You')}</i>` : ''}</b>
+      <div class="mb-main"><b>${esc(x.email)}${x.user_id === me ? ` <i class="tag">${t('You')}</i>` : ''}${st[x.user_id]?.active === false ? ` <i class="tag">${t('Suspended')}</i>` : ''}</b>
         <small>${esc(t(ROLE[x.role] || x.role))} · ${esc(outletName(x.outlet_id))}${x.last_sign_in_at ? ' · ' + esc(t('last login {d}', { d: shortDate(x.last_sign_in_at) })) : ''}</small>
         ${(devs[x.user_id] || []).map(d => `<small>${esc(d.label || t('Device'))} · ${esc(t('last used {d}', { d: shortDate(d.last_seen) }))}${d.allowed ? '' : ` <i class="tag">${t('Extra device')}</i>`}</small>`).join('')}</div>
+      ${st[x.user_id]?.limited && x.role !== 'owner' ? `<button class="btn ghost sm" type="button" data-keep="${esc(x.user_id)}" data-on="${st[x.user_id].kept ? '' : '1'}">${t(st[x.user_id].kept ? 'Stop keeping' : 'Keep active')}</button>` : ''}
       ${canReset(x) && devs[x.user_id]?.length ? `<button class="btn ghost sm" type="button" data-reset="${esc(x.user_id)}" data-email="${esc(x.email)}">${t('Reset device')}</button>` : ''}
       ${canRemove(x) ? `<button class="btn ghost sm" type="button" data-remove="${esc(x.user_id)}" data-email="${esc(x.email)}">${t('Remove')}</button>` : ''}
     </div>`).join('');
@@ -132,6 +136,12 @@ export function bindMembers(view) {
       const { error } = await sb.from('staff_invites').delete().eq('id', c.dataset.cancel);
       if (error) { toast(t('Not deleted: ') + error.message, 'error'); return; }
       toast(t('Invite cancelled.')); load(); return;
+    }
+    const kp = e.target.closest('[data-keep]');
+    if (kp) {
+      const { error } = await sb.rpc('set_account_kept', { p_user: kp.dataset.keep, p_kept: !!kp.dataset.on });
+      if (error) { toast(t('Could not update: ') + error.message, 'error'); return; }
+      load(); return;
     }
     const rs = e.target.closest('[data-reset]');
     if (rs) {

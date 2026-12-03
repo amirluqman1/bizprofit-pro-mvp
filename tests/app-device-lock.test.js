@@ -7,10 +7,10 @@ const USER = { id: 'u1', email: 'amir@x.com', aud: 'authenticated', role: 'authe
 const SESSION = { access_token: 'x.y.z', refresh_token: 'r', token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user: USER };
 const json = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: JSON.stringify(body) });
 
-async function run(browser, { registerResult = 'ok', gate403 = false, blockHeader = false, devices = [] } = {}) {
+async function run(browser, { registerResult = 'ok', gate403 = false, gateCode = 'device_locked', blockHeader = false, devices = [], status = [] } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 375, height: 800 }, serviceWorkers: 'block' });
   const page = await ctx.newPage();
-  const seen = { headers: [], register: [], reset: [], errors: [] };
+  const seen = { headers: [], register: [], reset: [], keep: [], errors: [] };
   page.on('pageerror', e => seen.errors.push(e.message));
   await page.addInitScript(([k, s]) => { localStorage.setItem(k, JSON.stringify(s)); localStorage.setItem('bp.lang', 'en'); }, [`sb-${REF}-auth-token`, SESSION]);
   await page.route('**/cdn.jsdelivr.net/**supabase**', r => r.fulfill({ path: SB, contentType: 'application/javascript' }));
@@ -24,9 +24,11 @@ async function run(browser, { registerResult = 'ok', gate403 = false, blockHeade
     if (url.pathname.endsWith('/rpc/register_device')) { seen.register.push(JSON.parse(req.postData() || '{}')); return json(route, registerResult); }
     if (url.pathname.endsWith('/rpc/current_plan')) return json(route, 'business');
     if (url.pathname.endsWith('/rpc/list_devices')) return json(route, devices);
+    if (url.pathname.endsWith('/rpc/account_status')) return json(route, status);
+    if (url.pathname.endsWith('/rpc/set_account_kept')) { seen.keep.push(JSON.parse(req.postData() || '{}')); return json(route, null, 204); }
     if (url.pathname.endsWith('/rpc/reset_devices')) { seen.reset.push(JSON.parse(req.postData() || '{}')); return json(route, 1); }
     if (url.pathname.endsWith('/rpc/list_members')) return json(route, [{ user_id: 'u1', email: 'amir@x.com', role: 'owner', outlet_id: 'o1' }, { user_id: 'u2', email: 'ali@x.com', role: 'staff', outlet_id: 'o1' }]);
-    if (gate403) return json(route, { code: 'device_locked', message: 'Akaun ini dikunci pada peranti lain', details: '', hint: '' }, 403);
+    if (gate403) return json(route, { code: gateCode, message: 'Akaun ini dikunci pada peranti lain', details: '', hint: '' }, 403);
     if (url.pathname.endsWith('/staff_profiles')) return json(route, { role: 'owner', outlet_id: 'o1' });
     if (url.pathname.endsWith('/businesses')) return json(route, { id: 'b1', name: 'Uji', plan: 'business' });
     if (url.pathname.endsWith('/outlets')) return json(route, [{ id: 'o1', name: 'Outlet 1' }]);
@@ -86,6 +88,21 @@ async function run(browser, { registerResult = 'ok', gate403 = false, blockHeade
   await r.page.click('[data-reset="u2"]'); await r.page.waitForTimeout(500);
   assert.deepEqual(r.seen.reset, [{ p_user: 'u2' }]);
   assert.deepEqual(r.seen.errors, []); await r.ctx.close(); console.log('OK 5 Menu reset peranti');
+
+  // 6. 403 account_suspended -> skrin "digantung"
+  r = await run(browser, { gate403: true, gateCode: 'account_suspended' });
+  await r.page.goto(BASE + '/app/'); await r.page.waitForSelector('#deviceLock', { timeout: 5000 });
+  assert.match(await r.page.locator('#deviceLock').innerText(), /account is suspended/);
+  assert.match(await r.page.locator('#deviceLock').innerText(), /once it is paid/); await r.ctx.close(); console.log('OK 6 akaun digantung');
+
+  // 7. Menu (owner): tag Suspended + butang Keep active memanggil set_account_kept; owner tiada butang
+  r = await run(browser, { status: [{ user_id: 'u1', kept: false, active: true, limited: true }, { user_id: 'u2', kept: false, active: false, limited: true }] });
+  await r.page.goto(BASE + '/app/#/menu'); await r.page.waitForSelector('#mbFold'); await r.page.click('#mbFold summary'); await r.page.waitForTimeout(500);
+  assert.match(await r.page.locator('#mbList').innerText(), /Suspended/);
+  assert.equal(await r.page.locator('[data-keep]').count(), 1, 'tiada butang untuk owner');
+  await r.page.click('[data-keep="u2"]'); await r.page.waitForTimeout(500);
+  assert.deepEqual(r.seen.keep, [{ p_user: 'u2', p_kept: true }]);
+  assert.deepEqual(r.seen.errors, []); await r.ctx.close(); console.log('OK 7 Menu kekal aktif');
 
   await browser.close(); console.log('SEMUA LULUS');
 })().catch(e => { console.error('GAGAL', e); process.exit(1); });

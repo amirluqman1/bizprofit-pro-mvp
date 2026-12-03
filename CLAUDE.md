@@ -83,7 +83,7 @@ Ujian Playwright: dalam sandbox, `serviceWorkers: 'block'` untuk ujian biasa (SW
   keluarkan sebagai ralat "HASIL UJIAN" supaya semuanya rollback.
 - Ujian mesti uji pengasingan antara syarikat (`business_id` lain) setiap kali ada table/policy baru.
 - Fasa 14 (off day, elaun/potongan tetap, advance ansuran) ada draf tapi **belum** di repo/database;
-  tunggu bahagian app siap dulu. Nombor fasa seterusnya: 40 (12b, 15–39 sudah digunakan; Fasa 38 = Pro 5 akaun termasuk owner dan Fasa 39 = kunci peranti satu akaun satu fon: SIAP di repo, BELUM di production, lihat `docs/SEJARAH_FASA.md`; Fasa 37 = had akaun pakej kira owner sekali, aktif di production 3 Dis (Free 2 / Pro 10 termasuk owner), lihat `docs/SEJARAH_FASA.md`; Fasa 36 = fungsi `asingkan_outlet` (pecah satu outlet jadi syarikat sendiri), fungsi + jadual log AKTIF di production 3 Dis (tiada data diubah), pemisahan sebenar belum dipanggil; lihat `docs/SEJARAH_FASA.md`; Fasa 35 = butang diskaun tetap, aktif di production 1 Dis; Fasa 33 = bayar offline, aktif di production 1 Dis; Fasa 34 = satu baris Rekod setiap kaedah bayaran, aktif di production 1 Dis).
+  tunggu bahagian app siap dulu. Nombor fasa seterusnya: 41 (12b, 15–40 sudah digunakan; Fasa 38 = Pro 5 akaun termasuk owner, Fasa 39 = kunci peranti satu akaun satu fon, Fasa 40 = gantung akaun lebihan bila pakej turun: SIAP di repo, BELUM di production, lihat `docs/SEJARAH_FASA.md`; Fasa 37 = had akaun pakej kira owner sekali, aktif di production 3 Dis (Free 2 / Pro 10 termasuk owner), lihat `docs/SEJARAH_FASA.md`; Fasa 36 = fungsi `asingkan_outlet` (pecah satu outlet jadi syarikat sendiri), fungsi + jadual log AKTIF di production 3 Dis (tiada data diubah), pemisahan sebenar belum dipanggil; lihat `docs/SEJARAH_FASA.md`; Fasa 35 = butang diskaun tetap, aktif di production 1 Dis; Fasa 33 = bayar offline, aktif di production 1 Dis; Fasa 34 = satu baris Rekod setiap kaedah bayaran, aktif di production 1 Dis).
 - Tarikh fail tak ikut susunan nombor fasa (cth. `20261123_fasa15` sebelum `20261124_fasa13`). Fasa 12b,
   15, 16, 17 asalnya dari PR #25 dan dinamakan semula supaya tak bertembung dengan draf Fasa 14.
 - Sejarah migration dalam Supabase tak lengkap (ada yang dijalankan terus di SQL Editor). Untuk tahu
@@ -134,7 +134,7 @@ Ujian Playwright: dalam sandbox, `serviceWorkers: 'block'` untuk ujian biasa (SW
 - Satu commit satu perubahan yang logik.
 
 ## Status semasa (ringkas; butiran penuh dalam `docs/`)
-Dikemas kini 2 Dis 2026. Fasa 12–35 SEMUA aktif di production (Fasa 14 = draf lama, belum di repo; nombor fasa seterusnya **40**; Fasa 36 (pisah 3 syarikat) dan Fasa 37 (had akaun kira owner) SIAP dan aktif di production 3 Dis).
+Dikemas kini 2 Dis 2026. Fasa 12–35 SEMUA aktif di production (Fasa 14 = draf lama, belum di repo; nombor fasa seterusnya **41**; Fasa 36 (pisah 3 syarikat) dan Fasa 37 (had akaun kira owner) SIAP dan aktif di production 3 Dis).
 Ciri utama yang sudah jalan: gaji (Fasa 18–21), POS lengkap (menu/modifier/add-on/refund/shift/diskaun/offline/butang diskaun), urus kategori (31),
 jenama OutletCFO + domain `outletcfo.app`, APK (POS natif Capacitor + back office TWA), halaman Jualan POS (`#/jualanpos`, owner/admin).
 
@@ -152,7 +152,7 @@ jenama OutletCFO + domain `outletcfo.app`, APK (POS natif Capacitor + back offic
 - Pengguna guna PHONE: bimbing SATU langkah satu masa, minta screenshot. Penerangan santai BM, ringkas tapi lengkap; beri URL/SQL dalam kotak kod (kotak pengesahan tool Supabase tak muncul di phone, jadi beri SQL untuk disalin ke SQL Editor).
 - Peraturan Git (pengguna): kerja POS terus ke `main` selepas uji. Fail dikongsi (`app/js/*`) = cabang kerja + tanya "merge?" (biasanya "ya"). Pengguna 2 Dis juga arahkan kerja dokumentasi (trim CLAUDE.md) terus ke `main`. **Migration TIDAK pernah dijalankan tanpa pengguna.**
 - Selepas pengguna merge PR, mulakan semula branch kerja dari `origin/main` sebelum commit baru.
-- Kod web MESTI tahan APK lama (periksa `window.Capacitor` / plugin sebelum guna). Cache: `app/sw.js` v77, `pos/sw.js` v17 (naikkan setiap ubah fail `app/` / `pos/`; kemas kini nombor ini di sini juga).
+- Kod web MESTI tahan APK lama (periksa `window.Capacitor` / plugin sebelum guna). Cache: `app/sw.js` v78, `pos/sw.js` v17 (naikkan setiap ubah fail `app/` / `pos/`; kemas kini nombor ini di sini juga).
 - Kalau menambah ciri/fasa baru: tulis butirannya dalam `docs/SEJARAH_FASA.md`, BUKAN di sini. CLAUDE.md kekal ringkas (peraturan + peta), supaya kos token mula sesi rendah.
 
 ## Sebelum kata "siap"
