@@ -31,14 +31,17 @@ Prinsip: bila turun ke Free, data lama TIDAK dipadam; cuma tak boleh tambah/ubah
 harga lama masih boleh dibaca. Pengecualian: transaksi untuk Free terhad kepada bulan lepas + bulan ini
 (baca/tambah/ubah/padam), dikunci di database (Fasa 16, `history_floor()`) dan dipapar di app
 (`freeHistoryStart()`, mesti sama). Data lama tidak dipadam dan kembali bila naik taraf.
+**Had akaun (Fasa 37/38/40), TERMASUK owner:** Free 2, Pro 5, Business tanpa had (`plan_limits()`). Tambah akaun disekat trigger `staff_plan_limit`.
+Bila pakej turun, akaun lebihan DIGANTUNG (bukan dipadam) pada hari selepas pakej tamat (waktu KL): owner dahulu, kemudian yang owner tanda
+"kekal aktif", kemudian paling lama (`account_active()`). Aktif semula automatik bila pakej dikemas kini. Penguatkuasaan melalui `device_gate`.
 
 ## Struktur
 - `app/index.html`: rangka; muat `../config.js`, supabase-js dari CDN (versi tetap), kemudian `js/main.js` (ES module).
 - `app/js/router.js`: navigasi hash (`#/rekod`). Senarai `PAGES` = halaman + `roles` + `tab`.
 - `app/js/pages/*.js`: satu fail satu halaman; eksport `{ render(view) }` yang pulangkan fungsi `cleanup` (pilihan).
-- `app/js/ui.js` (`$`, `esc`, `icon`, `toast`, `store`), `format.js` (`todayKL`, `rm`, `sen`, `addDays`), `session.js` (`session.role`, `session.plan`, `session.isManagerUp`).
+- `app/js/ui.js` (`$`, `esc`, `icon`, `toast`, `store`), `format.js` (`todayKL`, `rm`, `sen`, `addDays`), `session.js` (`session.role`, `session.plan`, `session.isManagerUp`; juga ID peranti `x-device-id`, `registerDevice()`, skrin sekat `#deviceLock`).
 - `app/js/auth.js`: skrin log masuk, daftar, lupa/set semula kata laluan, sediakan syarikat, pautan jemputan (`?invite=TOKEN`).
-- `app/js/members.js`: Menu → akaun pengguna & jemput staf (owner/admin). `app/js/receipt.js`: gambar resit (Pro).
+- `app/js/members.js`: Menu → akaun pengguna & jemput staf (owner/admin), peranti + Reset device, Keep active (owner). `app/js/receipt.js`: gambar resit (Pro).
 - `app/js/i18n.js` (`t`, `getLang`, `setLang`, `locale`) + `app/js/i18n-ms.js` (kamus BM, ~760 entri).
 - `app/js/plan.js`: `freeHistoryStart()` = had tarikh Percuma di app (mesti sama dengan `history_floor()` di DB).
 - `app/css/app.css`: semua gaya. `app/sw.js`: service worker.
@@ -49,6 +52,15 @@ harga lama masih boleh dibaca. Pengecualian: transaksi untuk Free terhad kepada 
 - `download/`: halaman muat turun APK (`index.html`, `apk.json`, `outletcfo-pos.apk`, `outletcfo-backoffice.apk`), AWAM. `app/js/pages/jualanpos.js`: halaman Jualan POS ikut tarikh (back office). `pos/js/printer-native.js`: penyesuai Bluetooth natif.
 - `design/`: konsep reka bentuk sahaja, bukan sebahagian app. `docs/`: pelan kerja (cth. `POS_PELAN.md`).
 - `index.html` & `inventory-emerald-v1.html` di root hanya melencong ke `app/`.
+
+## Kunci peranti & penggantungan akaun (Fasa 39-42)
+- Satu akaun = satu peranti. Jadual `account_devices` + `device_lock_config` (`mode` observe/enforce, `max_devices`, `allow_takeover`) tertutup (RLS tanpa polisi); akses hanya melalui fungsi
+  (`register_device`, `list_devices`, `reset_devices`). Pintu `public.device_gate()` dipasang sebagai `pgrst.db_pre_request` pada role `authenticator` (production, 3 Dis):
+  dijalankan pada SETIAP permintaan Data API; 403 kod `device_locked` / `account_suspended`; fail-open bila ralat dalaman; Realtime/Storage tak lalu pintu ini.
+- Production: mod `enforce` HIDUP (4 Dis), `allow_takeover` = false (peranti terkunci; hanya owner/admin Reset device di Menu; log masuk di fon lain TIDAK mengambil alih).
+  Batalkan sekatan segera: `update public.device_lock_config set mode='observe';`. Buang pintu: `alter role authenticator reset pgrst.db_pre_request; notify pgrst,'reload config';`.
+- Peranti tak berdaftar ditolak sebelum `register_device` sempat bila enforce (sebab itu takeover dimatikan; jangan "betulkan" tanpa tanya pengguna, lihat Fasa 42 dalam `docs/SEJARAH_FASA.md`).
+- Ujian app: `tests/app-device-lock.test.js`. Ujian DB 39-42 (+ mutasi) dalam `supabase/tests/`. Header `x-device-id` + sandaran CORS dalam `session.js`.
 
 ## Konvensyen kod
 - **Tiada build step, tiada npm.** JS biasa dengan `import`/`export`. Jangan tambah framework/bundler tanpa tanya.
@@ -83,7 +95,7 @@ Ujian Playwright: dalam sandbox, `serviceWorkers: 'block'` untuk ujian biasa (SW
   keluarkan sebagai ralat "HASIL UJIAN" supaya semuanya rollback.
 - Ujian mesti uji pengasingan antara syarikat (`business_id` lain) setiap kali ada table/policy baru.
 - Fasa 14 (off day, elaun/potongan tetap, advance ansuran) ada draf tapi **belum** di repo/database;
-  tunggu bahagian app siap dulu. Nombor fasa seterusnya: 43 (12b, 15–42 sudah digunakan; Fasa 41 aktif, enforce HIDUP di production 4 Dis; Fasa 42 = takeover dimatikan (peranti terkunci, hanya owner/admin reset): SIAP di repo, BELUM di production; Fasa 38 Pro 5 akaun, Fasa 39 kunci peranti (mod observe) dan Fasa 40 gantung akaun lebihan AKTIF di production 3 Dis, `device_gate` dipasang; Fasa 41 = satu peranti aktif, log masuk baru ambil alih: SIAP di repo, BELUM di production; lihat `docs/SEJARAH_FASA.md`; Fasa 37 = had akaun pakej kira owner sekali, aktif di production 3 Dis (Free 2 / Pro 10 termasuk owner), lihat `docs/SEJARAH_FASA.md`; Fasa 36 = fungsi `asingkan_outlet` (pecah satu outlet jadi syarikat sendiri), fungsi + jadual log AKTIF di production 3 Dis (tiada data diubah), pemisahan sebenar belum dipanggil; lihat `docs/SEJARAH_FASA.md`; Fasa 35 = butang diskaun tetap, aktif di production 1 Dis; Fasa 33 = bayar offline, aktif di production 1 Dis; Fasa 34 = satu baris Rekod setiap kaedah bayaran, aktif di production 1 Dis).
+  tunggu bahagian app siap dulu. Nombor fasa seterusnya: 43 (12b, 15–42 sudah digunakan; ringkasan 36–42 dalam seksyen Status semasa dan `docs/SEJARAH_FASA.md`; Fasa 35 diskaun tetap, 33 bayar offline, 34 satu baris Rekod setiap kaedah bayaran: aktif di production 1 Dis).
 - Tarikh fail tak ikut susunan nombor fasa (cth. `20261123_fasa15` sebelum `20261124_fasa13`). Fasa 12b,
   15, 16, 17 asalnya dari PR #25 dan dinamakan semula supaya tak bertembung dengan draf Fasa 14.
 - Sejarah migration dalam Supabase tak lengkap (ada yang dijalankan terus di SQL Editor). Untuk tahu
@@ -104,7 +116,7 @@ Ujian Playwright: dalam sandbox, `serviceWorkers: 'block'` untuk ujian biasa (SW
 - Jalankan ujian melalui `execute_sql`: hasil keluar sebagai "error" `HASIL UJIAN (n gagal)`, itu normal.
   Data ujian tak boleh guna syarikat B tanpa kategori & kaedah bayaran (FK), dan `created_by` wajib.
 - Tool Supabase (apply migration / SQL yang ubah data) minta pengesahan pengguna dalam app. Di app phone
-  kotak itu mungkin tak muncul dan tamat masa: minta pengguna buka sesi di komputer.
+  kotak itu mungkin tak muncul dan tamat masa: minta pengguna buka sesi di komputer (terbukti 3-4 Dis: di laptop kotak muncul; di phone tamat masa 230s, kemudian SEMAK keadaan dengan select sebelum cuba semula, panggilan yang terhenti mungkin sudah separuh jalan).
 
 ## Cara uji app tanpa login sebenar (terbukti berjaya)
 - Tiada akaun ujian. Uji dengan Playwright + Supabase palsu: `python3 -m http.server 8765` dari root repo,
@@ -134,7 +146,11 @@ Ujian Playwright: dalam sandbox, `serviceWorkers: 'block'` untuk ujian biasa (SW
 - Satu commit satu perubahan yang logik.
 
 ## Status semasa (ringkas; butiran penuh dalam `docs/`)
-Dikemas kini 2 Dis 2026. Fasa 12–35 SEMUA aktif di production (Fasa 14 = draf lama, belum di repo; nombor fasa seterusnya **43**; Fasa 36 (pisah 3 syarikat) dan Fasa 37 (had akaun kira owner) SIAP dan aktif di production 3 Dis).
+Dikemas kini 4 Dis 2026. Fasa 12–41 SEMUA aktif di production (Fasa 14 = draf lama, belum di repo; nombor fasa seterusnya **43**).
+- Fasa 36: `asingkan_outlet` (3 syarikat keluarga sudah diasingkan 3 Dis: Amir Food, RA World Resources, Kedai Tiga Intan; semua Business). Fasa 37/38: had akaun kira owner, Pro 5.
+- Fasa 39-41: kunci peranti, gantung akaun lebihan, satu peranti aktif; `device_gate` dipasang dan mod enforce HIDUP (lihat seksyen Kunci peranti).
+- **Fasa 42 (takeover dimatikan, `allow_takeover`) SIAP di repo tetapi BELUM di-apply di production dan app (mesej skrin sekat) belum di-merge ke `main`** (tunggu "ya" pengguna). Production sudah ketat kerana susunan permintaan.
+- Belum dibuat: Brevo (SMTP emel dari `outletcfo.app`, pengguna dah ada domain tetapi belum buat akaun Brevo; bimbing satu langkah satu masa); halaman utama + dasar privasi `outletcfo.app`; app iOS (ditangguh pengguna, iOS guna Safari PWA, cetak Bluetooth tak jalan).
 Ciri utama yang sudah jalan: gaji (Fasa 18–21), POS lengkap (menu/modifier/add-on/refund/shift/diskaun/offline/butang diskaun), urus kategori (31),
 jenama OutletCFO + domain `outletcfo.app`, APK (POS natif Capacitor + back office TWA), halaman Jualan POS (`#/jualanpos`, owner/admin).
 
