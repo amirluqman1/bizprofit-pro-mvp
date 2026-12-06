@@ -262,3 +262,10 @@ pada saat itu, lama selepas butang ditekan. Pembaikan tambahan: simpan bil + `po
 jual offline (resit + laci serta-merta), panggilan lama tak teruskan `pos_pay_order` (`gaveUp`), troli disalin (`clone`) supaya jawapan lewat
 tak menanda item "sudah dihantar". Selamat: `pos_pay_order_offline` pulangkan `already_paid` jika bayaran asal sampai juga.
 Ujian D dalam `tests/pos-pay-late-receipt.test.js` (mutasi tanpa had masa = gagal). `pos/sw.js` v21.
+
+## Log masuk / daftar dengan Google (6 Dis 2026, app sahaja, tiada migration)
+- Butang "Continue with Google" di skrin Log in, Sign up dan pautan jemputan (`app/js/auth.js`, `signInWithOAuth`, redirect ke `APP_URL`).
+- Butang HANYA muncul bila `/auth/v1/settings` lapor `external.google = true` (elak halaman ralat "provider is not enabled").
+- Akaun baru tanpa syarikat -> skrin "Set up your business" (nama bisnes/outlet yang ditaip sebelum ke Google disimpan dalam `bp.preBiz`). Jemputan: token kekal dalam sessionStorage, `accept_invite` berjalan dalam `afterAuth()`.
+- Tiada di POS natif (Google sekat OAuth dalam WebView). Pelayar dalam app (Instagram/FB/TikTok) juga disekat Google: buka dalam Chrome.
+- Perlu pengguna: Google Cloud OAuth client (redirect `https://seducczotbziwhmugkrw.supabase.co/auth/v1/callback`) + hidupkan Google di Supabase Auth Providers + Redirect URLs `https://outletcfo.app/app/`.
