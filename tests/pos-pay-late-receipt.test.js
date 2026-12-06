@@ -13,7 +13,8 @@ const DRAWER = [0x1B, 0x70, 0x00, 0x19, 0xFA, 0x1B, 0x70, 0x01, 0x19, 0xFA];
 const count = (hay, needle) => { let n = 0; for (let i = 0; i + needle.length <= hay.length; i++) if (needle.every((b, k) => hay[i + k] === b)) n++; return n; };
 const text = arr => String.fromCharCode(...arr.filter(b => b >= 0x20 && b < 0x7F || b === 0x0A));
 
-async function open(browser, { receiptDelay = 0, lang = 'en', viewport = { width: 1024, height: 700 } } = {}) {
+async function open(browser, { receiptDelay = 0, orderDelay = 0, lang = 'en', viewport = { width: 1024, height: 700 } } = {}) {
+  const calls = { pay: 0, payOffline: 0, orderPosts: 0 };
   const ctx = await browser.newContext({ serviceWorkers: 'block', viewport });
   await ctx.addInitScript(([ref, s, lng]) => {
     localStorage.setItem(`sb-${ref}-auth-token`, JSON.stringify(s)); localStorage.setItem('bp.lang', lng);
@@ -31,7 +32,14 @@ async function open(browser, { receiptDelay = 0, lang = 'en', viewport = { width
     const json = (body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) }).catch(() => {});
     if (p.includes('/auth/v1/')) return json(p.endsWith('/user') ? USER : SESSION);
     if (p.endsWith('/rpc/current_plan')) return json('business');
-    if (p.endsWith('/rpc/pos_pay_order')) return json({ total: 5, subtotal: 5, discount: 0, change: 5, order_no: 7 });
+    if (p.endsWith('/rpc/pos_offline_ready')) return json(true);
+    if (p.endsWith('/rpc/pos_pay_order')) { calls.pay++; return json({ total: 5, subtotal: 5, discount: 0, change: 5, order_no: 7 }); }
+    if (p.endsWith('/rpc/pos_pay_order_offline')) { calls.payOffline++; return json({ total: 5, subtotal: 5, discount: 0, change: 5, order_no: 8, already_paid: false }); }
+    if (req.method() === 'POST' && p.endsWith('/rest/v1/pos_orders')) {
+      calls.orderPosts++;
+      if (orderDelay && calls.orderPosts === 1) await new Promise(r => setTimeout(r, orderDelay));   // wifi tersangkut: simpan bil tergantung
+      return json([], 201);
+    }
     if (req.method() === 'GET' && p.endsWith('/rest/v1/pos_orders') && u.searchParams.get('select') === '*' && u.searchParams.get('id')) {
       if (receiptDelay) await new Promise(r => setTimeout(r, receiptDelay));   // internet perlahan: jawapan sampai lewat
       return json({ id: 'ord', outlet_id: 'o1', order_no: 7, total: 5, subtotal: 5, payment_method: 'Cash', cash_received: 10, change_amount: 5, status: 'dibayar', created_at: new Date().toISOString(), paid_at: new Date().toISOString() });
@@ -55,7 +63,7 @@ async function open(browser, { receiptDelay = 0, lang = 'en', viewport = { width
   await page.click('#printerBtn');
   await page.waitForFunction(() => document.getElementById('printerBtn').classList.contains('ok'));
   await page.evaluate(() => { window.__bt.length = 0; });
-  return { ctx, page, errors };
+  return { ctx, page, errors, calls };
 }
 async function payCash(page) {
   await page.click('.mi');
@@ -134,6 +142,26 @@ const check = async (name, fn) => { try { await fn(); console.log('OK  ' + name)
     const sw = await page.evaluate(() => document.documentElement.scrollWidth);
     assert.ok(sw <= 375, 'melimpah ke tepi: ' + sw);
     await page.screenshot({ path: process.env.SHOT || '/tmp/printlog.png' });
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+  await check('D: bayar tersangkut 25s -> lepas ~15s jual offline: resit + laci SEKALI terus; jawapan lewat tak bayar/cetak lagi', async () => {
+    const { ctx, page, errors, calls } = await open(browser, { orderDelay: 25000 });
+    const t0 = Date.now();
+    await payCash(page);
+    await page.waitForFunction(() => window.__bt.length > 0, null, { timeout: 20000 });
+    const waited = Date.now() - t0;
+    assert.ok(waited >= 14000 && waited < 19000, 'jual offline selepas ' + waited + 'ms');
+    await page.waitForTimeout(1500);
+    let got = await bt(page);
+    assert.equal(count(got, DRAWER), 1); assert.match(text(got), /Nasi Lemak/);
+    await page.waitForTimeout(14000);                                      // permintaan lama selesai (~25s), outbox hantar
+    got = await bt(page);
+    assert.equal(count(got, DRAWER), 1, 'laci dibuka lagi'); assert.equal(text(got).split('Nasi Lemak').length - 1, 1, 'resit dicetak dua kali');
+    assert.equal(calls.pay, 0, 'pos_pay_order dipanggil walaupun dah jual offline');
+    const log = await page.evaluate(() => JSON.parse(localStorage.getItem('bp.pos.printlog')));
+    assert.equal(log.length, 1); assert.equal(log[0].ok, true);
     assert.deepEqual(errors, []);
     await ctx.close();
   });

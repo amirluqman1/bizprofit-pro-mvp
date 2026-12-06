@@ -720,16 +720,29 @@ $('payConfirm').onclick = async () => {
   const method = payMethod;
   if (st.offline) { await finishOfflinePay(method, cash, tapAt); $('payConfirm').textContent = label; paintPay(); return; }
   let kitchen, data;
-  try {
-    kitchen = await syncCart();
-    const args = { p_order: st.cart.id, p_payment_method: method, p_cash_received: cash };
-    if (disc.on && st.hasDiscount) {   // diskaun bil: jenis + nilai + sebab (DB kira jumlah muktamad)
-      Object.assign(args, { p_discount_type: disc.type, p_discount_value: discountUnits($('discValue').value) / 100, p_discount_reason: $('discReason').value.trim() });
-    }
+  // Had masa bayar: tanpanya, internet tersangkut (wifi kedai lemah) buat butang "Saving…" menunggu berminit-minit, kemudian
+  // jualan offline + resit + laci keluar "sendiri". Lepas PAY_WAIT_MS dianggap putus talian -> jual offline sekarang.
+  // Selamat: kalau permintaan asal sampai juga ke pelayan, pos_pay_order_offline pulangkan already_paid (tiada bayar dua kali).
+  const c0 = st.cart, args = { p_order: c0.id, p_payment_method: method, p_cash_received: cash };
+  if (disc.on && st.hasDiscount) {   // diskaun bil: jenis + nilai + sebab (DB kira jumlah muktamad)
+    Object.assign(args, { p_discount_type: disc.type, p_discount_value: discountUnits($('discValue').value) / 100, p_discount_reason: $('discReason').value.trim() });
+  }
+  let gaveUp = false;
+  const attempt = (async () => {
+    const k = await syncCart(c0);
+    if (gaveUp) throw new Error('network timeout');          // dah jual offline: jangan bayar lagi dari sini
     const r = await sb.rpc('pos_pay_order', args);
     if (r.error) throw r.error;
-    data = r.data;
+    return { k, d: r.data };
+  })();
+  attempt.catch(() => {});                                     // jawapan lewat diabaikan
+  try {
+    ({ k: kitchen, d: data } = await within(attempt, PAY_WAIT_MS));
   } catch (e) {
+    gaveUp = true;
+    // Tamat masa: permintaan lama mungkin masih berjalan dan akan mengubah troli c0 bila selesai. Jual offline guna salinan
+    // supaya item tak tersalah tanda "sudah dihantar" (peti keluar mesti hantar semuanya).
+    if (e?.message === 'TIMEOUT') st.cart = clone(c0);
     if (isNetErr(e) && st.hasOfflinePay) {   // talian putus semasa bayar: jual secara offline (pos_pay_order selamat dipanggil semula bila dihantar)
       st.offline = true; paintNet();
       await finishOfflinePay(method, cash, tapAt); $('payConfirm').textContent = label; paintPay(); return;
@@ -809,6 +822,7 @@ const receiptLabel = (order, prefix = t('Receipt')) => `${prefix}${order?.order_
 // Tunggu janji paling lama ms; lepas itu ralat TIMEOUT (janji asal dibiarkan, hasilnya diabaikan).
 const within = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('TIMEOUT')), ms))]);
 const RECEIPT_WAIT_MS = 10000;
+const PAY_WAIT_MS = 15000;   // had masa simpan bil + bayar (biasanya ~1s)
 
 function itemLines(p, name, amount, indent = '') {
   const parts = printer.wrap(name, Math.min(W - 3, W - indent.length - (amount ? amount.length + 1 : 0)));

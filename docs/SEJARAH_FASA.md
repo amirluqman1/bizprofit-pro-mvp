@@ -255,3 +255,10 @@ Pembaikan (`pos/js/printer.js`, `pos/js/app.js`, `pos/js/shift.js`):
   laci dibuka, dicetak / dibatalkan (terlalu lewat) / gagal, berapa saat selepas ditekan, dihantar semula.
 Ujian: `tests/pos-print-late.test.mjs` (7; mutasi: tanpa gilir/strip/STALE = 4 gagal), `tests/pos-pay-late-receipt.test.js` (3; mutasi tanpa had masa resit = gagal).
 `pos/sw.js` v20, `app/sw.js` v81. Belum: rekod "buka laci tanpa jualan" di DB untuk audit (perlu migration, tanya pengguna dahulu).
+Susulan 6 Dis (log edge Supabase 09:44-09:52 KL + pengguna: resit RM16 ~9:50): ambil resit SEMUA cepat (bukan punca kali ini). Yang berlaku:
+tiada sebarang POST dari 09:45:22 hingga 09:49:56 walaupun waktu sibuk, kemudian #96 (RM17, 09:49:27) dan #97 (RM16, 09:49:49) dibayar OFFLINE.
+Maksudnya permintaan simpan bil/bayar tergantung (wifi lemah; poll biasa masih lepas), akhirnya gagal, lalu POS jual offline dan cetak resit + laci
+pada saat itu, lama selepas butang ditekan. Pembaikan tambahan: simpan bil + `pos_pay_order` ada had masa 15s (`PAY_WAIT_MS`); lepas itu terus
+jual offline (resit + laci serta-merta), panggilan lama tak teruskan `pos_pay_order` (`gaveUp`), troli disalin (`clone`) supaya jawapan lewat
+tak menanda item "sudah dihantar". Selamat: `pos_pay_order_offline` pulangkan `already_paid` jika bayaran asal sampai juga.
+Ujian D dalam `tests/pos-pay-late-receipt.test.js` (mutasi tanpa had masa = gagal). `pos/sw.js` v21.
