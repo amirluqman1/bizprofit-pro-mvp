@@ -177,6 +177,7 @@
         <div id="themeList" class="theme-grid"></div>
         <p class="muted small" data-i18n="Saved on this device only.">Saved on this device only.</p></div>
       <button type="button" class="btn ghost" id="openDrawer" hidden data-i18n="Open cash drawer">Open cash drawer</button>
+      <button type="button" class="btn ghost" id="printLogBtn" data-i18n="Print log">Print log</button>
       <button type="button" class="btn ghost" id="changeOutlet" data-i18n="Change outlet">Change outlet</button>
       <a class="btn ghost" href="../app/" data-i18n="Open OutletCFO">Open OutletCFO</a>
       <button type="button" class="btn ghost danger" id="logout" data-i18n="Log out">Log out</button>
@@ -240,6 +241,16 @@
   </dialog>
 
   <!-- Jualan / bil offline yang belum dihantar (Offline Bahagian B) -->
+  <!-- Log cetakan: bila resit dicetak / laci dibuka di tablet ini -->
+  <dialog id="printLogDialog">
+    <div class="stack">
+      <h2 data-i18n="Print log">Print log</h2>
+      <p class="muted small" data-i18n="Every receipt and cash drawer opening on this tablet (latest 40). Automatic prints more than 45 seconds late are cancelled.">Every receipt and cash drawer opening on this tablet (latest 40). Automatic prints more than 45 seconds late are cancelled.</p>
+      <div id="printLogList" class="stack"></div>
+      <button type="button" class="btn ghost" data-close="printLogDialog" data-i18n="Close">Close</button>
+    </div>
+  </dialog>
+
   <dialog id="syncDialog">
     <div class="stack">
       <h2 data-i18n="Unsent sales">Unsent sales</h2>

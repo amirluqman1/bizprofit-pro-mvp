@@ -156,7 +156,7 @@ async function saveMove(e) {
   $('cmSave').disabled = false;
   if (error) { toast(errText(error), 'error'); return; }
   $('cashMoveDialog').close();
-  kickDrawer();
+  kickDrawer(moveKind === 'keluar' ? t('Cash out') : t('Cash in'));
   toast(moveKind === 'keluar'
     ? (lastSummary?.deferred ? t('Cash out {x} recorded (goes to Records when the shift closes).', { x: money(amt) }) : t('Cash out {x} recorded (also in Records).', { x: money(amt) }))
     : t('Cash in {x} recorded.', { x: money(amt) }));
@@ -169,7 +169,7 @@ function openClose() {
   $('csCount').value = ''; $('csNote').value = '';
   $('csStep1').hidden = false; $('csStep2').hidden = true;
   $('csBills').textContent = lastSummary?.open_bills ? t('{n} open bills not paid yet. They will be counted in the shift when they are paid.', { n: lastSummary.open_bills }) : '';
-  kickDrawer();   // buka laci untuk dikira
+  kickDrawer(t('Close shift'));   // buka laci untuk dikira
   $('closeShiftDialog').showModal();
   $('csCount').focus();
 }
@@ -214,8 +214,8 @@ async function forceClose() {
 }
 
 // ================= Cetak =================
-function kickDrawer() {
-  if (printer.status().connected) printer.print(printer.escpos().init().drawer().bytes()).catch(() => {});
+function kickDrawer(why) {
+  if (printer.status().connected) printer.print(printer.escpos().init().drawer().bytes(), { label: `${t('Cash drawer')} · ${why}` }).catch(() => {});
 }
 export async function printReport(s = lastSummary) {
   if (!s) return;
@@ -244,7 +244,7 @@ export async function printReport(s = lastSummary) {
   }
   if (s.note) printer.wrap(`${t('Note')}: ${s.note}`).forEach(l => p.text(l));
   p.line().align('center').text(new Date().toLocaleString('en-GB', { timeZone: 'Asia/Kuala_Lumpur', hour12: false }));
-  try { await printer.print(p.feed(4).cut().bytes()); toast(t('Report printed.')); }
+  try { await printer.print(p.feed(4).cut().bytes(), { label: s.open ? t('Shift summary') : t('Shift report') }); toast(t('Report printed.')); }
   catch (e) { toast(e.message === 'NOT_CONNECTED' ? t('Printer not connected. Tap "Printer" at the top.') : t('Print failed: ') + e.message, 'error'); }
 }
 

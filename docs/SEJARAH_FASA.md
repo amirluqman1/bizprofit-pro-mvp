@@ -236,3 +236,22 @@ Selepas Fasa 41 hidup dengan mod enforce, pengguna dapati log masuk di fon lain 
 - Peranti terkunci: peranti pertama (ada ruang) jadi aktif; peranti lain ditolak walau log masuk. Staf tukar fon: owner (semua) / admin (manager+staf outlet sendiri) tekan Reset device di Menu; peranti pertama yang buka app selepas itu jadi aktif. Tukar emel (bukan fon): Remove + jemput semula.
 - Ujian `20261203_fasa42_ujian.sql` (0 gagal; mutasi `allow_takeover` diabaikan = tertangkap); ujian Fasa 41 dilaraskan (set `allow_takeover = true`).
 - App: `session.js` daftar peranti SEBELUM baca profil; teks skrin sekat kembali "locked to another device ... ask owner/admin to reset" (BM dikemas kini); `app/sw.js` v80, `pos/sw.js` v19. Tag Menu "Inactive". Ujian app `tests/app-device-lock.test.js`.
+
+## POS: laci duit terbuka sendiri + resit keluar sendiri (6 Dis, tanpa migration)
+Laporan pengguna (Lubok Sarapan, waktu sibuk pagi 6 Dis): laci duit terbuka dan resit tercetak "sendiri", masa tak diketahui (resit dah dibuang).
+Semakan DB (baca sahaja): satu akaun owner, satu APK aktif, tiada refund/cash move; talian putus seketika ~09:49 (order #96, #97 dibayar offline).
+Satu-satunya aliran yang cetak resit DAN buka laci ialah jualan tunai (dan refund tunai). Punca yang dijumpai dalam kod:
+1. Selepas bayar, `fetchReceipt` (supabase-js, `fetch` TANPA had masa) ambil resit dari pelayan, baru cetak. Internet perlahan -> jawapan boleh sampai
+   beberapa minit kemudian -> resit + arahan laci dicetak masa itu, ketika juruwang layan pelanggan lain. Dialog "siap" pun hanya keluar selepas resit sampai.
+2. Plugin BLE natif: had masa tulis 5s; chunk yang "gagal" boleh sebenarnya sampai, lalu dihantar semula -> arahan laci (dalam chunk pertama) berganda.
+3. Dua cetakan serentak bercampur bait; plugin natif simpan SATU callback tulis bagi setiap pencirian (yang pertama tergantung).
+Pembaikan (`pos/js/printer.js`, `pos/js/app.js`, `pos/js/shift.js`):
+- Barisan gilir: satu cetakan pada satu masa.
+- Cetakan dibatalkan (ralat `STALE`) kalau mula lebih 45s (`MAX_DELAY_MS`) selepas butang ditekan (`since`); bayar guna masa tekan "Confirm".
+- Hantar semula selepas ralat: arahan laci dibuang dari baki (`stripDrawer`), laci tak dibuka dua kali; berhenti kalau dah lewat.
+- Bayar: dialog siap terus dipapar; resit ditunggu paling lama 10s (`RECEIPT_WAIT_MS`). Gagal/lewat: laci tunai dibuka segera TANPA resit, mesej "Print again";
+  jawapan lewat diabaikan (tiada cetakan).
+- Log cetakan (☰ Menu > Print log, tablet itu sahaja, 40 terakhir, `localStorage['bp.pos.printlog']`): masa, label (cth. "Receipt #12 · Cash RM 5.00"),
+  laci dibuka, dicetak / dibatalkan (terlalu lewat) / gagal, berapa saat selepas ditekan, dihantar semula.
+Ujian: `tests/pos-print-late.test.mjs` (7; mutasi: tanpa gilir/strip/STALE = 4 gagal), `tests/pos-pay-late-receipt.test.js` (3; mutasi tanpa had masa resit = gagal).
+`pos/sw.js` v20, `app/sw.js` v81. Belum: rekod "buka laci tanpa jualan" di DB untuk audit (perlu migration, tanya pengguna dahulu).

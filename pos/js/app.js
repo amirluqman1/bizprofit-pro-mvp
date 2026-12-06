@@ -469,13 +469,13 @@ async function saveBillOffline() {
   c.lines.forEach(l => { if (!l.removed) l.kQty = l.qty; });       // ingat apa yang sudah dicetak ke dapur
   await stashCart(c, null);
   toast(t('Bill saved on this tablet. It will be sent when the internet is back.'));
-  if (st.settings.kitchen_slip && kitchen.length) await tryPrint(kitchenSlip(c, kitchen));
+  if (st.settings.kitchen_slip && kitchen.length) await tryPrint(kitchenSlip(c, kitchen), false, { label: t('Kitchen slip') });
   st.cart = newCart(); renderOrder(); closeCart(); await paintSync();
 }
 
 // Bayar tanpa talian: jumlah dikira di tablet (sen integer), resit dicetak dari data tablet (tanpa nombor order).
 // Pangkalan data menyemak semula jumlah bila dihantar (pos_pay_order_offline, Fasa 33).
-async function finishOfflinePay(method, cash) {
+async function finishOfflinePay(method, cash, since = Date.now()) {
   if (!st.hasOfflinePay) { toast(t('Selling offline needs the latest database update. Connect to the internet.'), 'error'); return false; }
   if (await offlineBlocked()) return false;
   const c = st.cart;
@@ -506,7 +506,7 @@ async function finishOfflinePay(method, cash) {
   await paintSync();
   let bytes = receiptBytes(receipt, { drawer: cash != null });
   if (st.settings.kitchen_slip && kitchen.length) bytes = concat(bytes, kitchenSlip({ ...c, orderNo: null }, kitchen));
-  await tryPrint(bytes, true);
+  await tryPrint(bytes, true, { label: receiptLabel(receipt.order, t('Offline receipt')), since });
   return true;
 }
 
@@ -579,7 +579,7 @@ $('saveBill').onclick = async () => {
     const { data } = await sb.from('pos_orders').select('order_no').eq('id', st.cart.id).maybeSingle();
     st.cart.orderNo = data?.order_no || null;
     toast(t('Bill saved.') + (st.cart.orderNo ? ` #${st.cart.orderNo}` : ''));
-    if (st.settings.kitchen_slip && kitchen.length) await tryPrint(kitchenSlip(st.cart, kitchen));
+    if (st.settings.kitchen_slip && kitchen.length) await tryPrint(kitchenSlip(st.cart, kitchen), false, { label: t('Kitchen slip') });
     outbox.del(st.cart.id).catch(() => {});   // salinan offline (kalau ada) sudah di pelayan
     st.cart = newCart(); renderOrder(); closeCart(); refreshOpenCount(); paintSync();
   } catch (e) {
@@ -712,12 +712,13 @@ $('discValue').addEventListener('input', () => { disc.preset = null; $('cashIn')
 $('discReason').addEventListener('input', () => { disc.preset = null; paintPay(); });
 
 $('payConfirm').onclick = async () => {
+  const tapAt = Date.now();   // had masa cetakan automatik dikira dari sini (printer.MAX_DELAY_MS)
   $('payConfirm').disabled = true;
   const label = $('payConfirm').textContent;
   $('payConfirm').textContent = t('Saving…');
   const cash = isCash(payMethod) ? Math.round(Number($('cashIn').value) * 100) / 100 : null;
   const method = payMethod;
-  if (st.offline) { await finishOfflinePay(method, cash); $('payConfirm').textContent = label; paintPay(); return; }
+  if (st.offline) { await finishOfflinePay(method, cash, tapAt); $('payConfirm').textContent = label; paintPay(); return; }
   let kitchen, data;
   try {
     kitchen = await syncCart();
@@ -731,7 +732,7 @@ $('payConfirm').onclick = async () => {
   } catch (e) {
     if (isNetErr(e) && st.hasOfflinePay) {   // talian putus semasa bayar: jual secara offline (pos_pay_order selamat dipanggil semula bila dihantar)
       st.offline = true; paintNet();
-      await finishOfflinePay(method, cash); $('payConfirm').textContent = label; paintPay(); return;
+      await finishOfflinePay(method, cash, tapAt); $('payConfirm').textContent = label; paintPay(); return;
     }
     // Hanya di sini bayaran BENAR-BENAR tak masuk.
     toast(t('Payment not completed: ') + errText(e), 'error');
@@ -746,15 +747,27 @@ $('payConfirm').onclick = async () => {
   outbox.del(cart.id).catch(() => {});   // salinan offline (kalau ada) sudah dibayar di pelayan
   st.cart = newCart(); renderOrder(); closeCart(); refreshOpenCount(); paintSync();   // bil dah dibayar: kosongkan supaya tak dibayar semula
   st.lastReceipt = null; st.lastOrderId = cart.id;
+  // Ambil resit dengan had masa: tanpanya, internet perlahan boleh buat resit (dan laci) keluar beberapa minit kemudian.
+  // Kalau resit lewat sampai, hasilnya diabaikan (tiada cetakan); "Print again" ambil semula.
+  showDone(data, null, method);   // terus papar "siap" (jumlah + baki dari pos_pay_order); jangan tunggu resit
+  $('donePrint').textContent = t('Printing receipt…');
+  let receipt = null;
+  try { receipt = await within(fetchReceipt(cart.id), RECEIPT_WAIT_MS); } catch { /* lihat di bawah */ }
   try {
-    const receipt = await fetchReceipt(cart.id);
-    st.lastReceipt = receipt;
-    showDone(data, receipt, method);
-    let bytes = receiptBytes(receipt, { drawer: cash != null });   // tunai: buka laci duit sekali
-    if (st.settings.kitchen_slip && kitchen.length) bytes = concat(bytes, kitchenSlip({ ...cart, orderNo: data.order_no }, kitchen));
-    await tryPrint(bytes, true);
+    if (receipt) {
+      st.lastReceipt = receipt;
+      let bytes = receiptBytes(receipt, { drawer: cash != null });   // tunai: buka laci duit sekali
+      if (st.settings.kitchen_slip && kitchen.length) bytes = concat(bytes, kitchenSlip({ ...cart, orderNo: data.order_no }, kitchen));
+      await tryPrint(bytes, true, { label: receiptLabel(receipt.order), since: tapAt });
+    } else {
+      $('donePrint').textContent = t('Paid. Receipt could not be loaded. Tap "Print again" when the connection is back.');
+      // Tunai: laci tetap dibuka sekarang (perlu beri baki), tanpa resit.
+      if (cash != null && printer.status().connected) {
+        printer.print(printer.escpos().init().drawer().bytes(), { label: `${t('Cash drawer')} · ${t('Sale')}${data?.order_no ? ' #' + data.order_no : ''}`, since: tapAt }).catch(() => {});
+      }
+      if (st.settings.kitchen_slip && kitchen.length) await tryPrint(kitchenSlip({ ...cart, orderNo: data.order_no }, kitchen), false, { label: t('Kitchen slip'), since: tapAt });
+    }
   } catch {
-    if (!$('doneDialog').open) showDone(data, null, method);   // showModal() dua kali akan melontar ralat
     $('donePrint').textContent = t('Paid. Receipt could not be loaded. Tap "Print again" when the connection is back.');
   } finally {
     $('payConfirm').textContent = label;
@@ -768,13 +781,13 @@ function showDone(res, receipt, method = '') {
   $('doneDisc').textContent = Number(res.discount) > 0 ? `${t('Discount')} −${rm(res.discount)} · ${t('Subtotal')} ${rm(res.subtotal)}` : '';
   $('doneChange').textContent = res.change != null ? `${t('Change')}: ${rm(res.change)}` : (receipt?.order?.payment_method || method);
   $('donePrint').textContent = '';
-  $('doneDialog').showModal();
+  if (!$('doneDialog').open) $('doneDialog').showModal();   // showModal() dua kali melontar ralat
 }
 $('doneNext').onclick = () => $('doneDialog').close();
 $('reprint').onclick = async () => {
   try { if (!st.lastReceipt && st.lastOrderId) st.lastReceipt = await fetchReceipt(st.lastOrderId); }
   catch { $('donePrint').textContent = t('Paid. Receipt could not be loaded. Tap "Print again" when the connection is back.'); return; }
-  if (st.lastReceipt) tryPrint(receiptBytes(st.lastReceipt), true);
+  if (st.lastReceipt) tryPrint(receiptBytes(st.lastReceipt), true, { label: receiptLabel(st.lastReceipt.order, t('Reprint')) });
 };
 
 async function fetchReceipt(orderId) {
@@ -791,6 +804,11 @@ async function fetchReceipt(orderId) {
 // ================= Resit (ESC/POS) =================
 const W = printer.WIDTH;
 const receiptAmount = n => rm(n).replace('RM ', 'RM').replace('−', '-');
+// Label log cetakan: "Receipt #12 · Cash RM 5.00"
+const receiptLabel = (order, prefix = t('Receipt')) => `${prefix}${order?.order_no ? ' #' + order.order_no : ''} · ${order?.payment_method || ''} ${rm(order?.total ?? 0)}`.trim();
+// Tunggu janji paling lama ms; lepas itu ralat TIMEOUT (janji asal dibiarkan, hasilnya diabaikan).
+const within = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('TIMEOUT')), ms))]);
+const RECEIPT_WAIT_MS = 10000;
 
 function itemLines(p, name, amount, indent = '') {
   const parts = printer.wrap(name, Math.min(W - 3, W - indent.length - (amount ? amount.length + 1 : 0)));
@@ -864,12 +882,14 @@ function kitchenSlip(cart, lines) {
 }
 const concat = (a, b) => { const out = new Uint8Array(a.length + b.length); out.set(a); out.set(b, a.length); return out; };
 
-async function tryPrint(bytes, fromDone) {
+async function tryPrint(bytes, fromDone, opts = {}) {
   try {
-    await printer.print(bytes);
+    await printer.print(bytes, opts);
     if (fromDone) $('donePrint').textContent = t('Receipt printed.');
   } catch (e) {
-    const msg = e.message === 'NOT_CONNECTED' ? t('Printer not connected. Tap "Printer" at the top, then "Print again".') : t('Print failed: ') + e.message;
+    const msg = e.message === 'NOT_CONNECTED' ? t('Printer not connected. Tap "Printer" at the top, then "Print again".')
+      : e.message === 'STALE' ? t('Not printed: it took too long (slow internet or printer). Tap "Print again" if needed.')
+      : t('Print failed: ') + e.message;
     if (fromDone) $('donePrint').textContent = msg; else toast(msg, 'error');
   }
   paintPrinter();
@@ -888,7 +908,7 @@ let pickNext = false;
 $('printerBtn').onclick = async () => {
   if (!printer.supported()) { toast(t('This browser cannot use Bluetooth. Use Chrome on Android.'), 'error'); return; }
   if (printer.status().connected) {
-    if (confirm(t('Print a test receipt?'))) tryPrint(printer.escpos().init().align('center').text('OutletCFO POS').text(t('Printer OK')).feed(4).cut().bytes());
+    if (confirm(t('Print a test receipt?'))) tryPrint(printer.escpos().init().align('center').text('OutletCFO POS').text(t('Printer OK')).feed(4).cut().bytes(), false, { label: t('Test print') });
     return;
   }
   try {
@@ -1154,12 +1174,13 @@ async function renderToday() {
     }
     const pr = e.target.closest('[data-print]');
     if (pr) {
-      try { const r = await fetchReceipt(pr.dataset.print); st.lastReceipt = r; tryPrint(receiptBytes(r)); }
+      const since = Date.now();
+      try { const r = await fetchReceipt(pr.dataset.print); st.lastReceipt = r; tryPrint(receiptBytes(r), false, { label: receiptLabel(r.order, t('Reprint')), since }); }
       catch (err) { toast(t('Print failed: ') + errText(err), 'error'); }
       return;
     }
     const rf = e.target.closest('[data-refund]');
-    if (rf) { openRefund(orders.find(o => o.id === rf.dataset.refund), { onDone: renderToday, print: bytes => tryPrint(bytes) }); return; }
+    if (rf) { openRefund(orders.find(o => o.id === rf.dataset.refund), { onDone: renderToday, print: bytes => tryPrint(bytes, false, { label: t('Refund slip') }) }); return; }
     const v = e.target.closest('[data-void]');
     if (!v) return;
     // Order hari lepas dibayar tunai: pembatalan ditolak dari jangkaan laci shift yang sedang dibuka (void_shift_id), jadi beri amaran.
@@ -1187,8 +1208,22 @@ $('changeOutlet').onclick = () => { $('moreDialog').close(); pickedOutlet.set(''
 $('openDrawer').onclick = async () => {
   if (!session.isManagerUp) return;
   if (!printer.status().connected) { toast(t('Connect the printer first to open the cash drawer.'), 'error'); return; }
-  try { await printer.print(printer.escpos().init().drawer().bytes()); $('moreDialog').close(); toast(t('Cash drawer opened.')); }
+  try { await printer.print(printer.escpos().init().drawer().bytes(), { label: t('Open cash drawer') }); $('moreDialog').close(); toast(t('Cash drawer opened.')); }
   catch (e) { toast(t('Could not open the cash drawer: ') + e.message, 'error'); }
+};
+// Log cetakan: bila resit dicetak / laci dibuka di tablet ini (untuk semak "laci terbuka sendiri").
+const clock = ms => new Date(ms).toLocaleTimeString('en-GB', { timeZone: 'Asia/Kuala_Lumpur', hour12: false });
+const dayOf = ms => new Date(ms).toLocaleDateString('en-GB', { timeZone: 'Asia/Kuala_Lumpur', day: '2-digit', month: '2-digit' });
+$('printLogBtn').onclick = () => {
+  const rows = printer.printLog();
+  $('printLogList').innerHTML = rows.length ? rows.map(r => {
+    const wait = Math.round((r.at - (r.since || r.at)) / 1000);
+    const res = r.ok ? t('Printed') : r.err === 'STALE' ? t('Cancelled (too late)') : r.err === 'NOT_CONNECTED' ? t('Printer not connected') : t('Failed') + ': ' + (r.err || '');
+    return `<div class="sync-row"><b>${esc(dayOf(r.at))} ${esc(clock(r.at))} · ${esc(r.label || t('Print'))}</b>
+      <small class="${r.ok ? 'muted' : 'neg'}">${esc(res)}${r.ok && r.drawer ? ' · ' + esc(t('drawer opened')) : ''}${wait >= 5 ? ' · ' + esc(t('{n}s after the tap', { n: wait })) : ''}${r.retry ? ' · ' + esc(t('resent after error')) : ''}</small></div>`;
+  }).join('') : `<div class="empty">${t('Nothing printed yet on this tablet.')}</div>`;
+  $('moreDialog').close();
+  $('printLogDialog').showModal();
 };
 $('logout').onclick = async () => {
   if (st.pending > 0) { toast(t('Send unsent sales before logging out.'), 'error'); return; }   // jualan belum dihantar mesti dihantar oleh pengguna yang sama

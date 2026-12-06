@@ -114,25 +114,77 @@ export async function start() {
 }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-export async function print(bytes) {
-  if (!status().connected && !(await reconnect({ timeout: PRINT_CONNECT_MS }))) throw new Error('NOT_CONNECTED');
-  let sent = 0;   // bait yang SUDAH sampai ke printer (chunk yang gagal tak dikira)
-  const send = async size => {
-    while (sent < bytes.length) {
-      if (!channel) throw new Error('NOT_CONNECTED');
-      const part = bytes.slice(sent, sent + size);
-      if (channel.properties.writeWithoutResponse) await channel.writeValueWithoutResponse(part);
-      else await channel.writeValueWithResponse(part);
-      sent += part.length;
-      await sleep(20);
-    }
-  };
-  // Gagal dengan chunk 100: sambung dari bait terakhir yang berjaya dengan chunk 20. JANGAN hantar semula dari awal,
-  // kalau tak resit tercetak dua kali (dan laci duit dibuka dua kali). Kalau sambungan terputus di tengah cetakan,
-  // sambung semula dahulu, kemudian teruskan dari bait yang belum sampai.
-  try { await send(100); } catch {
+
+// Cetakan automatik yang lewat TIDAK dicetak. Sebelum ini, bila internet perlahan (ambil resit tergantung) atau tablet
+// tidur di tengah jalan, resit + laci duit boleh keluar beberapa minit kemudian, "sendiri", ketika juruwang sedang layan
+// pelanggan lain. Had: 45 saat dari tekanan butang (since). Lepas itu cetakan dibatalkan (ralat STALE), tekan "Print again".
+export const MAX_DELAY_MS = 45000;
+
+// Arahan laci ESC p m t1 t2 (5 bait). Teks resit hanya ASCII 0x20-0x7E + \n, jadi 0x1B hanya muncul dalam arahan kita.
+const isKick = (b, i) => b[i] === 0x1B && b[i + 1] === 0x70;
+const hasDrawer = b => { for (let i = 0; i + 1 < b.length; i++) if (isKick(b, i)) return true; return false; };
+export function stripDrawer(b) {
+  const out = [];
+  for (let i = 0; i < b.length;) { if (isKick(b, i)) { i += 5; continue; } out.push(b[i++]); }
+  return new Uint8Array(out);
+}
+
+// Log cetakan (tablet ini sahaja, 40 terakhir): bila setiap cetakan/buka laci berlaku, untuk apa, berjaya atau tidak.
+const LOG = 'bp.pos.printlog', LOG_MAX = 40;
+export function printLog() { try { return JSON.parse(localStorage.getItem(LOG)) || []; } catch { return []; } }
+function addLog(entry) {
+  try { localStorage.setItem(LOG, JSON.stringify([entry, ...printLog()].slice(0, LOG_MAX))); } catch { /* abaikan */ }
+}
+
+// Satu cetakan pada satu masa. Dua cetakan serentak bercampur bait di printer, dan plugin Bluetooth natif hanya
+// ingat SATU panggilan tulis bagi setiap pencirian (panggilan kedua menimpa yang pertama, yang pertama tergantung).
+let queue = Promise.resolve();
+// label: untuk log (cth. "Receipt #12 · Cash"). since: masa pengguna tekan butang (lalai: sekarang).
+export function print(bytes, { label = '', since = Date.now() } = {}) {
+  const job = queue.then(() => runJob(bytes, label, since));
+  queue = job.catch(() => {});
+  return job;
+}
+
+async function runJob(bytes, label, since) {
+  const notAfter = since + MAX_DELAY_MS;
+  const entry = { at: Date.now(), since, label, drawer: false, ok: false };
+  const late = () => { if (Date.now() > notAfter) throw new Error('STALE'); };
+  try {
+    late();
     if (!status().connected && !(await reconnect({ timeout: PRINT_CONNECT_MS }))) throw new Error('NOT_CONNECTED');
-    await send(20);
+    late();
+    entry.at = Date.now();
+    entry.drawer = hasDrawer(bytes);
+    let data = bytes, sent = 0;   // bait yang SUDAH disahkan sampai (chunk yang gagal tak dikira)
+    const send = async size => {
+      while (sent < data.length) {
+        if (!channel) throw new Error('NOT_CONNECTED');
+        const part = data.slice(sent, sent + size);
+        if (channel.properties.writeWithoutResponse) await channel.writeValueWithoutResponse(part);
+        else await channel.writeValueWithResponse(part);
+        sent += part.length;
+        await sleep(20);
+      }
+    };
+    // Gagal dengan chunk 100: sambung dari bait terakhir yang disahkan dengan chunk 20 (JANGAN hantar semula dari awal).
+    // Chunk yang "gagal" (cth. had masa 5s plugin) mungkin SEBENARNYA sudah sampai ke printer, jadi arahan laci dalam
+    // baki dibuang: laci tidak boleh dibuka dua kali. Kalau sambungan terputus, sambung semula dahulu; kalau sudah
+    // terlalu lewat, berhenti (jangan cetak separuh resit beberapa minit kemudian).
+    try { await send(100); } catch (e) {
+      entry.retry = String(e?.message || e).slice(0, 80);
+      if (!status().connected && !(await reconnect({ timeout: PRINT_CONNECT_MS }))) throw new Error('NOT_CONNECTED');
+      late();
+      data = stripDrawer(data.slice(sent)); sent = 0;
+      await send(20);
+    }
+    entry.ok = true;
+  } catch (e) {
+    entry.err = e?.message || String(e);
+    throw e;
+  } finally {
+    entry.end = Date.now();
+    addLog(entry);
   }
 }
 
