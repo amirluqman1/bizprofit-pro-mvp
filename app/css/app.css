@@ -114,6 +114,10 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .btn.block { width: 100%; }
 .btn.primary { background: var(--cta); color: #000; }
 .btn.ghost { background: var(--panel); border-color: var(--line-2); color: var(--text); }
+.google-btn { display: flex; align-items: center; justify-content: center; gap: 10px; background: #fff; color: #1f1f1f; border-color: #dadce0; min-height: 44px; }
+.google-btn svg { width: 18px; height: 18px; flex: none; }
+.auth-or { display: flex; align-items: center; gap: 10px; color: var(--muted, #8a8f98); font-size: 12px; }
+.auth-or::before, .auth-or::after { content: ''; flex: 1; height: 1px; background: var(--line-2, #333); }
 .btn.danger { background: transparent; border-color: rgba(255, 122, 107, .35); color: var(--red); }
 
 /* Rangka app */
