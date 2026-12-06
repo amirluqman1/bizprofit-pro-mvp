@@ -268,4 +268,5 @@ Ujian D dalam `tests/pos-pay-late-receipt.test.js` (mutasi tanpa had masa = gaga
 - Butang HANYA muncul bila `/auth/v1/settings` lapor `external.google = true` (elak halaman ralat "provider is not enabled").
 - Akaun baru tanpa syarikat -> skrin "Set up your business" (nama bisnes/outlet yang ditaip sebelum ke Google disimpan dalam `bp.preBiz`). Jemputan: token kekal dalam sessionStorage, `accept_invite` berjalan dalam `afterAuth()`.
 - Tiada di POS natif (Google sekat OAuth dalam WebView). Pelayar dalam app (Instagram/FB/TikTok) juga disekat Google: buka dalam Chrome.
-- Perlu pengguna: Google Cloud OAuth client (redirect `https://seducczotbziwhmugkrw.supabase.co/auth/v1/callback`) + hidupkan Google di Supabase Auth Providers + Redirect URLs `https://outletcfo.app/app/`.
+- AKTIF 6 Dis: Google dihidupkan di Supabase, app Google di-publish (status production), disahkan pengguna dengan Gmail orang lain.
+- Persediaan (sudah dibuat): Google Cloud OAuth client (redirect `https://seducczotbziwhmugkrw.supabase.co/auth/v1/callback`) + hidupkan Google di Supabase Auth Providers + Redirect URLs `https://outletcfo.app/app/`.
