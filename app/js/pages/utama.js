@@ -3,7 +3,7 @@
 // Graf penuh, outlet dan analisa ada di Report. Staff tidak dibenarkan masuk (ada profit).
 import { $, esc, icon, countUp } from '../ui.js';
 import { sb, session, ALL_OUTLETS, outletName } from '../session.js';
-import { rm, qty, todayKL, addDays, dayName } from '../format.js';
+import { rm, qty, todayKL, addDays, dayName, niceScale, shortNum } from '../format.js';
 import { isPro, PLANS } from '../plan.js';
 import { t } from '../i18n.js';
 
@@ -21,35 +21,43 @@ function badge(pct, higherIsGood = true, suffix = '') {
   return `<span class="chg ${up === higherIsGood ? 'good' : 'bad'}">${up ? '▲' : '▼'} ${Math.abs(pct).toFixed(1)}%${suffix}</span>`;
 }
 
-// Graf profit 7 hari (SVG). Label hari dalam HTML supaya tak mengecil di phone.
-const CW = 600, CH = 180, CPAD = 14, CTOP = 12, CBOT = 8;
+// Graf profit 7 hari: garis + kawasan gradient (SVG diregang ikut lebar kad). Titik, label nilai, nombor paksi dan
+// nama hari dalam HTML supaya kekal bulat/tajam (SVG preserveAspectRatio="none" akan menjadikan bulatan bujur).
+const CW = 600, CH = 180, CPAD = 14, CTOP = 34, CBOT = 6;
 function chartHTML(week) {
   const vals = week.map(x => x.profit);
-  // Skala ikut data; garis sifar hanya bila ada hari rugi.
-  let max = Math.max(...vals), min = Math.min(...vals);
-  const hasLoss = min < 0;
-  const span = max - min || 1; max += span * .08; min -= span * .12;
+  const sc = niceScale(Math.min(...vals), Math.max(...vals));
   const x = i => CPAD + i * (CW - 2 * CPAD) / (vals.length - 1);
-  const y = v => CTOP + (1 - (v - min) / (max - min)) * (CH - CTOP - CBOT);
+  const y = v => CTOP + (1 - (v - sc.lo) / (sc.hi - sc.lo)) * (CH - CTOP - CBOT);
   const pts = vals.map((v, i) => [x(i), y(v)]);
   let d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
   for (let i = 0; i < pts.length - 1; i++) {   // lengkung licin (Catmull-Rom → Bezier)
     const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
     d += ` C${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(1)} ${(p1[1] + (p2[1] - p0[1]) / 6).toFixed(1)},${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(1)} ${(p2[1] - (p3[1] - p1[1]) / 6).toFixed(1)},${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
   }
-  const last = pts.length - 1;
-  const zero = hasLoss ? `<line class="zero" x1="0" x2="${CW}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}" vector-effect="non-scaling-stroke"/>` : '';
-  const grid = [0, .5, 1].map(f => { const yy = (CTOP + f * (CH - CTOP - CBOT)).toFixed(1); return `<line class="grid" x1="0" x2="${CW}" y1="${yy}" y2="${yy}" vector-effect="non-scaling-stroke"/>`; }).join('');
-  const dots = pts.map((p, i) => `<circle class="pt" style="--k:${i}" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="4" vector-effect="non-scaling-stroke"/>`).join('');
+  const last = pts.length - 1, y0 = y(0).toFixed(1);
+  const pctX = px => (px / CW * 100).toFixed(2) + '%', pctY = py => (py / CH * 100).toFixed(2) + '%';
+  const grid = sc.ticks.map(v => `<line class="grid${v === 0 ? ' zero' : ''}" x1="0" x2="${CW}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" vector-effect="non-scaling-stroke"/>`).join('');
+  const yax = sc.ticks.map(v => `<span style="top:${pctY(y(v))}">${shortNum(v)}</span>`).join('');
+  const dots = pts.map((p, i) => `<i class="h-dot${i === last ? ' now' : ''}" style="--k:${i};left:${pctX(p[0])};top:${pctY(p[1])}"></i>`).join('');
   const hits = pts.map((p, i) => `<rect class="hit" data-i="${i}" x="${(p[0] - CW / 14).toFixed(1)}" y="0" width="${(CW / 7).toFixed(1)}" height="${CH}" tabindex="0" role="img" aria-label="${dayName(week[i].date)}${i === last ? ' (' + t('today') + ')' : ''}: ${rm(vals[i])}"/>`).join('');
-  const days = week.map((w, i) => `<span style="left:${(x(i) / CW * 100).toFixed(2)}%">${i === last ? t('Today') : dayName(w.date)}</span>`).join('');
-  return `<svg class="h-svg" viewBox="0 0 ${CW} ${CH}" preserveAspectRatio="none" role="group" aria-label="${t('Net profit, last 7 days')}">
-      ${grid}${zero}
-      <path class="area" d="${d} L${x(last).toFixed(1)} ${CH - CBOT} L${x(0).toFixed(1)} ${CH - CBOT} Z"/>
-      <path class="line" d="${d}" vector-effect="non-scaling-stroke"/>
-      <line class="guide" x1="0" x2="0" y1="${CTOP}" y2="${CH - CBOT}" vector-effect="non-scaling-stroke"/>
-      ${dots}${hits}
-    </svg><div class="h-days" aria-hidden="true">${days}</div>`;
+  const days = week.map((w, i) => `<span style="left:${pctX(x(i))}">${i === last ? t('Today') : dayName(w.date)}</span>`).join('');
+  return `<div class="h-plot">
+      <div class="h-yax" aria-hidden="true">${yax}</div>
+      <div class="h-svgwrap">
+        <svg class="h-svg" viewBox="0 0 ${CW} ${CH}" preserveAspectRatio="none" role="group" aria-label="${t('Net profit, last 7 days')}">
+          <defs><linearGradient id="hArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0"/><stop offset="1"/></linearGradient>
+            <clipPath id="hPos"><rect x="0" y="0" width="${CW}" height="${y0}"/></clipPath></defs>
+          ${grid}
+          <path class="area" fill="url(#hArea)" clip-path="url(#hPos)" d="${d} L${x(last).toFixed(1)} ${y0} L${x(0).toFixed(1)} ${y0} Z"/>
+          <path class="line" d="${d}" vector-effect="non-scaling-stroke"/>
+          <line class="guide" x1="${x(last).toFixed(1)}" x2="${x(last).toFixed(1)}" y1="${pts[last][1].toFixed(1)}" y2="${y0}" vector-effect="non-scaling-stroke"/>
+          ${hits}
+        </svg>
+        ${dots}<b class="h-pill" style="left:${pctX(pts[last][0])};top:${pctY(pts[last][1])}">${esc(rm(vals[last]))}</b>
+      </div>
+      <div class="h-days" aria-hidden="true">${days}</div>
+    </div>`;
 }
 
 // Bar mini 7 hari (hiasan; nilai sebenar ada pada label kad).
@@ -60,21 +68,33 @@ function mini(values, out = false) {
 
 function wireChart(view, week) {
   const svg = view.querySelector('.h-svg'); if (!svg) return;
-  const dots = [...svg.querySelectorAll('.pt')], guide = svg.querySelector('.guide');
+  const dots = [...view.querySelectorAll('.h-dot')], guide = svg.querySelector('.guide'), pill = view.querySelector('.h-pill');
   const roDay = view.querySelector('#hRoDay'), roVal = view.querySelector('#hRoVal');
-  const total = week.reduce((s, w) => s + w.profit, 0);
-  const off = () => { dots.forEach(o => o.classList.remove('on')); guide.classList.remove('on'); roDay.textContent = t('Last 7 days'); roVal.textContent = t('{amt} total', { amt: rm(total) }); };
-  svg.querySelectorAll('.hit').forEach(h => {
+  const total = week.reduce((s, w) => s + w.profit, 0), last = week.length - 1;
+  const hits = [...svg.querySelectorAll('.hit')];
+  // Tunjuk satu titik: label nilai + garis putus ke paksi sifar. Lalai = hari ini.
+  const show = i => {
+    dots.forEach((o, k) => o.classList.toggle('on', k === i));
+    const r = hits[i], cx = Number(r.getAttribute('x')) + Number(r.getAttribute('width')) / 2;
+    guide.setAttribute('x1', cx); guide.setAttribute('x2', cx);
+    guide.setAttribute('y1', parseFloat(dots[i].style.top) / 100 * CH);
+    pill.style.left = dots[i].style.left; pill.style.top = dots[i].style.top; pill.textContent = rm(week[i].profit);
+    pill.classList.toggle('neg', week[i].profit < 0);
+    const px = parseFloat(dots[i].style.left);   // dekat tepi kad: label beralih ke dalam supaya tak terpotong
+    pill.classList.toggle('edge-r', px > 75); pill.classList.toggle('edge-l', px < 25);
+  };
+  const off = () => { show(last); roDay.textContent = t('Last 7 days'); roVal.textContent = t('{amt} total', { amt: rm(total) }); };
+  hits.forEach(h => {
     const i = Number(h.dataset.i);
     const on = () => {
-      dots.forEach(o => o.classList.remove('on')); dots[i].classList.add('on');
-      const cx = dots[i].getAttribute('cx'); guide.setAttribute('x1', cx); guide.setAttribute('x2', cx); guide.classList.add('on');
-      roDay.textContent = i === week.length - 1 ? t('{day} · today', { day: dayName(week[i].date) }) : dayName(week[i].date);
+      show(i);
+      roDay.textContent = i === last ? t('{day} · today', { day: dayName(week[i].date) }) : dayName(week[i].date);
       roVal.textContent = rm(week[i].profit);
     };
     h.addEventListener('pointerenter', on); h.addEventListener('focus', on);
     h.addEventListener('pointerleave', off); h.addEventListener('blur', off);
   });
+  off();
 }
 
 const status = x => (Number(x.target_qty) <= 0 ? 'unset' : Number(x.current_qty) <= 0 ? 'habis' : Number(x.current_qty) < Number(x.target_qty) ? 'rendah' : 'ok');

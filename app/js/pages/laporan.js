@@ -4,7 +4,7 @@
 // prestasi outlet, perbelanjaan ikut kategori, jualan ikut kaedah bayaran, kongsi ringkasan.
 import { $, esc, icon, toast } from '../ui.js';
 import { sb, session, ALL_OUTLETS, outletName } from '../session.js';
-import { rm, todayKL, addDays, endOfMonth, MONTHS, dateRange, dateShort, dayName } from '../format.js';
+import { rm, todayKL, addDays, endOfMonth, MONTHS, dateRange, dateShort, dayName, niceScale, shortNum } from '../format.js';
 import { isPro, freeHistoryStart } from '../plan.js';
 import { t, locale } from '../i18n.js';
 
@@ -156,14 +156,19 @@ function chartHTML(groups, rows, today) {
     const tt = totals(rows.filter(r => r.transaction_date >= g.from && r.transaction_date <= g.to));
     return { ...g, inn: tt.moneyIn, out: tt.out, future: g.from > today };
   });
-  const max = Math.max(1, ...vals.flatMap(v => [v.inn, v.out]));
-  return vals.map((v, i) => {
+  // Skala ikut nombor bulat (0, 1k, 2k...) supaya garisan paksi sejajar dengan bar.
+  const sc = niceScale(0, Math.max(1, ...vals.flatMap(v => [v.inn, v.out])) / 100);
+  const max = sc.hi * 100;
+  const axis = `<div class="bar-yax" aria-hidden="true">${sc.ticks.map(v => `<span style="bottom:${(v / sc.hi * 100).toFixed(2)}%">${shortNum(v)}</span>`).join('')}</div>
+    <div class="bar-grid" aria-hidden="true">${sc.ticks.map(v => `<i class="${v === 0 ? 'zero' : ''}" style="bottom:${(v / sc.hi * 100).toFixed(2)}%"></i>`).join('')}</div>`;
+  const bars = vals.map((v, i) => {
     const text = v.future ? `${dateRange(v.from, v.to)} · ${t('No data yet')}`
       : `${dateRange(v.from, v.to)} · ${t('In')} ${rmSen(v.inn)} · ${t('Out')} ${rmSen(v.out)} · ${t('Profit')} ${rmSen(v.inn - v.out)}`;
     return `<button class="bar-group" type="button" data-i="${i}" data-text="${esc(text)}" aria-label="${esc(text)}">
       <span class="bars" aria-hidden="true"><span class="bar in" style="height:${v.inn / max * 100}%"></span><span class="bar out" style="height:${v.out / max * 100}%"></span></span>
       <span class="bar-label">${esc(v.label)}</span></button>`;
   }).join('');
+  return `<div class="bar-plot">${axis}<div class="bar-chart" id="repChart" style="--groups:${groups.length}">${bars}</div></div>`;
 }
 
 function breakdownHTML(items, total, empty) {
@@ -395,7 +400,7 @@ export default {
             <div class="ph"><div><h2>${t('Money in &amp; out')}</h2><div class="sub">${t('Tap a bar for details')}</div></div>
               <span class="legend"><i class="in"></i>${t('In')} <i class="out"></i>${t('Out')}</span></div>
             <div class="chart-wrap">
-              ${rows.length ? `<div class="bar-chart" id="repChart" style="--groups:${groups.length}">${chartHTML(groups, rows, today)}</div>
+              ${rows.length ? `${chartHTML(groups, rows, today)}
               <p class="rep-detail" id="repDetail" role="status"></p>` : `<p class="loading-line">${t('No transactions for this period.')}</p>`}
             </div>
           </section>

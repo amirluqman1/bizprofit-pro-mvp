@@ -49,3 +49,24 @@ export function dateRange(from, to) {
 
 // Hari pertama minggu yang mengandungi tarikh d. ws: 0 = Ahad ... 6 = Sabtu (lalai 1 = Isnin).
 export const weekStartOf = (d, ws = 1) => addDays(d, -((new Date(d + 'T00:00:00Z').getUTCDay() - ws + 7) % 7));
+
+// Skala paksi graf: garisan pada nombor bulat (0, 500, 1k...). Sifar sentiasa dalam julat supaya bar/kawasan
+// berpijak pada garis sifar (graf jujur). Pulangkan { lo, hi, ticks }.
+export function niceScale(min, max, count = 3) {
+  min = Math.min(0, min); max = Math.max(0, max);
+  if (max === min) max = min + 100;   // semua sifar: paksi 0–100, bukan 0–1
+  const raw = (max - min) / count || 1;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw);
+  const lo = Math.floor(min / step) * step, hi = Math.max(Math.ceil(max / step) * step, lo + step);
+  const ticks = [];
+  for (let v = lo; v <= hi + step / 2; v += step) ticks.push(Math.round(v * 100) / 100);
+  return { lo, hi, ticks };
+}
+
+// Nombor pendek untuk paksi: 1500 → 1.5k, −200 → −200, 2000000 → 2M.
+export const shortNum = v => {
+  const a = Math.abs(v), s = v < 0 ? '−' : '';
+  const f = (n, u) => s + String(Math.round(n * 10) / 10) + u;
+  return a >= 1e6 ? f(a / 1e6, 'M') : a >= 1e3 ? f(a / 1e3, 'k') : f(a, '');
+};
