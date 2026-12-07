@@ -3,6 +3,21 @@
 Tanya pengguna dahulu sebelum mula.
 
 ### Seterusnya (ikut keutamaan; tanya pengguna dahulu sebelum mula)
+**(7 Dis) 3 permintaan pelanggan, DIPERSETUJUI pengguna; buat ikut susunan ini, tanpa migration:**
+- **A. POS: resit boleh dibuka tanpa cetak** (terus ke `main` lepas uji). Tab Today sekarang cuma ada butang Print (`renderToday()` dalam `pos/js/app.js`).
+  Tambah butang "View" / tekan baris order, dan papar resit atas skrin sama macam cetakan (32 aksara; data dari `fetchReceipt()`, susunan sama dengan `receiptBytes()`), dengan butang Print di dalamnya.
+- **B. Payroll: asingkan Weekly / Monthly / Daily** (`app/js/pages/pekerja.js`, `renderPayroll()`; cabang kerja + tanya "merge?").
+  Punca keliru: default "This month" mencampur semua staff; staff mingguan dalam paparan bulan keluar sampai 3 kad
+  (slip minggu dibayar yang bertindih + baki hari belum dibayar dengan "x.xx weeks") + kepala "3 payslips / 1 combined slip".
+  Reka bentuk dipersetujui: tab ikut jenis gaji (hanya muncul bila syarikat ada >1 jenis); tab Weekly guna preset This week / **Last week (baru)**, 1 staff = 1 kad;
+  paparan bulan untuk staff mingguan = SATU ringkasan ("Dis: 3 slip mingguan, 2 dibayar, 1 belum · RM") + butang 1 combined slip; tab Monthly kekal macam sekarang.
+  Kiraan gaji, tak hadir, OT, advance, slip dibayar (terkunci), elak bayar dua kali: TIDAK berubah (paparan sahaja).
+- **C. Slip gaji: preview + sejarah slip** (cabang kerja + tanya "merge?"). Sekarang setiap butang slip terus buat PDF (`makePdf()` → dialog Share/Download).
+  Pilihan dipersetujui: (1) butang "View" papar slip dalam app (HTML dari `slipData()` / `comboData`, Share & Download di dalamnya);
+  (3) senarai "Payslip history" setiap staff dengan label jelas ("Slip mingguan 1–7 Dis", "Slip gabungan Dis (4 slip)"), tekan untuk lihat.
+  JANGAN guna iframe PDF (tak jalan di Chrome Android / TWA).
+- Ingat: naikkan `CACHE` `app/sw.js` / `pos/sw.js`, teks baru dalam `t()` + `i18n-ms.js`, uji Playwright 375px (owner, admin, staff; EN & BM).
+
 0. **(2 Dis) Jualan POS sudah di `main`** (dimerge atas arahan pengguna). Tinggal: minta pengguna uji dengan data sebenar. Lanjutan kalau diminta: eksport CSV, buka kepada manager (perlu migration RLS), senarai order bagi satu hari.
 0b. **(2 Dis) Maklum balas ujian tablet POS natif** (senarai "Perlu disahkan" di atas). Kalau offline dalam WebView gagal: bundel fail POS dalam APK. Kosmetik: jalur belakang bar status putih/hitam ikut tetingkap (baiki dengan `android:windowBackground` dalam `build.mjs` + APK baru, versionCode 3).
 **POS: ikut `docs/POS_PELAN.md`** (P1–P8, susunan ikut kebergantungan; satu fasa satu PR; pengguna uji di kedai
