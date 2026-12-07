@@ -1299,4 +1299,5 @@ export const MS = {
   "{n} day not in a payslip yet (estimate)": "{n} hari belum masuk slip (anggaran)",
   "{n} days not in a payslip yet (estimate)": "{n} hari belum masuk slip (anggaran)",
   "Pay weekly staff from the week view. Open a week:": "Bayar staff mingguan dari paparan minggu. Buka minggu:",
+  "Receipt could not be loaded: ": "Resit tak dapat dimuatkan: ",
 };

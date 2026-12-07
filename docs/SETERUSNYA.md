@@ -4,7 +4,7 @@ Tanya pengguna dahulu sebelum mula.
 
 ### Seterusnya (ikut keutamaan; tanya pengguna dahulu sebelum mula)
 **(7 Dis) 3 permintaan pelanggan, DIPERSETUJUI pengguna; buat ikut susunan ini, tanpa migration:**
-- **A. POS: resit boleh dibuka tanpa cetak** (terus ke `main` lepas uji). Tab Today sekarang cuma ada butang Print (`renderToday()` dalam `pos/js/app.js`).
+- ~~**A. POS: resit boleh dibuka tanpa cetak**~~ **SIAP 7 Dis** (di `main`): butang View / tekan baris di Today → dialog resit (bait `receiptBytes()` dinyahkod oleh `printer.toLines()`, jadi sama persis dengan kertas), butang Print di dalam; ujian `tests/pos-receipt-view.test.js`. Perlu disahkan pengguna di tablet. Tab Today sekarang cuma ada butang Print (`renderToday()` dalam `pos/js/app.js`).
   Tambah butang "View" / tekan baris order, dan papar resit atas skrin sama macam cetakan (32 aksara; data dari `fetchReceipt()`, susunan sama dengan `receiptBytes()`), dengan butang Print di dalamnya.
 - **B. Payroll: asingkan Weekly / Monthly / Daily** (`app/js/pages/pekerja.js`, `renderPayroll()`; cabang kerja + tanya "merge?").
   Punca keliru: default "This month" mencampur semua staff; staff mingguan dalam paparan bulan keluar sampai 3 kad

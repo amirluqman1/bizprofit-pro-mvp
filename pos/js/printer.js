@@ -221,3 +221,33 @@ export function escpos() {
   };
   return api;
 }
+
+// Tukar bait ESC/POS kembali kepada baris teks untuk paparan resit atas skrin (sama persis dengan cetakan).
+// Hanya arahan yang escpos() di atas keluarkan difahami: init, align, bold, size, feed, cut, laci.
+// Pulangkan [{ text, align: 'left'|'center'|'right', bold, tall, wide }]. Suapan kertas & potong di hujung dibuang.
+export function toLines(bytes) {
+  const lines = [], dec = new TextDecoder();
+  let align = 'left', bold = false, tall = false, wide = false, buf = [];
+  const flush = () => { lines.push({ text: dec.decode(new Uint8Array(buf)), align, bold, tall, wide }); buf = []; };
+  for (let i = 0; i < bytes.length; i++) {
+    const b = bytes[i];
+    if (b === 0x1B) {
+      const c = bytes[i + 1];
+      if (c === 0x40) { align = 'left'; bold = tall = wide = false; i += 1; }
+      else if (c === 0x61) { align = ['left', 'center', 'right'][bytes[i + 2]] || 'left'; i += 2; }
+      else if (c === 0x45) { bold = !!bytes[i + 2]; i += 2; }
+      else if (c === 0x64) { for (let n = 0; n < bytes[i + 2]; n++) lines.push({ text: '', align, bold: false, tall: false, wide: false }); i += 2; }
+      else if (c === 0x70) i += 4;                       // laci: tiada paparan
+      else i += 1;
+    } else if (b === 0x1D) {
+      const c = bytes[i + 1];
+      if (c === 0x21) { const n = bytes[i + 2]; wide = (n >> 4) > 0; tall = (n & 15) > 0; i += 2; }
+      else if (c === 0x56) i += 3;                       // potong kertas
+      else i += 1;
+    } else if (b === 0x0A) flush();
+    else buf.push(b);
+  }
+  if (buf.length) flush();
+  while (lines.length && !lines[lines.length - 1].text) lines.pop();
+  return lines;
+}

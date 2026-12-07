@@ -165,6 +165,18 @@
     </div>
   </dialog>
 
+  <!-- Lihat resit atas skrin (tanpa cetak); susunan sama dengan cetakan 32 aksara -->
+  <dialog id="receiptDialog">
+    <div class="stack">
+      <div id="receiptPaper" class="receipt-paper" aria-label="Receipt"></div>
+      <p id="receiptMsg" class="muted small" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn ghost" data-close="receiptDialog" data-i18n="Close">Close</button>
+        <button type="button" class="btn primary" id="receiptPrint" data-i18n="Print">Print</button>
+      </div>
+    </div>
+  </dialog>
+
   <!-- Nota item -->
   <dialog id="noteDialog">
     <form id="noteForm" class="stack" method="dialog">
