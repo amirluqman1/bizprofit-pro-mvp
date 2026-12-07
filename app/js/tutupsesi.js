@@ -4,6 +4,8 @@
 // dan app kira: jualan cash = cash bersih + belanja laci. Database hanya terima amaun positif;
 // tiada rekod negatif disimpan, dan belanja tidak dicipta semula (tiada rekod berganda).
 //
+// Belanja laci yang terlupa di-key in boleh ditambah terus di borang ini (Money out · Cash · resit);
+// ia disimpan bersama jualan dalam satu insert dengan reference_no 'SESI-<sesi>' (tanda ia milik sesi itu).
 // Rujukan sesi disimpan dalam reference_no setiap baris jualan:
 //   SESI-MALAM                      (tiada belanja laci)
 //   SESI-MALAM|101,102|1500         (id belanja laci yang ditanda | belanja laci lain dalam sen)
@@ -11,7 +13,8 @@
 import { $, esc, icon, toast } from './ui.js';
 import { sb, session, outletName } from './session.js';
 import { rm, todayKL, dateShort } from './format.js';
-import { isPro, freeHistoryStart } from './plan.js';
+import { isPro, freeHistoryStart, proTag } from './plan.js';
+import { bindPicker, pickerButtons, uploadReceipt, discardReceipt } from './receipt.js';
 import { t } from './i18n.js';
 
 export const SESSIONS = [
@@ -55,7 +58,7 @@ async function salesCategories() {
   return (sales.length ? sales : live).map(c => c.name);
 }
 
-export async function renderCloseSession(box, { payments, defaultOutlet }) {
+export async function renderCloseSession(box, { payments, categories = [], defaultOutlet }) {
   let cats;
   try { cats = await salesCategories(); }
   catch (e) { box.innerHTML = `<section class="card"><p class="greet-sub">${esc(e.message)}</p></section>`; return; }
@@ -64,6 +67,7 @@ export async function renderCloseSession(box, { payments, defaultOutlet }) {
     return;
   }
   const cashMethods = payments.filter(isCash);
+  const outCats = categories.filter(c => c.type === 'Out' && c.active !== false).map(c => c.name);
   const date = `<label class="field">${t('Date')}<input id="csDate" type="date"></label>`;
   const top = session.isOwner && session.outlets.length > 1
     ? `<div class="two ki-top">${date}<label class="field">${t('Outlet')}<select id="csOutlet">${session.outlets.map(o =>
@@ -87,11 +91,13 @@ export async function renderCloseSession(box, { payments, defaultOutlet }) {
         </div>`).join('')}
       </div>
     </fieldset>
-    ${cashMethods.length ? `<fieldset class="field plain"><legend>${t('Paid from the drawer (already keyed in)')}</legend>
+    ${cashMethods.length ? `<fieldset class="field plain"><legend>${t('Paid from the drawer')}</legend>
+      <p class="note-line">${icon('check')}${t('Tick spending paid with drawer cash in this session.')}</p>
       <div id="csSpend" class="cs-spend"><p class="hint left">${t('Loading…')}</p></div>
-      <p class="note-line">${icon('camera')}${t('Key in drawer spending when you buy it: Key In · Money out · Cash, with the receipt photo. Then tick it here.')}</p>
-      <label class="field">${t('Other drawer spending not listed')} <span class="muted-inline">(${t('optional')})</span>
-        <span class="amount sm"><span>RM</span><input id="csOther" type="text" inputmode="numeric" autocomplete="off" placeholder="0.00"></span></label>
+      <div id="csNew" class="cs-new"></div>
+      ${outCats.length ? `<button type="button" class="btn ghost block" id="csAddSp">${icon('plus-box')}${t('Add drawer spending not keyed in yet')}</button>` : ''}
+      ${session.role === 'staff' ? `<label class="field">${t('Drawer spending keyed in by someone else')} <span class="muted-inline">(${t('optional')})</span>
+        <span class="amount sm"><span>RM</span><input id="csOther" type="text" inputmode="numeric" autocomplete="off" placeholder="0.00"></span></label>` : ''}
     </fieldset>` : ''}
     <div id="csSum" class="cs-sum" aria-live="polite"></div>
     <button class="btn primary block" id="csSave">${t('Save session sales')}</button>
@@ -102,6 +108,8 @@ export async function renderCloseSession(box, { payments, defaultOutlet }) {
   const sessionKey = () => document.querySelector('input[name="csSess"]:checked').value;
   let spends = [];         // belanja cash Money out untuk tarikh & outlet ini: { id, label, cents, usedBy }
   let existing = [];       // sesi yang sudah disimpan untuk tarikh & outlet ini
+  const fresh = new Map(); // belanja baharu dalam borang: n → { picker }
+  let freshN = 0;
   $('csDate').value = todayKL();
   if (!isPro()) $('csDate').min = freeHistoryStart();
 
@@ -109,13 +117,16 @@ export async function renderCloseSession(box, { payments, defaultOutlet }) {
     const amounts = payments.map((p, i) => centsOf($('csAmt' + i)) * (neg.has(i) ? -1 : 1));
     const ticked = spends.filter(s => $('csSp' + s.id)?.checked);
     const other = $('csOther') ? centsOf($('csOther')) : 0;
-    const drawer = ticked.reduce((n, s) => n + s.cents, 0) + other;
+    const added = [...fresh.keys()].map(n => ({ n, cat: $('csNc' + n).value, desc: $('csNd' + n).value.trim(), cents: centsOf($('csNa' + n)) }));
+    const drawer = ticked.reduce((n, s) => n + s.cents, 0) + other + added.reduce((n, a) => n + a.cents, 0);
     // Belanja laci dicampur balik ke kaedah cash pertama (biasanya hanya satu: Cash/Tunai).
     const cashIdx = payments.findIndex(isCash);
     const sales = amounts.map((a, i) => (i === cashIdx ? a + drawer : a));
-    return { amounts, ticked, other, drawer, cashIdx, sales, total: sales.reduce((n, a) => n + a, 0) };
+    return { amounts, ticked, other, added, drawer, cashIdx, sales, total: sales.reduce((n, a) => n + a, 0) };
   }
   function problem(v) {
+    const bad = v.added.find(a => !a.cents || !a.desc);
+    if (bad) return !bad.cents ? t('Enter the amount for the new spending, or remove it.') : t('Add a description for the new spending (e.g. Ice).');
     const short = v.sales.find(a => a < 0);
     if (short !== undefined) return t('Cash sales would be {a}. The drawer is short: check the cash count and tick all drawer spending.', { a: rmSen(short) });
     if (!v.sales.some(a => a > 0)) return t('Enter at least one sales amount.');
@@ -131,7 +142,7 @@ export async function renderCloseSession(box, { payments, defaultOutlet }) {
     $('csSum').innerHTML = !v.total && !v.drawer ? '' : `
       <div class="cs-total"><span>${t('Total sales')}</span><b>${esc(rmSen(v.total))}</b></div>
       <div class="cs-lines">${lines}</div>
-      ${v.drawer ? `<div class="cs-lines"><div><span>${t('Drawer spending (already in Records)')}</span><b>${esc(rmSen(v.drawer))}</b></div></div>` : ''}
+      ${v.drawer ? `<div class="cs-lines"><div><span>${t('Drawer spending')}</span><b>${esc(rmSen(v.drawer))}</b></div></div>` : ''}
       ${cashNote}
       ${err ? `<p class="cs-err">${icon('alert')}${esc(err)}</p>` : ''}`;
   }
@@ -148,9 +159,10 @@ export async function renderCloseSession(box, { payments, defaultOutlet }) {
     if (error) { if ($('csSpend')) $('csSpend').innerHTML = `<p class="hint left">${t('Could not load entries for this date. Try again.')}</p>`; return; }
     existing = [];
     const used = new Map();   // id belanja → sesi yang sudah mengiranya
-    data.filter(x => x.type === 'In').forEach(x => {
+    data.forEach(x => {
       const ref = parseSessionRef(x.reference_no);
       if (!ref) return;
+      if (x.type === 'Out') { used.set(String(x.id), ref.session); return; }   // belanja yang ditambah dalam borang sesi
       if (!existing.includes(ref.session)) existing.push(ref.session);
       ref.ids.forEach(id => used.set(id, ref.session));
     });
@@ -161,10 +173,9 @@ export async function renderCloseSession(box, { payments, defaultOutlet }) {
   }
   function drawSpends() {
     if (!$('csSpend')) return;
-    const cur = sessionKey();
     const keep = new Set(spends.filter(s => $('csSp' + s.id)?.checked).map(s => s.id));   // kekalkan tanda bila sesi ditukar
     $('csSpend').innerHTML = spends.length ? spends.map(s => {
-      const other = s.usedBy && s.usedBy !== cur;
+      const other = !!s.usedBy;   // sudah dikira dalam sesi yang disimpan (termasuk sesi ini): jangan kira dua kali
       const lbl = SESSIONS.find(x => x.k === s.usedBy)?.label;
       return `<label class="cs-sp${other ? ' used' : ''}"><input type="checkbox" id="csSp${esc(s.id)}" ${other ? 'disabled' : keep.has(s.id) ? 'checked' : ''}>
         <span class="cs-sp-name">${esc(s.label)}${s.label !== s.cat ? ` <span class="muted-inline">· ${esc(s.cat)}</span>` : ''}${other ? `<br><span class="muted-inline">${t('Counted in {s} session', { s: t(lbl) })}</span>` : ''}</span>
@@ -174,9 +185,37 @@ export async function renderCloseSession(box, { payments, defaultOutlet }) {
       : t('No cash spending keyed in for this date.')}</p>`;
   }
 
+  // Tambah belanja laci baharu terus di borang (bila terlupa key in waktu beli).
+  function addSpend() {
+    const n = ++freshN;
+    const row = document.createElement('div');
+    row.className = 'cs-nrow'; row.dataset.n = n;
+    row.innerHTML = `
+      <div class="two">
+        <label class="field">${t('Category')}<select id="csNc${n}">${outCats.map(c => `<option>${esc(c)}</option>`).join('')}</select></label>
+        <label class="field">${t('Amount')}<span class="amount sm"><span>RM</span><input id="csNa${n}" type="text" inputmode="numeric" autocomplete="off" placeholder="0.00"></span></label>
+      </div>
+      <label class="field">${t('Description')}<input id="csNd${n}" maxlength="200" placeholder="${t('e.g. Ice')}" autocomplete="off"></label>
+      ${isPro() ? `${pickerButtons('csNr' + n)}
+        <div class="rc-preview" id="csNr${n}Prev" hidden><img id="csNr${n}Img" alt="${t('Receipt photo preview')}"><button type="button" class="btn ghost" id="csNr${n}Del">${t('Remove')}</button></div>`
+        : `<p class="note-line">${icon('lock')}${t('Receipt photo')} ${proTag()}</p>`}
+      <button type="button" class="btn ghost cs-nrm" data-rm="${n}">${icon('x')}${t('Remove this spending')}</button>`;
+    $('csNew').append(row);
+    bankAmount($('csNa' + n), renderSum);
+    $('csNd' + n).addEventListener('input', renderSum);
+    const picker = isPro() ? bindPicker([$('csNr' + n + 'Cam'), $('csNr' + n + 'Gal')], $('csNr' + n + 'Prev'), $('csNr' + n + 'Img'), $('csNr' + n + 'Del'), $('csNr' + n + 'Pick')) : null;
+    fresh.set(n, { picker });
+    $('csNa' + n).focus();
+    renderSum();
+  }
+  function clearFresh() { fresh.clear(); $('csNew') && ($('csNew').innerHTML = ''); }
+  if ($('csAddSp')) $('csAddSp').addEventListener('click', addSpend);
+
   payments.forEach((p, i) => bankAmount($('csAmt' + i), renderSum));
   if ($('csOther')) bankAmount($('csOther'), renderSum);
   $('csForm').addEventListener('click', e => {
+    const rmBtn = e.target.closest('[data-rm]');
+    if (rmBtn) { fresh.delete(Number(rmBtn.dataset.rm)); rmBtn.closest('.cs-nrow').remove(); renderSum(); return; }
     const b = e.target.closest('[data-sign]');
     if (!b) return;
     const i = Number(b.dataset.sign);
@@ -186,11 +225,10 @@ export async function renderCloseSession(box, { payments, defaultOutlet }) {
     renderSum();
   });
   $('csForm').addEventListener('change', e => {
-    if (e.target.name === 'csSess') drawSpends();
     if (e.target.matches('input[type="checkbox"]') || e.target.name === 'csSess') renderSum();
   });
-  $('csDate').addEventListener('change', loadDay);
-  if ($('csOutlet')) $('csOutlet').addEventListener('change', loadDay);
+  $('csDate').addEventListener('change', () => { clearFresh(); loadDay(); });
+  if ($('csOutlet')) $('csOutlet').addEventListener('change', () => { clearFresh(); loadDay(); });
   loadDay();
   renderSum();
 
@@ -216,12 +254,29 @@ export async function renderCloseSession(box, { payments, defaultOutlet }) {
         ? `${desc} · ${t('drawer {c} + spending {s}', { c: rmSen(v.amounts[x.i]), s: rmSen(v.drawer) })}` : desc,
       payment_method: x.p, reference_no: ref, outlet_id: outletId()
     }));
+    const cashName = payments[v.cashIdx];
     const btn = $('csSave');
-    btn.disabled = true; btn.textContent = t('Saving…');
-    // Satu permintaan = satu kenyataan INSERT: semua baris masuk atau tiada langsung.
-    const { error } = await sb.from('transactions').insert(rows);
+    btn.disabled = true;
+    // Gambar resit belanja baharu dimuat naik dahulu; kalau simpan gagal, gambar dibuang semula.
+    const uploaded = [];
+    const outRows = [];
+    for (const a of v.added) {
+      const photo = fresh.get(a.n)?.picker?.get();
+      let path = null;
+      if (photo) {
+        btn.textContent = t('Uploading photo…');
+        try { path = await uploadReceipt(photo, outletId()); uploaded.push(path); }
+        catch (err) { uploaded.forEach(discardReceipt); btn.disabled = false; btn.textContent = t('Save session sales'); toast(err.message, 'error'); return; }
+      }
+      outRows.push({ transaction_date: d, type: 'Out', category: a.cat, amount: a.cents / 100, description: a.desc,
+        payment_method: cashName, reference_no: `SESI-${k}`, outlet_id: outletId(), ...(path ? { receipt_path: path } : {}) });
+    }
+    btn.textContent = t('Saving…');
+    // Satu permintaan = satu kenyataan INSERT: belanja baharu + semua jualan masuk, atau tiada langsung.
+    const { error } = await sb.from('transactions').insert([...outRows, ...rows]);
     btn.disabled = false; btn.textContent = t('Save session sales');
-    if (error) { toast(t('Transaction not saved: ') + error.message, 'error'); return; }
+    if (error) { uploaded.forEach(discardReceipt); toast(t('Transaction not saved: ') + error.message, 'error'); return; }
+    clearFresh();
     payments.forEach((p, i) => { $('csAmt' + i).value = ''; });
     if ($('csOther')) $('csOther').value = '';
     neg.clear();

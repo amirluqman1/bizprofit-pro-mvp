@@ -71,9 +71,10 @@ function bankAmount(el) {
   ['focus', 'click', 'keyup'].forEach(ev => el.addEventListener(ev, () => requestAnimationFrame(toEnd)));
 }
 
+// Tab pertama (lalai) = Tutup sesi (pengguna 7 Dis); Key In di ?t=keyin.
 const tabFromHash = () => (location.hash.includes('t=sejarah') ? 'sejarah'
-  : location.hash.includes('t=sesi') ? 'sesi'
-  : location.hash.includes('t=log') && session.isAdminUp ? 'log' : 'keyin');
+  : location.hash.includes('t=keyin') ? 'keyin'
+  : location.hash.includes('t=log') && session.isAdminUp ? 'log' : 'sesi');
 
 function defaultOutlet() {
   if (session.outletId && session.outletId !== ALL_OUTLETS) return session.outletId;
@@ -139,8 +140,8 @@ export default {
     const tab = tabFromHash();
     view.innerHTML = `
       <div class="seg tabs${session.isAdminUp ? ' four' : ''}" role="tablist">
-        <a class="seg-opt ${tab === 'keyin' ? 'on' : ''}" href="#/rekod" role="tab" aria-selected="${tab === 'keyin'}">${t('Key In')}</a>
-        <a class="seg-opt ${tab === 'sesi' ? 'on' : ''}" href="#/rekod?t=sesi" role="tab" aria-selected="${tab === 'sesi'}">${t('Close session')}</a>
+        <a class="seg-opt ${tab === 'sesi' ? 'on' : ''}" href="#/rekod" role="tab" aria-selected="${tab === 'sesi'}">${t('Close session')}</a>
+        <a class="seg-opt ${tab === 'keyin' ? 'on' : ''}" href="#/rekod?t=keyin" role="tab" aria-selected="${tab === 'keyin'}">${t('Key In')}</a>
         <a class="seg-opt ${tab === 'sejarah' ? 'on' : ''}" href="#/rekod?t=sejarah" role="tab" aria-selected="${tab === 'sejarah'}">${t('History')}</a>
         ${session.isAdminUp ? `<a class="seg-opt ${tab === 'log' ? 'on' : ''}" href="#/rekod?t=log" role="tab" aria-selected="${tab === 'log'}">${t('Audit log')}</a>` : ''}
       </div>
@@ -157,7 +158,7 @@ async function renderSessionTab(box) {
   let l;
   try { l = await loadLists(); }
   catch (e) { box.innerHTML = `<section class="card"><p class="greet-sub">${esc(e.message)}</p></section>`; return; }
-  return renderCloseSession(box, { payments: l.payments, defaultOutlet });
+  return renderCloseSession(box, { payments: l.payments, categories: l.categories, defaultOutlet });
 }
 
 // ---------------- Key In ----------------

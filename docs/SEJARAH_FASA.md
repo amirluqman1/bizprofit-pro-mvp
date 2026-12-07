@@ -303,3 +303,7 @@ Ujian D dalam `tests/pos-pay-late-receipt.test.js` (mutasi tanpa had masa = gaga
   `reference_no` = `SESI-MALAM|<id belanja>|<lain dalam sen>` (`parseSessionRef`). Belanja yang sudah dikira sesi lain dikunci; sesi sama dua kali minta pengesahan.
   Laporan: `shiftOf(r)` baca rujukan dahulu (EN juga dapat SIANG/MALAM), ringkasan WhatsApp tolak belanja laci dari CASH dan tulis baris belanja (cth. "• AIS RM70").
   Semua peranan (staff juga), semua pakej. Ujian `tests/app-tutup-sesi.test.js` (6, + mutasi).
+  - **Kemas kini 7 Dis (pengguna)**: tab **Tutup sesi jadi PERTAMA dan lalai** (`#/rekod`), Key In di `#/rekod?t=keyin` (butang Home ikut). Belanja laci yang terlupa
+    di-key in boleh **ditambah terus dalam borang** (kategori Out, keterangan wajib, amaun, resit Pro); disimpan dalam insert yang SAMA dengan jualan sebagai
+    `Out` + kaedah cash pertama + `reference_no` `SESI-<sesi>` (tanda milik sesi; ringkasan WhatsApp kira ia sebagai baris belanja, borang kunci ia daripada sesi lain).
+    Kotak "belanja laci orang lain" kini hanya untuk staff. Belanja yang sudah dikira mana-mana sesi (termasuk sesi sama) dikunci. Ujian 8 kes.

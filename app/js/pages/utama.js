@@ -333,7 +333,7 @@ export default {
     const fcPct = fcAll?.pct;
 
     view.innerHTML = `
-      <div class="h-actions"><a class="btn primary" href="#/rekod">${icon('plus-box')}${t('Key in transaction')}</a></div>
+      <div class="h-actions"><a class="btn primary" href="#/rekod?t=keyin">${icon('plus-box')}${t('Key in transaction')}</a></div>
 
       <section class="h-bento${showFc ? '' : ' no-fc'}" aria-label="${t('Today at a glance')}">
         <div class="h-tile h-hero">

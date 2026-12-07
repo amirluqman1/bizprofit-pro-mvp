@@ -222,20 +222,28 @@ function shiftSalesText(saleRows, from, upTo, allRows = []) {
       // Tutup sesi: belanja yang dibayar dari laci ditolak dari CASH (jadi baki bersih laci, boleh negatif)
       // dan disenarai sebagai baris sendiri (cth. AIS), sama macam laporan WhatsApp kedai.
       const drawer = new Map();   // label → sen
-      const seen = new Set();
+      const seen = new Set(), counted = new Set();
+      const addSpend = x => {
+        if (!x || counted.has(String(x.id))) return;   // dipadam / di luar tempoh / sudah dikira: abaikan
+        counted.add(String(x.id));
+        const lbl = (x.description || x.category || 'BELANJA').toUpperCase();
+        drawer.set(lbl, (drawer.get(lbl) || 0) + Math.round(Number(x.amount) * 100));
+      };
+      let isSession = false;
       rs.forEach(r => {
         const ref = parseSessionRef(r.reference_no);
         if (!ref) return;
+        isSession = true;
         const key = r.reference_no;
         if (seen.has(key)) return;
         seen.add(key);
-        ref.ids.forEach(id => {
-          const x = byId.get(id);
-          if (!x) return;   // dipadam / di luar tempoh: abaikan
-          const lbl = (x.description || x.category || 'BELANJA').toUpperCase();
-          drawer.set(lbl, (drawer.get(lbl) || 0) + Math.round(Number(x.amount) * 100));
-        });
+        ref.ids.forEach(id => addSpend(byId.get(id)));
         if (ref.other) drawer.set('BELANJA LACI', (drawer.get('BELANJA LACI') || 0) + ref.other);
+      });
+      // Belanja yang ditambah terus dalam borang Tutup sesi (Money out, reference_no SESI-<sesi>).
+      if (isSession) allRows.filter(x => x.type === 'Out' && x.transaction_date === d).forEach(x => {
+        const ref = parseSessionRef(x.reference_no);
+        if (ref && (ref.session === 'HARI' ? null : ref.session) === shift) addSpend(x);
       });
       const drawerTotal = [...drawer.values()].reduce((a, b) => a + b, 0);
       if (drawerTotal) byPay.set('CASH', (byPay.get('CASH') || 0) - drawerTotal);

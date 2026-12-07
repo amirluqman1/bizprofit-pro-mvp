@@ -20,7 +20,7 @@ function baseTx() {
   ].map(r => ({ ...r, transaction_date: D, outlet_id: 'o1', created_at: D + 'T01:00:00Z' }));
 }
 
-async function open(browser, { role = 'owner', lang = 'en', hash = '#/rekod?t=sesi', db, plan = 'business' } = {}) {
+async function open(browser, { role = 'owner', lang = 'en', hash = '#/rekod', db, plan = 'business' } = {}) {
   const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 375, height: 800 } });
   await ctx.addInitScript(([ref, s, lng]) => {
     localStorage.setItem(`sb-${ref}-auth-token`, JSON.stringify(s)); localStorage.setItem('bp.lang', lng);
@@ -72,7 +72,10 @@ const check = async (name, fn) => { try { await fn(); console.log('OK  ' + name)
   await check('A: tab Tutup sesi wujud; borang dipapar, ais cash disenarai (bil QR tidak); tiada skrol mendatar 375px; tiada ralat JS', async () => {
     const { ctx, page, errors } = await open(browser, { db: baseTx() });
     await ready(page);
-    assert.ok(await page.isVisible('a.seg-opt.on[href="#/rekod?t=sesi"]'));
+    // tab pertama & lalai = Tutup sesi; Key In di tab kedua
+    const tabs = await page.$$eval('.seg.tabs a', els => els.map(e => [e.textContent.trim(), e.getAttribute('href'), e.classList.contains('on')]));
+    assert.deepEqual(tabs.slice(0, 2), [['Close session', '#/rekod', true], ['Key In', '#/rekod?t=keyin', false]]);
+    assert.equal(await page.$('#csOther'), null, 'kotak "orang lain" hanya untuk staff');
     const spends = await page.$$eval('#csSpend .cs-sp-name', els => els.map(e => e.textContent.trim()));
     assert.equal(spends.length, 1); assert.match(spends[0], /^Ais/);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'skrol mendatar');
@@ -142,8 +145,8 @@ const check = async (name, fn) => { try { await fn(); console.log('OK  ' + name)
     await ctx.close();
   });
 
-  await check('D: belanja lain (tak tersenarai) 15 + cash -15 → Cash 0 tidak disimpan, hanya QR; rujukan simpan 1500 sen', async () => {
-    const { ctx, page, posts } = await open(browser, { db: baseTx() });
+  await check('D: STAFF: belanja laci orang lain 15 + cash -15 → Cash 0 tidak disimpan, hanya QR; rujukan simpan 1500 sen', async () => {
+    const { ctx, page, posts } = await open(browser, { role: 'staff', db: baseTx() });
     await ready(page);
     await page.click('label.seg-opt:has(input[value="MALAM"])');
     await typeAmt(page, '#csAmt0', '1500'); await page.click('[data-sign="0"]');
@@ -186,6 +189,50 @@ const check = async (name, fn) => { try { await fn(); console.log('OK  ' + name)
     await ready(s.page);
     assert.ok(await s.page.isVisible('#csSave')); assert.deepEqual(s.errors, []);
     await s.ctx.close();
+  });
+
+  await check('G: terlupa key in ais: tambah terus dalam borang (Ais 70) + cash -30 + QR → satu insert: Out Ais Cash SESI-MALAM + Cash 40 + QR; ringkasan AIS RM70', async () => {
+    const db = baseTx().filter(r => r.id !== 10);   // ais belum di-key in
+    const { ctx, page, errors, posts } = await open(browser, { db });
+    await ready(page);
+    await page.click('label.seg-opt:has(input[value="MALAM"])');
+    await typeAmt(page, '#csAmt0', '3000'); await page.click('[data-sign="0"]');
+    await typeAmt(page, '#csAmt1', '84430');
+    await page.click('#csAddSp');
+    await page.selectOption('#csNc1', 'Bahan Mentah');
+    await typeAmt(page, '#csNa1', '7000');
+    // tiada keterangan → disekat
+    await page.click('#csSave'); await page.waitForTimeout(200);
+    assert.match(await page.textContent('#toast'), /description for the new spending/); assert.equal(posts.length, 0);
+    await page.fill('#csNd1', 'Ais');
+    assert.match(await page.textContent('#csSum'), /Total sales\s*RM 884\.30/);
+    await page.screenshot({ path: process.env.SHOT_DIR ? process.env.SHOT_DIR + '/tutup-sesi-tambah.png' : '/dev/null', fullPage: true }).catch(() => {});
+    await page.click('#csSave');
+    await page.waitForFunction(() => document.getElementById('toast')?.textContent.includes('Saved'), null, { timeout: 5000 });
+    assert.equal(posts.length, 1);
+    const [out, ...sales] = posts[0];
+    assert.deepEqual([out.type, out.category, out.description, out.amount, out.payment_method, out.reference_no], ['Out', 'Bahan Mentah', 'Ais', 70, 'Cash', 'SESI-MALAM']);
+    assert.deepEqual(sales.map(r => [r.payment_method, r.amount, r.reference_no]), [['Cash', 40, 'SESI-MALAM'], ['DuitNow QR', 844.3, 'SESI-MALAM']]);
+    await page.waitForTimeout(300);
+    assert.equal(await page.$$eval('.cs-nrow', e => e.length), 0, 'baris baharu dikosongkan');
+    // ais baharu kini dalam senarai tetapi dikunci (sudah dikira dalam sesi Malam)
+    assert.deepEqual(await page.$$eval('#csSpend .cs-sp', els => els.map(e => [e.querySelector('.cs-sp-name').textContent.split('·')[0].trim(), e.querySelector('input').disabled])), [['Ais', true]]);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+    const r = await open(browser, { db, hash: '#/laporan' });
+    await r.page.waitForSelector('#repShare'); await r.page.waitForTimeout(1500);
+    await r.page.click('#repShare');
+    await r.page.waitForFunction(() => window.__shared, null, { timeout: 5000 });
+    assert.match(await r.page.evaluate(() => window.__shared), /SALE MALAM RM884\.30\n• QR RM844\.30\n• CASH RM-30\n• AIS RM70\n/);
+    await r.ctx.close();
+  });
+
+  await check('H: Key In di ?t=keyin; butang Home "Key in transaction" ke Key In', async () => {
+    const { ctx, page, errors } = await open(browser, { db: baseTx(), hash: '#/rekod?t=keyin' });
+    await page.waitForSelector('#kiForm');
+    assert.ok(await page.isVisible('a.seg-opt.on[href="#/rekod?t=keyin"]'));
+    assert.deepEqual(errors, []);
+    await ctx.close();
   });
 
   await browser.close();

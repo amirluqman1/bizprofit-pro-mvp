@@ -45,3 +45,4 @@ Senarai ujian di peranti/login sebenar yang belum disahkan.
 - Rekod → Tutup sesi: isi QR + cash −30 (butang +/−), tanda Ais 70 → Save → Records ada Jualan Cash 40 + QR (tiada ais berganda).
 - Report → Share summary: SALE MALAM tunjuk "CASH RM-30" + "AIS RM70", TOTAL SALE sama dengan WhatsApp staf.
 - Staff: borang hanya nampak belanja yang dia key in sendiri hari ini; guna "Other drawer spending" untuk yang lain.
+- (Kemas kini, app v93) Rekod dibuka terus ke Tutup sesi; Key In tab kedua. Cuba "Add drawer spending not keyed in yet" (Ais 70 + gambar resit) → Rekod ada Ais (Money out, Cash, resit) + jualan.

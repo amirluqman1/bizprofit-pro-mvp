@@ -486,6 +486,11 @@ a.h-tile:active { transform: scale(.99); }
 .cs-sp b { font-family: var(--mono); font-weight: 500; }
 .cs-sp-name { min-width: 0; overflow-wrap: anywhere; }
 .hint.left { text-align: left; }
+.cs-new:empty { display: none; }
+.cs-new { display: grid; gap: 10px; }
+.cs-nrow { display: grid; gap: 10px; padding: 12px; border: 1px dashed var(--line-2); border-radius: 10px; }
+.cs-nrow .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.cs-nrm { justify-self: start; color: var(--red); }
 .cs-sum:empty { display: none; }
 .cs-sum { display: grid; gap: 8px; padding: 12px; border-radius: 10px; background: var(--raise); }
 .cs-total { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
