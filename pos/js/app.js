@@ -1167,10 +1167,10 @@ async function renderToday() {
       ${Object.entries(byMethod).map(([m, v]) => `<div><b>${rm(v / 100)}</b><span>${esc(m)}</span></div>`).join('')}
       ${discSum ? `<div><b>${rm(discSum / 100)}</b><span>${t('Discounts given')}</span></div>` : ''}
       ${refundSum ? `<div><b class="neg">−${rm(refundSum / 100)}</b><span>${t('Refunds')}</span></div>` : ''}</div>
-    ${orders.length ? orders.map(o => `<div class="row ${o.status === 'batal' ? 'void' : ''}"><div class="main"><b>${esc(orderTitle(o))}</b>
+    ${orders.length ? orders.map(o => `<div class="row ${o.status === 'batal' ? 'void' : ''}"><div class="main"${o.status === 'dibayar' ? ` data-view="${esc(o.id)}"` : ''}><b>${esc(orderTitle(o))}</b>
         <small>${timeOf(when(o))} · ${o.status === 'batal' ? `${t('Cancelled')}${o.void_reason ? ': ' + esc(o.void_reason) : ''}` : esc(o.payment_method || '')}${Number(o.discount_amount) > 0 && o.status !== 'batal' ? ` · ${t('Discount')} −${rm(o.discount_amount)}${o.discount_reason ? ' (' + esc(o.discount_reason) + ')' : ''}` : ''}</small></div>
         <span class="amt">${rm(o.total)}${refunds?.get(o.id) ? `<small class="neg">−${rm(refunds.get(o.id) / 100)}</small>` : ''}</span>
-        ${o.status === 'dibayar' ? `<button type="button" class="btn ghost" data-print="${esc(o.id)}">${t('Print')}</button>${refunds ? `<button type="button" class="btn ghost" data-refund="${esc(o.id)}">${t('Refund')}</button>` : ''}${session.isAdminUp && !refunds?.get(o.id) ? `<button type="button" class="btn link danger" data-void="${esc(o.id)}">${t('Cancel')}</button>` : ''}` : ''}
+        ${o.status === 'dibayar' ? `<button type="button" class="btn ghost" data-view="${esc(o.id)}">${t('View')}</button><button type="button" class="btn ghost" data-print="${esc(o.id)}">${t('Print')}</button>${refunds ? `<button type="button" class="btn ghost" data-refund="${esc(o.id)}">${t('Refund')}</button>` : ''}${session.isAdminUp && !refunds?.get(o.id) ? `<button type="button" class="btn link danger" data-void="${esc(o.id)}">${t('Cancel')}</button>` : ''}` : ''}
       </div>`).join('') : `<div class="empty">${isPast ? t('No orders on this day.') : t('No orders yet today.')}</div>`}`;
   if (!isPast) renderShiftToday($('todayShift'));
   box.onchange = e => {
@@ -1186,6 +1186,8 @@ async function renderToday() {
       renderToday();
       return;
     }
+    const vw = e.target.closest('[data-view]');
+    if (vw) { openReceipt(vw.dataset.view); return; }
     const pr = e.target.closest('[data-print]');
     if (pr) {
       const since = Date.now();
@@ -1208,6 +1210,32 @@ async function renderToday() {
     renderToday();
   };
 }
+
+// Lihat resit atas skrin tanpa cetak (permintaan pelanggan 7 Dis). Kandungan = receiptBytes() yang dinyahkod,
+// jadi apa yang dipapar sama persis dengan kertas. Laci TIDAK dibuka (drawer: false).
+let viewing = null;   // resit yang sedang dipapar
+async function openReceipt(orderId) {
+  viewing = null;
+  $('receiptPaper').innerHTML = `<div class="c">${esc(t('Loading…'))}</div>`;
+  $('receiptMsg').hidden = true;
+  $('receiptPrint').disabled = true;
+  if (!$('receiptDialog').open) $('receiptDialog').showModal();
+  try {
+    viewing = await within(fetchReceipt(orderId), RECEIPT_WAIT_MS);
+    $('receiptPaper').innerHTML = printer.toLines(receiptBytes(viewing)).map(l =>
+      `<div class="${[l.align === 'center' ? 'c' : l.align === 'right' ? 'r' : '', l.bold ? 'b' : '', l.tall ? 't' : ''].join(' ').trim()}">${esc(l.text)}</div>`).join('');
+    $('receiptPrint').disabled = false;
+  } catch (err) {
+    $('receiptPaper').innerHTML = '';
+    $('receiptMsg').textContent = t('Receipt could not be loaded: ') + errText(err);
+    $('receiptMsg').hidden = false;
+  }
+}
+$('receiptPrint').onclick = () => {
+  if (!viewing) return;
+  st.lastReceipt = viewing;
+  tryPrint(receiptBytes(viewing), false, { label: receiptLabel(viewing.order, t('Reprint')), since: Date.now() });
+};
 
 // ================= Menu lain =================
 $('moreBtn').onclick = () => {

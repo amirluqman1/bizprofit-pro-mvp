@@ -358,3 +358,12 @@ html[data-theme="night"] .toast { border-color: var(--line-2); }
 /* Ikon Lucide (sprite dalam index.html). Saiz ikut fon butang. svg yang ada width sendiri (skrin sekat peranti) tak disentuh. */
 svg:not([width]) { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -.14em; flex: none; }
 .chip:has(> svg:only-child) { padding-inline: 9px; }   /* chip ikon sahaja (tema, menu): sama lebar dengan simbol lama */
+
+/* Resit atas skrin: kertas 58mm, 32 aksara sebaris, fon tetap (sama dengan cetakan) */
+.receipt-paper { background: #fff; color: #111; border-radius: 6px; padding: 14px 10px 18px; margin: 0 auto; width: 100%; max-width: calc(32ch + 20px);
+  font-family: ui-monospace, 'Roboto Mono', 'Droid Sans Mono', Menlo, Consolas, 'Courier New', monospace; font-size: clamp(11px, 3.4vw, 14px); line-height: 1.35; box-shadow: 0 2px 10px rgba(0,0,0,.18); overflow-x: auto; }
+.receipt-paper div { white-space: pre; min-height: 1.35em; }
+.receipt-paper .c { text-align: center; } .receipt-paper .r { text-align: right; }
+.receipt-paper .b { font-weight: 700; }
+.receipt-paper .t { transform: scaleY(2); transform-origin: center; margin: .5em 0; }   /* tinggi ganda, lebar sama (macam printer) */
+.row .main[data-view] { cursor: pointer; }

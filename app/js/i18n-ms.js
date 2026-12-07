@@ -1289,4 +1289,5 @@ export const MS = {
   "Nothing printed yet on this tablet.": "Belum ada cetakan di tablet ini.",
   "Not printed: it took too long (slow internet or printer). Tap \"Print again\" if needed.": "Tidak dicetak: terlalu lama (internet atau printer perlahan). Tekan \"Cetak semula\" jika perlu.",
   "Printing receipt…": "Mencetak resit…",
+  "Receipt could not be loaded: ": "Resit tak dapat dimuatkan: ",
 };
