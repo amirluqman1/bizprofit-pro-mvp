@@ -239,6 +239,20 @@ const check = async (name, fn) => { try { await fn(); console.log('OK  ' + name)
     }
   });
 
+  await check('J: sesi Sehari (HARI) + belanja ais dalam borang → ringkasan "SALE RM…" sahaja (tiada SIANG/MALAM/LAIN), CASH bersih + AIS', async () => {
+    const mk = (id, type, category, pm, amount, description, ref) => ({ id, type, category, payment_method: pm, amount, description, reference_no: ref, transaction_date: D, outlet_id: 'o1', created_at: D + 'T01:00:00Z' });
+    const db = [mk(1, 'Out', 'Bahan Mentah', 'Cash', 70, 'Ais', 'SESI-HARI'),
+      mk(2, 'In', 'Jualan', 'Cash', 40, 'Full day sales', 'SESI-HARI'), mk(3, 'In', 'Jualan', 'DuitNow QR', 844.3, 'Full day sales', 'SESI-HARI')];
+    const r = await open(browser, { db, hash: '#/laporan' });
+    await r.page.waitForSelector('#repShare'); await r.page.waitForTimeout(1500);
+    await r.page.click('#repShare');
+    await r.page.waitForFunction(() => window.__shared, null, { timeout: 5000 });
+    const text = await r.page.evaluate(() => window.__shared);
+    assert.match(text, /\nSALE RM884\.30\n• QR RM844\.30\n• CASH RM-30\n• AIS RM70\nTOTAL SALE RM884\.30/);
+    assert.doesNotMatch(text, /SALE (SIANG|MALAM|LAIN)/);
+    await r.ctx.close();
+  });
+
   await check('H: Key In di ?t=keyin; butang Home "Key in transaction" ke Key In', async () => {
     const { ctx, page, errors } = await open(browser, { db: baseTx(), hash: '#/rekod?t=keyin' });
     await page.waitForSelector('#kiForm');

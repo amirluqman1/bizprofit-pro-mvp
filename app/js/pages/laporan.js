@@ -196,7 +196,7 @@ const PAY_ORDER = ['QR', 'CASH'];
 // Sesi jualan: rujukan Tutup sesi (reference_no) dahulu, kemudian perkataan dalam description.
 const shiftOf = r => {
   const ref = parseSessionRef(r.reference_no);
-  if (ref) return ref.session === 'HARI' ? null : ref.session;
+  if (ref) return ref.session;   // SIANG / MALAM / HARI (sesi sehari penuh)
   const t = (r.description || '').toLowerCase();
   return /\bmalam\b/.test(t) ? 'MALAM' : /\b(pagi|siang)\b/.test(t) ? 'SIANG' : null;
 };
@@ -212,7 +212,7 @@ function shiftSalesText(saleRows, from, upTo, allRows = []) {
     const dayRows = saleRows.filter(r => r.transaction_date === d);
     if (!dayRows.length) { lines.push('TIADA JUALAN DIREKOD', '----------------------'); continue; }
     let dayTotal = 0;
-    for (const shift of ['SIANG', 'MALAM', null]) {
+    for (const shift of ['SIANG', 'MALAM', 'HARI', null]) {
       const rs = dayRows.filter(r => shiftOf(r) === shift);
       if (!rs.length) continue;
       const byPay = new Map();
@@ -243,11 +243,12 @@ function shiftSalesText(saleRows, from, upTo, allRows = []) {
       // Belanja yang ditambah terus dalam borang Tutup sesi (Money out, reference_no SESI-<sesi>).
       if (isSession) allRows.filter(x => x.type === 'Out' && x.transaction_date === d).forEach(x => {
         const ref = parseSessionRef(x.reference_no);
-        if (ref && (ref.session === 'HARI' ? null : ref.session) === shift) addSpend(x);
+        if (ref && ref.session === shift) addSpend(x);
       });
       const drawerTotal = [...drawer.values()].reduce((a, b) => a + b, 0);
       if (drawerTotal) byPay.set('CASH', (byPay.get('CASH') || 0) - drawerTotal);
-      lines.push(`SALE ${shift || 'LAIN'} ${waRm(sum)}`);
+      // Sesi sehari penuh: "SALE" sahaja (tiada siang/malam). Jualan tanpa sesi: "SALE LAIN".
+      lines.push(`${shift === 'HARI' ? 'SALE' : `SALE ${shift || 'LAIN'}`} ${waRm(sum)}`);
       [...byPay].sort((a, b) => (PAY_ORDER.indexOf(a[0]) + 1 || 9) - (PAY_ORDER.indexOf(b[0]) + 1 || 9))
         .forEach(([k, v]) => lines.push(`• ${k} ${waRm(v)}`));
       drawer.forEach((v, k) => lines.push(`• ${k} ${waRm(v)}`));

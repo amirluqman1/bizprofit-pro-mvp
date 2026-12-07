@@ -312,3 +312,5 @@ Ujian D dalam `tests/pos-pay-late-receipt.test.js` (mutasi tanpa had masa = gaga
     disemak 7 Dis, semua ada "Cash"). Kalau satu hari ada ciri urus kaedah bayaran: "Cash" TIDAK boleh ditukar nama / dipadam (sekat di DB juga, bukan UI sahaja).
   - **Lalai selepas tengah malam (8 Dis)**: 00:00–04:59 KL borang pilih sesi Malam + tarikh semalam (pengguna tutup sesi malam 7/12 pada 00:16 dan lalai lama = Siang + 8/12).
     16:00 ke atas = Malam; selain itu Siang. Ujian kes I (jam tetap `page.clock`).
+  - **Ringkasan WhatsApp sesi Sehari (8 Dis, pengguna)**: sesi `HARI` kini tajuk "SALE RM…" sahaja (dulu "SALE LAIN"); jualan tanpa sesi kekal "SALE LAIN".
+    Format ringkasan sengaja BM huruf besar untuk semua bahasa (keputusan pengguna: biar dulu). Ujian kes J.
