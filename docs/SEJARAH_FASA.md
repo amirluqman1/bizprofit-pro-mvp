@@ -294,3 +294,12 @@ Ujian D dalam `tests/pos-pay-late-receipt.test.js` (mutasi tanpa had masa = gaga
   ikut tempoh, `focusVersion` buang jawapan lama bila tekan laju). Banding: seluruh tempoh = cara asal; bar bulan penuh = bulan sebelum; bar lain = sama panjang
   tepat sebelum (bar berjalan: bilangan hari sama). Jalur "Showing … / Back to …"; tekan bar sama lagi = kembali. Harian: bar hari dipilih = seluruh tempoh.
   Bar hari depan: hanya teks "No data yet". Ujian `tests/app-report-focus.test.js`.
+- **Rekod → Tutup sesi (7 Dis, `app/js/tutupsesi.js`, tiada perubahan database)**: masalah kedai: belanja (cth. ais) dibayar dari laci, laporan WhatsApp staf tulis
+  "CASH RM-30 + AIS RM70" (cash = baki bersih laci, boleh negatif), tetapi `transactions.amount > 0` (constraint `transactions_amount_positive`). Keputusan pengguna:
+  JANGAN benarkan amaun negatif; buat borang. Aliran: ais di-key in WAKTU BELI (Key In · Money out · Cash + resit). Tutup sesi: tarikh, sesi Siang/Malam/Sehari,
+  amaun setiap kaedah bayaran (kaedah cash ada butang +/− sahaja), tanda belanja cash Money out tarikh itu (+ "belanja laci lain" untuk yang staff tak nampak).
+  Jualan cash = cash bersih + belanja laci (ke kaedah cash pertama); jualan < 0 disekat ("laci tak cukup"); amaun 0 dilangkau. Simpan semua baris jualan dalam SATU
+  insert (atomik), `type In`, kategori jualan (`is_sales`), description "Night sales"/"Jualan malam" (+ "· drawer … + spending …" pada baris cash),
+  `reference_no` = `SESI-MALAM|<id belanja>|<lain dalam sen>` (`parseSessionRef`). Belanja yang sudah dikira sesi lain dikunci; sesi sama dua kali minta pengesahan.
+  Laporan: `shiftOf(r)` baca rujukan dahulu (EN juga dapat SIANG/MALAM), ringkasan WhatsApp tolak belanja laci dari CASH dan tulis baris belanja (cth. "• AIS RM70").
+  Semua peranan (staff juga), semua pakej. Ujian `tests/app-tutup-sesi.test.js` (6, + mutasi).

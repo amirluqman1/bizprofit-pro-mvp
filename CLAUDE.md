@@ -41,7 +41,7 @@ Bila pakej turun, akaun lebihan DIGANTUNG (bukan dipadam) pada hari selepas pake
 - `app/js/pages/*.js`: satu fail satu halaman; eksport `{ render(view) }` yang pulangkan fungsi `cleanup` (pilihan).
 - `app/js/ui.js` (`$`, `esc`, `icon`, `toast`, `store`), `format.js` (`todayKL`, `rm`, `sen`, `addDays`), `session.js` (`session.role`, `session.plan`, `session.isManagerUp`; juga ID peranti `x-device-id`, `registerDevice()`, skrin sekat `#deviceLock`).
 - `app/js/auth.js`: skrin log masuk, daftar, lupa/set semula kata laluan, sediakan syarikat, pautan jemputan (`?invite=TOKEN`).
-- `app/js/members.js`: Menu → akaun pengguna & jemput staf (owner/admin), peranti + Reset device, Keep active (owner). `app/js/receipt.js`: gambar resit (Pro).
+- `app/js/members.js`: Menu → akaun pengguna & jemput staf (owner/admin), peranti + Reset device, Keep active (owner). `app/js/receipt.js`: gambar resit (Pro). `app/js/tutupsesi.js`: Rekod → Tutup sesi (jualan sesi, cash laci boleh negatif; lihat `docs/SEJARAH_FASA.md`).
 - `app/js/i18n.js` (`t`, `getLang`, `setLang`, `locale`) + `app/js/i18n-ms.js` (kamus BM, ~760 entri).
 - `app/js/plan.js`: `freeHistoryStart()` = had tarikh Percuma di app (mesti sama dengan `history_floor()` di DB).
 - `app/css/app.css`: semua gaya. `app/sw.js`: service worker.
@@ -168,7 +168,7 @@ jenama OutletCFO + domain `outletcfo.app`, APK (POS natif Capacitor + back offic
 - Pengguna guna PHONE: bimbing SATU langkah satu masa, minta screenshot. Penerangan santai BM, ringkas tapi lengkap; beri URL/SQL dalam kotak kod (kotak pengesahan tool Supabase tak muncul di phone, jadi beri SQL untuk disalin ke SQL Editor).
 - Peraturan Git (pengguna): kerja POS terus ke `main` selepas uji. Fail dikongsi (`app/js/*`) = cabang kerja + tanya "merge?" (biasanya "ya"). Pengguna 2 Dis juga arahkan kerja dokumentasi (trim CLAUDE.md) terus ke `main`. **Migration TIDAK pernah dijalankan tanpa pengguna.**
 - Selepas pengguna merge PR, mulakan semula branch kerja dari `origin/main` sebelum commit baru.
-- Kod web MESTI tahan APK lama (periksa `window.Capacitor` / plugin sebelum guna). Cache: `app/sw.js` v91, `pos/sw.js` v23 (naikkan setiap ubah fail `app/` / `pos/`; kemas kini nombor ini di sini juga).
+- Kod web MESTI tahan APK lama (periksa `window.Capacitor` / plugin sebelum guna). Cache: `app/sw.js` v92, `pos/sw.js` v23 (naikkan setiap ubah fail `app/` / `pos/`; kemas kini nombor ini di sini juga).
 - Kalau menambah ciri/fasa baru: tulis butirannya dalam `docs/SEJARAH_FASA.md`, BUKAN di sini. CLAUDE.md kekal ringkas (peraturan + peta), supaya kos token mula sesi rendah.
 
 ## Sebelum kata "siap"

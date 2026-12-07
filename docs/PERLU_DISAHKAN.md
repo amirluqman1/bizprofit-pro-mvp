@@ -40,3 +40,8 @@ Senarai ujian di peranti/login sebenar yang belum disahkan.
 - Payroll (phone): tab Monthly/Weekly/Daily (hanya bila >1 jenis); Weekly → Last week; Last month → 1 kad ringkasan setiap staff mingguan, butang minggu buka minggu itu, bayar dari situ.
 - Slip: View → slip dalam app → Download / Share (WhatsApp) di APK back office (TWA); History (kad Payroll + Edit staff) → slip gabungan bulan.
 - Belum dibuat (tunggu pengguna): ringkasan sama untuk staff HARIAN yang dibayar mingguan dalam paparan bulan.
+
+## Tutup sesi (7 Dis, di `main`; app v92)
+- Rekod → Tutup sesi: isi QR + cash −30 (butang +/−), tanda Ais 70 → Save → Records ada Jualan Cash 40 + QR (tiada ais berganda).
+- Report → Share summary: SALE MALAM tunjuk "CASH RM-30" + "AIS RM70", TOTAL SALE sama dengan WhatsApp staf.
+- Staff: borang hanya nampak belanja yang dia key in sendiri hari ini; guna "Other drawer spending" untuk yang lain.

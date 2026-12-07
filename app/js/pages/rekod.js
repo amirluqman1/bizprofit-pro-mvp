@@ -9,6 +9,7 @@ import { isPro, proTag, freeHistoryStart } from '../plan.js';
 import { bindPicker, pickerButtons, uploadReceipt, discardReceipt, viewReceipt, receiptBtn } from '../receipt.js';
 import { t, locale } from '../i18n.js';
 import { searchFilters, cleanTerm } from '../search.js';
+import { renderCloseSession } from '../tutupsesi.js';
 
 const PAGE_SIZE = 30;
 const BASE_COLS = 'id,transaction_date,type,category,amount,description,payment_method,reference_no,outlet_id,created_at';
@@ -71,6 +72,7 @@ function bankAmount(el) {
 }
 
 const tabFromHash = () => (location.hash.includes('t=sejarah') ? 'sejarah'
+  : location.hash.includes('t=sesi') ? 'sesi'
   : location.hash.includes('t=log') && session.isAdminUp ? 'log' : 'keyin');
 
 function defaultOutlet() {
@@ -136,17 +138,27 @@ export default {
   async render(view) {
     const tab = tabFromHash();
     view.innerHTML = `
-      <div class="seg tabs" role="tablist">
+      <div class="seg tabs${session.isAdminUp ? ' four' : ''}" role="tablist">
         <a class="seg-opt ${tab === 'keyin' ? 'on' : ''}" href="#/rekod" role="tab" aria-selected="${tab === 'keyin'}">${t('Key In')}</a>
+        <a class="seg-opt ${tab === 'sesi' ? 'on' : ''}" href="#/rekod?t=sesi" role="tab" aria-selected="${tab === 'sesi'}">${t('Close session')}</a>
         <a class="seg-opt ${tab === 'sejarah' ? 'on' : ''}" href="#/rekod?t=sejarah" role="tab" aria-selected="${tab === 'sejarah'}">${t('History')}</a>
         ${session.isAdminUp ? `<a class="seg-opt ${tab === 'log' ? 'on' : ''}" href="#/rekod?t=log" role="tab" aria-selected="${tab === 'log'}">${t('Audit log')}</a>` : ''}
       </div>
       <div id="rekodBody"><div class="skel"></div></div>`;
     if (tab === 'sejarah') return renderHistory($('rekodBody'));
     if (tab === 'log') return renderAudit($('rekodBody'));
+    if (tab === 'sesi') return renderSessionTab($('rekodBody'));
     return renderKeyIn($('rekodBody'));
   }
 };
+
+// ---------------- Tutup sesi (app/js/tutupsesi.js) ----------------
+async function renderSessionTab(box) {
+  let l;
+  try { l = await loadLists(); }
+  catch (e) { box.innerHTML = `<section class="card"><p class="greet-sub">${esc(e.message)}</p></section>`; return; }
+  return renderCloseSession(box, { payments: l.payments, defaultOutlet });
+}
 
 // ---------------- Key In ----------------
 async function renderKeyIn(box) {

@@ -7,6 +7,7 @@ import { sb, session, ALL_OUTLETS, outletName } from '../session.js';
 import { rm, todayKL, addDays, endOfMonth, MONTHS, dateRange, dateShort, dayName, niceScale, shortNum } from '../format.js';
 import { isPro, freeHistoryStart } from '../plan.js';
 import { t, locale } from '../i18n.js';
+import { parseSessionRef } from '../tutupsesi.js';
 
 const PERIODS = { harian: 'Daily', mingguan: 'Weekly', bulanan: 'Monthly', tahunan: 'Yearly', julat: 'Custom' };
 // Pilihan cepat dalam panel kalendar. pro: perlu pakej Pro.
@@ -120,7 +121,7 @@ const fetchSummary = (from, to) => fetchAll(() => forOutlet(sb.from('daily_summa
   .select('transaction_date,outlet_id,money_in,money_out,profit,bil_transaksi,sales')
   .gte('transaction_date', from).lte('transaction_date', to).order('transaction_date').order('outlet_id')));
 const fetchTx = (from, to) => fetchAll(() => forOutlet(sb.from('transactions')
-  .select('id,transaction_date,type,category,amount,payment_method,description')
+  .select('id,transaction_date,type,category,amount,payment_method,description,reference_no')
   .gte('transaction_date', from).lte('transaction_date', to).order('id')));
 
 async function loadCategories() {
@@ -192,10 +193,17 @@ function breakdownHTML(items, total, empty) {
 const HARI = ['AHAD', 'ISNIN', 'SELASA', 'RABU', 'KHAMIS', 'JUMAAT', 'SABTU'];
 const PAY_LABEL = { 'DuitNow QR': 'QR', Cash: 'CASH', Card: 'CARD', 'E-wallet': 'E-WALLET', 'Bank Transfer': 'TRANSFER', Other: 'LAIN' };
 const PAY_ORDER = ['QR', 'CASH'];
-const shiftOf = d => { const t = (d || '').toLowerCase(); return /\bmalam\b/.test(t) ? 'MALAM' : /\b(pagi|siang)\b/.test(t) ? 'SIANG' : null; };
+// Sesi jualan: rujukan Tutup sesi (reference_no) dahulu, kemudian perkataan dalam description.
+const shiftOf = r => {
+  const ref = parseSessionRef(r.reference_no);
+  if (ref) return ref.session === 'HARI' ? null : ref.session;
+  const t = (r.description || '').toLowerCase();
+  return /\bmalam\b/.test(t) ? 'MALAM' : /\b(pagi|siang)\b/.test(t) ? 'SIANG' : null;
+};
 const waRm = c => 'RM' + (c % 100 === 0 ? String(c / 100) : (c / 100).toFixed(2));   // ikut gaya kedai: tiada koma, buang .00
-function shiftSalesText(saleRows, from, upTo) {
-  if (session.outletId === ALL_OUTLETS || !saleRows.some(r => shiftOf(r.description))) return null;
+function shiftSalesText(saleRows, from, upTo, allRows = []) {
+  if (session.outletId === ALL_OUTLETS || !saleRows.some(r => shiftOf(r) || parseSessionRef(r.reference_no))) return null;
+  const byId = new Map(allRows.map(r => [String(r.id), r]));
   const lines = [`*${outletName().toUpperCase()}*`];
   let grand = 0, days = 0;
   for (let d = from; d <= upTo; d = addDays(d, 1)) {
@@ -205,15 +213,36 @@ function shiftSalesText(saleRows, from, upTo) {
     if (!dayRows.length) { lines.push('TIADA JUALAN DIREKOD', '----------------------'); continue; }
     let dayTotal = 0;
     for (const shift of ['SIANG', 'MALAM', null]) {
-      const rs = dayRows.filter(r => shiftOf(r.description) === shift);
+      const rs = dayRows.filter(r => shiftOf(r) === shift);
       if (!rs.length) continue;
       const byPay = new Map();
       rs.forEach(r => { const k = PAY_LABEL[r.payment_method] || (r.payment_method || 'LAIN').toUpperCase(); byPay.set(k, (byPay.get(k) || 0) + Math.round(Number(r.amount) * 100)); });
       const sum = [...byPay.values()].reduce((a, b) => a + b, 0);
       dayTotal += sum;
+      // Tutup sesi: belanja yang dibayar dari laci ditolak dari CASH (jadi baki bersih laci, boleh negatif)
+      // dan disenarai sebagai baris sendiri (cth. AIS), sama macam laporan WhatsApp kedai.
+      const drawer = new Map();   // label → sen
+      const seen = new Set();
+      rs.forEach(r => {
+        const ref = parseSessionRef(r.reference_no);
+        if (!ref) return;
+        const key = r.reference_no;
+        if (seen.has(key)) return;
+        seen.add(key);
+        ref.ids.forEach(id => {
+          const x = byId.get(id);
+          if (!x) return;   // dipadam / di luar tempoh: abaikan
+          const lbl = (x.description || x.category || 'BELANJA').toUpperCase();
+          drawer.set(lbl, (drawer.get(lbl) || 0) + Math.round(Number(x.amount) * 100));
+        });
+        if (ref.other) drawer.set('BELANJA LACI', (drawer.get('BELANJA LACI') || 0) + ref.other);
+      });
+      const drawerTotal = [...drawer.values()].reduce((a, b) => a + b, 0);
+      if (drawerTotal) byPay.set('CASH', (byPay.get('CASH') || 0) - drawerTotal);
       lines.push(`SALE ${shift || 'LAIN'} ${waRm(sum)}`);
       [...byPay].sort((a, b) => (PAY_ORDER.indexOf(a[0]) + 1 || 9) - (PAY_ORDER.indexOf(b[0]) + 1 || 9))
         .forEach(([k, v]) => lines.push(`• ${k} ${waRm(v)}`));
+      drawer.forEach((v, k) => lines.push(`• ${k} ${waRm(v)}`));
     }
     lines.push(`TOTAL SALE ${waRm(dayTotal)}`, '----------------------');
     grand += dayTotal; days++;
@@ -502,7 +531,7 @@ export default {
           </section>`;
 
       const periodName = g ? (from === to ? t('Daily') : fullMonth ? t('Monthly') : t('Custom')) : t(PERIODS[state.period]);
-      shareText = shiftSalesText(saleRows, from, upTo) || [
+      shareText = shiftSalesText(saleRows, from, upTo, tx) || [
         `${session.business?.name || 'OutletCFO'} · ${t('{p} report', { p: periodName })}`,
         `${dateRange(from, to)} (${scope})`,
         `${t('Sales')}: ${rmSen(tt.sales)}`,

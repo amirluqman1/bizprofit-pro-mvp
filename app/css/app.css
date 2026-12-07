@@ -469,6 +469,35 @@ a.h-tile:active { transform: scale(.99); }
 .seg-opt:has(input:focus-visible) { outline: 2px solid var(--gold); }
 .seg.four .seg-opt { font-size: clamp(11px, 3.2vw, 13px); }
 
+/* Tutup sesi (app/js/tutupsesi.js) */
+.amount.sm { padding: 2px 10px; gap: 8px; }
+.amount.sm input { font-size: 19px !important; padding: 6px 0 !important; min-width: 0; width: 100%; }
+.cs-pays { display: grid; gap: 8px; }
+.cs-pay { display: grid; grid-template-columns: minmax(70px, 34%) 1fr; align-items: center; gap: 10px; }
+.cs-name { color: var(--text); font-size: 13.5px; font-weight: 500; overflow-wrap: anywhere; }
+.cs-sign { flex: none; min-width: 40px; min-height: 32px; border: 1px solid var(--line-2); border-radius: 8px; background: transparent; color: var(--muted); font-family: var(--mono); font-size: 13px; cursor: pointer; }
+.cs-sign[aria-pressed="true"] { background: var(--red-bg); color: var(--red); border-color: rgba(255, 122, 107, .45); }
+.amount .cs-minus { color: var(--red); font-size: 19px; margin-right: -6px; }
+.cs-spend { display: grid; gap: 6px; }
+.cs-sp { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: 10px; color: var(--text); font-size: 13.5px; cursor: pointer; }
+.cs-sp:has(input:checked) { background: var(--good-soft); border-color: rgba(47, 180, 135, .45); }
+.cs-sp.used { opacity: .55; cursor: default; }
+.cs-sp input { width: 18px; height: 18px; accent-color: var(--mint); }
+.cs-sp b { font-family: var(--mono); font-weight: 500; }
+.cs-sp-name { min-width: 0; overflow-wrap: anywhere; }
+.hint.left { text-align: left; }
+.cs-sum:empty { display: none; }
+.cs-sum { display: grid; gap: 8px; padding: 12px; border-radius: 10px; background: var(--raise); }
+.cs-total { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.cs-total span { color: var(--muted); font-size: 13px; }
+.cs-total b { font-family: var(--mono); font-size: 20px; font-weight: 500; color: var(--mint); }
+.cs-lines { display: grid; gap: 4px; }
+.cs-lines > div { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--muted); }
+.cs-lines b { font-family: var(--mono); font-weight: 500; color: var(--text); white-space: nowrap; }
+.cs-lines b.neg { color: var(--red); }
+.cs-err { display: flex; gap: 8px; align-items: flex-start; margin: 0; color: var(--red); font-size: 13px; }
+.cs-err svg { flex: none; width: 16px; height: 16px; margin-top: 2px; }
+
 /* Key In */
 .amount { display: flex; align-items: center; gap: 10px; padding: 4px 12px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--input); }
 .amount:focus-within { border-color: var(--mint); box-shadow: 0 0 0 3px var(--good-soft); }
