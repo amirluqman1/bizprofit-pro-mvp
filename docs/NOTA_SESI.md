@@ -17,6 +17,9 @@
 - Kata laluan kunci pernah dipaparkan dalam sembang (diketahui pengguna). Play Store kelak: guna Play App Signing.
 - Jualan POS di back office: owner/admin SAHAJA (RLS manager = hari ini sahaja); tiada migration.
 - Butang "Open cash drawer": manager ke atas sahaja, tiada rekod DB.
+- **Rupa (7 Dis):** back office KEKAL GELAP (dipakai di tempat terpencil/pejabat), POS KEKAL CERAH (kedai makan memang terang). Dua warna berbeza itu SENGAJA; jangan samakan.
+  Pengguna tak mahu app nampak "buatan AI": tiada cahaya/kaca/gradient hiasan, monospace untuk nombor sahaja, palet sendiri (bukan nilai lalai Tailwind; logo kekal warna asal ikon APK),
+  ikon Lucide melalui `icon(name, cls)` (sprite dalam `app/index.html` dan `pos/index.html`), bukan emoji/simbol. Tanda ✓ dikekalkan (resit + baris POS disimpan).
 - Peraturan Git: back office / fail dikongsi (`app/js/*`) = cabang kerja + tanya "merge?" (pengguna selalu jawab "ya"/"merge terus"); POS terus ke `main` selepas uji. Migration TIDAK pernah dijalankan tanpa pengguna.
 
 **2. Keadaan sekarang (disahkan pengguna di peranti, 2 Dis)**
