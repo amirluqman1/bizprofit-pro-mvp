@@ -44,9 +44,8 @@ function chartHTML(week) {
   const hits = pts.map((p, i) => `<rect class="hit" data-i="${i}" x="${(p[0] - CW / 14).toFixed(1)}" y="0" width="${(CW / 7).toFixed(1)}" height="${CH}" tabindex="0" role="img" aria-label="${dayName(week[i].date)}${i === last ? ' (' + t('today') + ')' : ''}: ${rm(vals[i])}"/>`).join('');
   const days = week.map((w, i) => `<span style="left:${(x(i) / CW * 100).toFixed(2)}%">${i === last ? t('Today') : dayName(w.date)}</span>`).join('');
   return `<svg class="h-svg" viewBox="0 0 ${CW} ${CH}" preserveAspectRatio="none" role="group" aria-label="${t('Net profit, last 7 days')}">
-      <defs><linearGradient id="hArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#10B981" stop-opacity=".28"/><stop offset="1" stop-color="#10B981" stop-opacity="0"/></linearGradient></defs>
       ${grid}${zero}
-      <path class="area" fill="url(#hArea)" d="${d} L${x(last).toFixed(1)} ${CH - CBOT} L${x(0).toFixed(1)} ${CH - CBOT} Z"/>
+      <path class="area" d="${d} L${x(last).toFixed(1)} ${CH - CBOT} L${x(0).toFixed(1)} ${CH - CBOT} Z"/>
       <path class="line" d="${d}" vector-effect="non-scaling-stroke"/>
       <line class="guide" x1="0" x2="0" y1="${CTOP}" y2="${CH - CBOT}" vector-effect="non-scaling-stroke"/>
       ${dots}${hits}
