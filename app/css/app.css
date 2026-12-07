@@ -278,8 +278,8 @@ a.h-tile:active { transform: scale(.99); }
 .h-note b { color: var(--text); font-weight: 500; font-family: var(--mono); }
 .h-mini { display: flex; align-items: flex-end; gap: 4px; height: 48px; flex: none; }
 .h-mini i { width: 7px; min-height: 3px; border-radius: 3px 3px 1px 1px; background: var(--line-2); height: var(--h); transform-origin: bottom; animation: h-grow-y .7s cubic-bezier(.22, 1, .36, 1) both; animation-delay: calc(.25s + var(--k, 0) * 40ms); }
-.h-mini i:last-child { background: linear-gradient(180deg, #3FD19D, #1C7D5C); }
-.h-mini.out i:last-child { background: linear-gradient(180deg, #97A5FF, #5262D6); }
+.h-mini i.on { background: linear-gradient(180deg, #3FD19D, #1C7D5C); }
+.h-mini.out i.on { background: linear-gradient(180deg, #97A5FF, #5262D6); }
 .h-sales { grid-area: sales; } .h-exp { grid-area: exp; } .h-tx { grid-area: tx; } .h-fc { grid-area: fc; }
 
 /* Kad profit: warna padu, tiada cahaya/kaca/gradient (supaya tak nampak macam template AI) */
@@ -323,7 +323,8 @@ a.h-tile:active { transform: scale(.99); }
 .h-days { grid-column: 2; position: relative; height: 18px; margin-top: 6px; font-family: var(--font); font-variant-numeric: tabular-nums; font-size: 11px; color: var(--faint); }
 .h-days span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
 .h-days span:first-child { transform: none; }
-.h-days span:last-child { transform: translateX(-100%); color: var(--text); font-weight: 600; }
+.h-days span:last-child { transform: translateX(-100%); }
+.h-days span.on { color: var(--text); font-weight: 600; }
 
 /* Gelang food cost */
 .h-ring-row { display: flex; align-items: center; gap: 14px; }
@@ -1070,3 +1071,14 @@ a.btn { text-decoration: none; }
 .hist-row.combo { border-style: dashed; }
 .hist-row svg { width: 15px; height: 15px; margin-right: 6px; vertical-align: -3px; }
 .slip-dialog .btn svg { width: 15px; height: 15px; margin-right: 4px; vertical-align: -3px; }
+
+/* Home: pilihan julat graf (Daily / Weekly / Monthly) + tempoh dipilih pada kad (7 Dis) */
+.h-range { align-self: flex-start; margin-bottom: 10px; }
+.h-range .seg-opt { padding: 6px 12px; font-size: 12.5px; min-height: 34px; }
+.h-per { font-weight: 400; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.h-plot-skel { min-height: 170px; margin-top: 6px; border-radius: 12px; }
+.h-svg .hit:focus-visible { fill: rgba(47, 180, 135, .08); }
+@media (max-width: 480px) {
+  /* 8 minggu: tunjuk label selang satu (dari kanan) supaya tak bertindih; label dipilih sentiasa nampak */
+  .h-days.dense span:nth-last-child(even) { display: none; }
+}

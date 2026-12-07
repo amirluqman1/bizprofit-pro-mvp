@@ -284,3 +284,8 @@ Ujian D dalam `tests/pos-pay-late-receipt.test.js` (mutasi tanpa had masa = gaga
     semua slip tersimpan staff itu, terbaru dahulu, dikumpul ikut bulan TAMAT tempoh; bulan dengan >1 slip ada "Combined payslip {bulan} ({n} slips)". `slipRow()` =
     baris dari rekod `payroll` (angka slip, tiada kiraan semula). Ujian `tests/app-payslip-view.test.js` (perlu `JSPDF_JS` = jspdf 2.5.1 dari `npm pack`).
 
+- **Graf Home fleksibel (7 Dis, `utama.js`, paparan sahaja)**: pilihan Daily (7 hari) / Weekly (8 minggu, ikut `weekStartDay()`) / Monthly (6 bulan), diingat dalam
+  `bp.home.range`. Tekan titik (klik) = kad untung atas (label, %, banding tempoh sebelum, margin) + kad Jualan / Perbelanjaan / Transaksi tukar ikut tempoh itu
+  (label pendek "· Sun" pada kad); hover tetikus pratonton sahaja. Setiap siri ambil satu tempoh tambahan di depan supaya titik pertama pun ada perbandingan.
+  Weekly/Monthly ambil `daily_summary` berhalaman (1000 baris), cache ikut outlet + hari. Percuma: Monthly/Weekly hanya tempoh dari `freeHistoryStart()` (tiada sifar palsu).
+  Minggu/bulan semasa = setakat hari ini. Ujian `tests/app-home-chart.test.js`.
