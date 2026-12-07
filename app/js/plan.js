@@ -8,7 +8,7 @@ import { t } from './i18n.js';
 // staff = had jumlah akaun syarikat TERMASUK owner (Fasa 37; mesti sama dengan plan_limits() di database)
 export const PLANS = {
   free:     { name: 'Free',     price: 0,  outlets: 1,  staff: 2 },
-  pro:      { name: 'Pro',      price: 15, outlets: 1,  staff: 5 },
+  pro:      { name: 'Pro',      price: 25, outlets: 1,  staff: 5 },
   business: { name: 'Business', price: 80, outlets: 10, staff: null }   // null = tanpa had
 };
 

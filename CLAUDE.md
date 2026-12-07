@@ -25,7 +25,7 @@ Live: **https://outletcfo.app/app/** (back office) dan **https://outletcfo.app/p
 Jadual penuh dalam `README.md`. Pastikan README dikemas kini bila peranan berubah.
 
 ## Pakej langganan (Fasa 12)
-`free` / `pro` (RM15) / `business` (RM80, ≤10 outlet). Sumber sebenar: fungsi `current_plan()`
+`free` / `pro` (RM25, naik dari RM15 pada 7 Dis) / `business` (RM80, ≤10 outlet). Sumber sebenar: fungsi `current_plan()`
 + RLS. `app/js/plan.js` (`PLANS`, `FEATURES`) hanya paparan dan mesti selari dengan database.
 Prinsip: bila turun ke Free, data lama TIDAK dipadam; cuma tak boleh tambah/ubah. Rekod gaji, menu dan
 harga lama masih boleh dibaca. Pengecualian: transaksi untuk Free terhad kepada bulan lepas + bulan ini
@@ -168,7 +168,7 @@ jenama OutletCFO + domain `outletcfo.app`, APK (POS natif Capacitor + back offic
 - Pengguna guna PHONE: bimbing SATU langkah satu masa, minta screenshot. Penerangan santai BM, ringkas tapi lengkap; beri URL/SQL dalam kotak kod (kotak pengesahan tool Supabase tak muncul di phone, jadi beri SQL untuk disalin ke SQL Editor).
 - Peraturan Git (pengguna): kerja POS terus ke `main` selepas uji. Fail dikongsi (`app/js/*`) = cabang kerja + tanya "merge?" (biasanya "ya"). Pengguna 2 Dis juga arahkan kerja dokumentasi (trim CLAUDE.md) terus ke `main`. **Migration TIDAK pernah dijalankan tanpa pengguna.**
 - Selepas pengguna merge PR, mulakan semula branch kerja dari `origin/main` sebelum commit baru.
-- Kod web MESTI tahan APK lama (periksa `window.Capacitor` / plugin sebelum guna). Cache: `app/sw.js` v90, `pos/sw.js` v23 (naikkan setiap ubah fail `app/` / `pos/`; kemas kini nombor ini di sini juga).
+- Kod web MESTI tahan APK lama (periksa `window.Capacitor` / plugin sebelum guna). Cache: `app/sw.js` v91, `pos/sw.js` v23 (naikkan setiap ubah fail `app/` / `pos/`; kemas kini nombor ini di sini juga).
 - Kalau menambah ciri/fasa baru: tulis butirannya dalam `docs/SEJARAH_FASA.md`, BUKAN di sini. CLAUDE.md kekal ringkas (peraturan + peta), supaya kos token mula sesi rendah.
 
 ## Sebelum kata "siap"
