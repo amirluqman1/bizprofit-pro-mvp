@@ -34,3 +34,9 @@ Senarai ujian di peranti/login sebenar yang belum disahkan.
 - POS laci duit: uji di `pos/uji-printer.html` (butang 4) dan bayar tunai sebenar. Belum disahkan Z58-III ada port DK.
 - Supabase → Authentication: benarkan sign-up + Redirect URL `https://amirluqman1.github.io/bizprofit-pro-mvp/`.
 
+
+## 3 permintaan pelanggan (7 Dis, di `main`; app v88, POS v23)
+- POS tablet: Today → View (atau tekan baris) → resit sama dengan kertas; Print di dalam; laci TIDAK terbuka bila View.
+- Payroll (phone): tab Monthly/Weekly/Daily (hanya bila >1 jenis); Weekly → Last week; Last month → 1 kad ringkasan setiap staff mingguan, butang minggu buka minggu itu, bayar dari situ.
+- Slip: View → slip dalam app → Download / Share (WhatsApp) di APK back office (TWA); History (kad Payroll + Edit staff) → slip gabungan bulan.
+- Belum dibuat (tunggu pengguna): ringkasan sama untuk staff HARIAN yang dibayar mingguan dalam paparan bulan.
