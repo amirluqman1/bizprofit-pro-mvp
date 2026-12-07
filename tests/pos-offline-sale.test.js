@@ -45,7 +45,7 @@ const TABLES = {
   const page = await ctx.newPage();
   page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => d.accept());
   const outbox = () => page.evaluate(() => new Promise(res => { const q = indexedDB.open('bp-pos-outbox', 1); q.onsuccess = () => { const db = q.result; if (!db.objectStoreNames.contains('bills')) return res([]); const g = db.transaction('bills').objectStore('bills').getAll(); g.onsuccess = () => res(g.result); }; q.onerror = () => res([]); }));
-  const chip = () => page.evaluate(() => ({ sync: document.getElementById('syncChip').hidden ? null : document.getElementById('syncChip').textContent, offline: !document.getElementById('netChip').hidden }));
+  const chip = () => page.evaluate(() => ({ sync: document.getElementById('syncChip').hidden ? null : document.getElementById('syncChip').textContent + (document.querySelector('#syncChip use[href="#i-alert"]') ? '⚠' : ''), offline: !document.getElementById('netChip').hidden }));
   const goOffline = async () => { await ctx.setOffline(true); await page.reload(); await page.waitForSelector('#app:not([hidden])'); await page.waitForTimeout(400); };
   const online = async cond => { await ctx.setOffline(false); await page.waitForFunction(cond, null, { timeout: 30000 }); await page.waitForTimeout(700); };
 

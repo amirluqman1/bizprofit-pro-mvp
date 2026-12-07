@@ -386,7 +386,7 @@ export default {
               <div class="kv"><span>${t('Other income')}</span><b>${rmSen(other)}${chip(pctChange(other, pOther))}</b></div>
               <div class="kv"><span>${t('Expenses')}</span><b class="neg">${rmSen(tt.out)}${chip(pctChange(tt.out, p.out), false)}</b></div>
               <div class="kv total"><span>${t('Profit')}</span><b class="${tt.profit < 0 ? 'neg' : ''}">${rmSen(tt.profit)}</b></div>
-              <div class="stmt-meta"><span>${t('{n} transactions', { n: tt.count })}</span>${margin != null ? `<span>${t('Margin')} ${margin.toFixed(1)}%</span>` : ''}${fcPct != null ? `<span>${t('Food cost')} ${fcPct.toFixed(1)}%${fcPct > FC_GOOD ? ' ⚠' : ''}</span>` : ''}</div>
+              <div class="stmt-meta"><span>${t('{n} transactions', { n: tt.count })}</span>${margin != null ? `<span>${t('Margin')} ${margin.toFixed(1)}%</span>` : ''}${fcPct != null ? `<span>${t('Food cost')} ${fcPct.toFixed(1)}%${fcPct > FC_GOOD ? ' ' + icon('alert', 'ic-sm') : ''}</span>` : ''}</div>
             </div>
             <p class="note-line">${icon('lock')}${t('Owner money, loans, tax and asset purchases are not counted in profit.')}</p>
           </section>

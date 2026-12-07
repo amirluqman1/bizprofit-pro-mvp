@@ -16,6 +16,16 @@
 <link rel="stylesheet" href="./pos.css">
 </head>
 <body>
+  <!-- Ikon Lucide (ISC) untuk POS -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  </svg>
+
   <div id="boot" class="boot"><p data-i18n="Loading…">Loading…</p></div>
 
   <!-- Log masuk (akaun yang sama dengan OutletCFO) -->
@@ -46,12 +56,12 @@
       </nav>
       <div class="top-actions">
         <button type="button" id="shiftBtn" class="chip shift-chip" hidden><span class="dot"></span><span id="shiftLabel"></span></button>
-        <button type="button" id="editMenuBtn" class="chip" hidden>✎ <span data-i18n="Edit menu">Edit menu</span></button>
+        <button type="button" id="editMenuBtn" class="chip" hidden><svg aria-hidden="true"><use href="#i-pencil"/></svg> <span data-i18n="Edit menu">Edit menu</span></button>
         <button type="button" id="printerBtn" class="chip"><span class="dot"></span><span id="printerLabel" data-i18n="Printer">Printer</span></button>
         <button type="button" id="syncChip" class="chip sync-chip" hidden></button>
         <span id="netChip" class="chip net-chip" hidden><span class="dot"></span><span data-i18n="Offline">Offline</span></span>
-        <button type="button" id="themeToggle" class="chip" aria-label="Switch light / dark">☾</button>
-        <button type="button" id="moreBtn" class="chip" aria-label="Menu">☰</button>
+        <button type="button" id="themeToggle" class="chip" aria-label="Switch light / dark"><svg aria-hidden="true"><use href="#i-moon"/></svg></button>
+        <button type="button" id="moreBtn" class="chip" aria-label="Menu"><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
       </div>
     </header>
 

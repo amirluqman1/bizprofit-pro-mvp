@@ -44,7 +44,7 @@ const presetRows = () => presets.map((p, i) => `<div class="dp-row">
     <div class="field"><input class="dp-name" data-i="${i}" maxlength="40" value="${esc(p.name)}" placeholder="${t('e.g. Student')}" aria-label="${t('Name')}"></div>
     <div class="field"><select class="dp-type" data-i="${i}" aria-label="${t('Type')}"><option value="rm" ${p.type === 'rm' ? 'selected' : ''}>RM</option><option value="peratus" ${p.type === 'peratus' ? 'selected' : ''}>%</option></select></div>
     <div class="field"><input class="dp-val" data-i="${i}" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(String(p.value))}" placeholder="2" aria-label="${t('Amount')}"></div>
-    <button type="button" class="icon-btn dp-del" data-i="${i}" aria-label="${t('Remove')}">✕</button>
+    <button type="button" class="icon-btn dp-del" data-i="${i}" aria-label="${t('Remove')}">${icon('x')}</button>
   </div>`).join('');
 function paintPresets() {
   $('psPresets').innerHTML = presetRows();

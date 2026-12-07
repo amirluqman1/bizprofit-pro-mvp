@@ -1,7 +1,7 @@
 // Shift POS (Fasa 23): buka/tutup kedai, duit modal laci, cash in/out, ringkasan & laporan cetak.
 // Semua angka dikira oleh DATABASE (pos_shift_summary / pos_close_shift). Tutup shift = kiraan "buta":
 // staf masukkan duit dikira dahulu; jumlah jangkaan hanya dipulangkan selepas tutup (owner/admin nampak lebih awal).
-import { $, esc, toast } from '../../app/js/ui.js';
+import { $, esc, icon, toast } from '../../app/js/ui.js';
 import { sb, session } from '../../app/js/session.js';
 import { rm } from '../../app/js/format.js';
 import { t, locale } from '../../app/js/i18n.js';
@@ -50,7 +50,7 @@ function paint() {
   const st = ctx.st;
   $('shiftBtn').hidden = !st.shiftReady;
   $('shiftBtn').classList.toggle('ok', !!st.shift);
-  $('shiftLabel').textContent = st.shift ? t('Shift · {x}', { x: time(st.shift.opened_at) }) + (shiftTooLong(st.shift) ? ' ⚠' : '') : t('Shop closed');
+  $('shiftLabel').innerHTML = st.shift ? esc(t('Shift · {x}', { x: time(st.shift.opened_at) })) + (shiftTooLong(st.shift) ? ' ' + icon('alert') : '') : esc(t('Shop closed'));
   $('shiftGate').hidden = !needsShift() || st.view !== 'order';
   ctx.onChange?.();
 }

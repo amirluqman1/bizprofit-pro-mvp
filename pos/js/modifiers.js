@@ -3,7 +3,7 @@
 // Harga & sekatan dikuatkuasa DATABASE (trigger pos_items_before_write); tablet hanya hantar ID pilihan.
 // Tahan jika Fasa 25 belum dijalankan: tiada kumpulan = POS berjalan seperti biasa.
 import { inject } from './inject.js';
-import { $, esc, toast } from '../../app/js/ui.js';
+import { $, esc, icon, toast } from '../../app/js/ui.js';
 import { sb } from '../../app/js/session.js';
 import { rm } from '../../app/js/format.js';
 import { t } from '../../app/js/i18n.js';
@@ -193,7 +193,7 @@ function paintEdit() {
         <input data-f="oname" maxlength="40" value="${esc(o.name)}" placeholder="${esc(t('Option name'))}">
         <input data-f="oprice" type="number" inputmode="decimal" min="0" step="0.01" value="${o.price ? Number(o.price).toFixed(2) : ''}" placeholder="+RM">
         <label class="check"><input type="checkbox" data-f="oavail" ${o.available ? 'checked' : ''}> <span>${t('On')}</span></label>
-        <button type="button" class="btn link danger" data-rmopt="${i}" aria-label="${esc(t('Remove option'))}">✕</button></div>`).join('')}
+        <button type="button" class="btn link danger" data-rmopt="${i}" aria-label="${esc(t('Remove option'))}">${icon('x')}</button></div>`).join('')}
       <button type="button" class="btn ghost" id="mmAddOpt">${t('+ Option')}</button></div>
     <div class="field"><span>${t('Used by menus')}</span>
       <div class="mm-menus">${st.menus.map(m => `<label class="check"><input type="checkbox" data-menu="${esc(m.id)}" ${d.menus.has(m.id) ? 'checked' : ''}> <span>${esc(m.name)}</span></label>`).join('') || `<p class="muted small">${t('No menu yet.')}</p>`}</div></div>

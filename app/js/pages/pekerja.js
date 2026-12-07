@@ -158,7 +158,7 @@ async function renderAttendanceDay(box) {
       <label class="field">${t('Date')}<input id="atDate" type="date" max="${todayKL()}" value="${state.date}"></label>
       <p class="greet-sub" id="atSummary"></p>
       <button class="btn ghost block" id="atAll" type="button">${t('Mark all unmarked: Present')}</button>
-      <button class="btn link block" id="atUndo" type="button">↶ ${t('Undo last bulk marking')}</button>
+      <button class="btn link block" id="atUndo" type="button">${icon('undo', 'ic-sm')} ${t('Undo last bulk marking')}</button>
     </section>
     <div id="atList" class="list"></div>`;
   if (!active.length) { $('atList').innerHTML = emptyStaff(); $('atAll').hidden = true; $('atUndo').hidden = true; return; }
@@ -288,7 +288,7 @@ async function renderAttendanceGrid(box) {
       </div>
       <p class="greet-sub" id="agSum">${t('Loading…')}</p>
       <button class="btn ghost block" id="agAll" type="button">${t('Mark all empty days: Present')}</button>
-      <button class="btn link block" id="agUndo" type="button">↶ ${t('Undo last bulk marking')}</button>
+      <button class="btn link block" id="agUndo" type="button">${icon('undo', 'ic-sm')} ${t('Undo last bulk marking')}</button>
     </section>
     ${active.length ? `<div class="card at-grid-wrap"><table class="at-grid">
       <thead><tr><th class="at-corner">${t('Staff')}</th>${days.map(d => `<th class="${d === today ? 'today' : ''}"><button type="button" class="at-day" data-day="${d}" ${d > today ? 'disabled' : ''} aria-label="${esc(t('Edit {d}', { d: dateLong(d) }))}"><span>${dow1(new Date(d + 'T00:00:00Z').getUTCDay())}</span>${Number(d.slice(-2))}</button></th>`).join('')}<th>${t('Days')}</th></tr></thead>

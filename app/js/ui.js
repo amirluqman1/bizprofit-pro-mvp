@@ -4,7 +4,8 @@ export const $ = id => document.getElementById(id);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
   ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 
-export const icon = name => `<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
+// cls pilihan: 'ic-sm' = ikon sebaris dengan teks (saiz ikut fon)
+export const icon = (name, cls = '') => `<svg${cls ? ` class="${cls}"` : ''} aria-hidden="true"><use href="#i-${name}"/></svg>`;
 
 let toastTimer;
 export function toast(text, kind = 'ok') {

@@ -106,7 +106,7 @@ function menuCardHTML(m) {
     <span>${esc(m.name)}
       <small>${esc([session.outletId === ALL_OUTLETS ? outletName(m.outlet_id) : '', ...info].filter(Boolean).join(' · '))}</small>
       ${usedIn ? `<small>${t('Used in {n} menus', { n: usedIn })}</small>` : ''}
-      ${!rows.length ? `<small class="warn">${t('No ingredients yet')}</small>` : c.missing ? `<small class="warn">⚠ ${t('{n} ingredients have no price', { n: c.missing })}</small>` : ''}
+      ${!rows.length ? `<small class="warn">${t('No ingredients yet')}</small>` : c.missing ? `<small class="warn">${icon('alert', 'ic-sm')} ${t('{n} ingredients have no price', { n: c.missing })}</small>` : ''}
     </span>
     <span class="pill ${lauk ? '' : lv}">${lauk ? t('Lauk') : pctText(pct)}</span>
   </button>`;
@@ -163,7 +163,7 @@ const lineCost = r => {
 function lineHTML(r, i) {
   const lauk = isLauk(r);
   const opts = lauk
-    ? outletLauk().map(m => `<option value="${esc(m.id)}" ${m.id === r.menu ? 'selected' : ''}>🍗 ${esc(m.name)} (${esc(rm(plateCost(m)))})</option>`).join('')
+    ? outletLauk().map(m => `<option value="${esc(m.id)}" ${m.id === r.menu ? 'selected' : ''}>${esc(m.name)} (${esc(rm(plateCost(m)))})</option>`).join('')
     : outletStock().map(s => `<option value="${esc(s.id)}" ${s.id === r.item ? 'selected' : ''}>${esc(s.name)}${prices.has(s.id) ? '' : ' (' + t('no price') + ')'}</option>`).join('');
   const unit = lauk ? t('portion') : (item(r.item)?.unit || '');
   const c = lineCost(r);
@@ -172,7 +172,7 @@ function lineHTML(r, i) {
     <select data-f="${lauk ? 'menu' : 'item'}" aria-label="${t(lauk ? 'Lauk' : 'Ingredient')}"><option value="">${t(lauk ? 'Choose lauk…' : 'Choose…')}</option>${opts}</select>
     <label class="fc-qty"><input data-f="qty" type="number" inputmode="decimal" min="0" step="any" value="${r.qty ?? ''}" placeholder="0" aria-label="${t('Quantity')}"><span>${esc(unit)}</span></label>
     <span class="fc-cost" data-cost>${cost}</span>
-    <button type="button" class="fc-del" data-del aria-label="${t('Remove ingredient')}">✕</button>
+    <button type="button" class="fc-del" data-del aria-label="${t('Remove ingredient')}">${icon('x')}</button>
   </div>`;
 }
 
@@ -194,7 +194,7 @@ function drawSum() {
     <div class="kv"><span>${t('Food cost')}</span><b class="fc-pct ${level(pct)}">${pctText(pct)}</b></div>
     <div class="kv"><span>${t('Profit per plate')}</span><b class="${price - c.perPlate < 0 ? 'neg' : 'pos'}">${rm(price - c.perPlate)}</b></div>
     <div class="kv"><span>${t('Suggested price ({n}% food cost)', { n: TARGET })}</span><b>${suggest ? rm(Math.ceil(suggest * 10) / 10) : '—'}</b></div>
-    ${c.missing ? `<p class="note warn">⚠ ${t('{n} ingredients have no price. Add them in Stock for an accurate cost.', { n: c.missing })}</p>` : ''}`;
+    ${c.missing ? `<p class="note warn">${icon('alert', 'ic-sm')} ${t('{n} ingredients have no price. Add them in Stock for an accurate cost.', { n: c.missing })}</p>` : ''}`;
 }
 
 function openMenu(m) {

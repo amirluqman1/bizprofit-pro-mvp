@@ -37,8 +37,8 @@ export function showDeviceLocked(kind = 'device') {
   lockShown = true;
   const d = document.createElement('div');
   d.id = 'deviceLock';
-  d.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px;background:#0f172a;color:#fff;text-align:center;font-family:system-ui,sans-serif';
-  d.innerHTML = `<div style="max-width:360px"><div style="font-size:44px">&#128274;</div>
+  d.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px;background:#0D1420;color:#fff;text-align:center;font-family:system-ui,sans-serif';
+  d.innerHTML = `<div style="max-width:360px"><svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h12v10H6zM8 11V8a4 4 0 0 1 8 0v3"/></svg>
     <h2 style="margin:12px 0 8px">${esc(kind === 'suspended' ? t('This account is suspended') : t('This account is locked to another device'))}</h2>
     <p style="opacity:.85;line-height:1.5">${esc(kind === 'suspended'
       ? t('Your plan no longer covers this many accounts. Ask the owner to renew or upgrade the plan; the account opens again once it is paid. Your records are kept.')

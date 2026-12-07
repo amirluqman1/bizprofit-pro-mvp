@@ -63,7 +63,7 @@ function renderSummary() {
   if (habis) parts.push(t('{n} out of stock', { n: habis }));
   if (rendah) parts.push(t('{n} low stock', { n: rendah }));
   const a = $('stokAlert');
-  a.textContent = parts.length ? '⚠ ' + parts.join(', ') + '.' : '';
+  a.innerHTML = parts.length ? icon('alert', 'ic-sm') + ' ' + esc(parts.join(', ') + '.') : '';
   a.hidden = !parts.length;
   a.classList.toggle('danger', habis > 0);
 }
@@ -297,7 +297,7 @@ export default {
       <div class="tools">
         <button class="btn primary" id="copyList" type="button">${t('Copy shopping list')}</button>
         <button class="btn ghost" id="openSmartList" type="button">${t('List')}</button>
-        <button class="btn ghost" id="stokRefresh" type="button" aria-label="${t('Refresh')}">↻</button>
+        <button class="btn ghost" id="stokRefresh" type="button" aria-label="${t('Refresh')}">${icon('refresh', 'ic-sm')}</button>
       </div>
       <div id="stokItems"><div class="skel"></div></div>
       <p class="greet-sub center">${t('Tap the number to type an exact quantity. Every change is recorded.')}</p>
@@ -305,7 +305,7 @@ export default {
       ${smartListHTML()}`;
 
     try { await load(); renderAll(); }
-    catch { $('stokItems').innerHTML = `<div class="empty">${t('Could not load stock. Check your internet and tap ↻.')}</div>`; }
+    catch { $('stokItems').innerHTML = `<div class="empty">${t('Could not load stock. Check your internet and tap the refresh button.')}</div>`; }
 
     view.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => $(b.dataset.close).close()));
     $('stokItems').addEventListener('click', e => {

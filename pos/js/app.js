@@ -1,7 +1,7 @@
 // OutletCFO POS: ambil order, bil terbuka, bayar, resit.
 // Semua harga, jumlah dan baki muktamad dikira oleh DATABASE (pos_pay_order, Fasa 19).
 // App ini hanya papar anggaran dan menghantar menu + kuantiti.
-import { $, esc, toast } from '../../app/js/ui.js';
+import { $, esc, icon, toast } from '../../app/js/ui.js';
 import { sb, session, loadAccount, NO_PROFILE, markLogin } from '../../app/js/session.js';
 import { rm, todayKL, addDays } from '../../app/js/format.js';
 import { t, getLang, setLang, applyStatic, locale } from '../../app/js/i18n.js';
@@ -246,7 +246,7 @@ function renderOrder() {
     ? [...(ed ? [`<button type="button" class="cat add" data-addcat>${t('+ Category')}</button>`] : []),   // mod edit: "+" di DEPAN supaya sentiasa nampak (pil boleh diseret, tak boleh digeser)
        `<button type="button" class="cat ${st.cat ? '' : 'on'}" data-cat="">${t('All')}</button>`,
        ...cats.map(c => `<button type="button" class="cat ${st.cat === c.key ? 'on' : ''}" data-cat="${esc(c.key)}"
-          ${ed && c.key !== OTHER ? `data-id="${esc(c.key)}"` : ''} ${c.color ? `style="--c:${c.color}"` : ''}>${c.color ? '<i class="sw"></i>' : ''}${esc(c.name)}${ed && st.cat === c.key && c.key !== OTHER ? ' <span class="pen">✎</span>' : ''}</button>`)].join('')
+          ${ed && c.key !== OTHER ? `data-id="${esc(c.key)}"` : ''} ${c.color ? `style="--c:${c.color}"` : ''}>${c.color ? '<i class="sw"></i>' : ''}${esc(c.name)}${ed && st.cat === c.key && c.key !== OTHER ? ' <span class="pen">' + icon('pencil') + '</span>' : ''}</button>`)].join('')
     : '';
   renderMenuGrid();
   renderCart();
@@ -264,7 +264,7 @@ function renderMenuGrid() {
   });
   if (ed) tiles.push(`<button type="button" class="mi add" data-addmenu>${t('+ Add menu')}</button>`);
   $('menuGrid').innerHTML = tiles.length ? tiles.join('')
-    : `<div class="empty">${st.menus.length ? t('No menu in this category.') : canEdit() ? t('No menu yet. Tap "✎ Edit menu" at the top to add menu items.') : t('No menu yet. Ask the owner or admin to add menu items.')}</div>`;
+    : `<div class="empty">${st.menus.length ? t('No menu in this category.') : canEdit() ? t('No menu yet. Tap "Edit menu" at the top to add menu items.') : t('No menu yet. Ask the owner or admin to add menu items.')}</div>`;
 }
 
 $('cats').addEventListener('click', e => {
@@ -542,7 +542,7 @@ async function paintSync() {
   try { rows = await outbox.all(st.outletId); } catch { /* tiada IndexedDB */ }
   st.pending = rows.length; st.pendingErr = rows.filter(r => r.error).length;
   $('syncChip').hidden = !rows.length;
-  $('syncChip').textContent = t('{n} unsent', { n: rows.length }) + (st.pendingErr ? ' ⚠' : '');
+  $('syncChip').innerHTML = esc(t('{n} unsent', { n: rows.length })) + (st.pendingErr ? ' ' + icon('alert') : '');
   $('syncChip').classList.toggle('warn', !!st.pendingErr);
 }
 async function renderSyncList() {

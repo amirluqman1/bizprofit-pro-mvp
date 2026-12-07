@@ -354,3 +354,7 @@ html[data-theme="night"] .toast { border-color: var(--line-2); }
 .theme-sw { display: flex; height: 22px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line-2); }
 .theme-sw i { flex: 1; }
 #themeToggle { padding: 8px 12px; font-size: 16px; line-height: 1; }
+
+/* Ikon Lucide (sprite dalam index.html). Saiz ikut fon butang. svg yang ada width sendiri (skrin sekat peranti) tak disentuh. */
+svg:not([width]) { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -.14em; flex: none; }
+.chip:has(> svg:only-child) { padding-inline: 9px; }   /* chip ikon sahaja (tema, menu): sama lebar dengan simbol lama */

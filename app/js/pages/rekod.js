@@ -330,7 +330,7 @@ async function renderHistory(box) {
       <div class="search-box">${icon('search')}
         <input id="fSearch" type="search" maxlength="60" autocomplete="off" enterkeyhint="search"
           placeholder="${t('Search description, category, amount…')}" aria-label="${t('Search transactions')}">
-        <button type="button" class="search-clear" id="fSearchClear" aria-label="${t('Clear search')}" hidden>✕</button>
+        <button type="button" class="search-clear" id="fSearchClear" aria-label="${t('Clear search')}" hidden>${icon('x')}</button>
       </div>
       <div class="seg" role="radiogroup" aria-label="${t('Transaction type')}">
         <label class="seg-opt"><input type="radio" name="fType" value="" checked>${t('All')}</label>

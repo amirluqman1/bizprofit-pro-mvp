@@ -2,7 +2,7 @@
 // dan seret untuk susun menu & kategori. Semua sekatan dikuatkuasa di database (Fasa 12 + Fasa 22):
 // manager & staff tidak boleh ubah, pakej Free baca sahaja. UI ini hanya menyusun paparan.
 import { inject } from './inject.js';
-import { $, esc, toast } from '../../app/js/ui.js';
+import { $, esc, icon, toast } from '../../app/js/ui.js';
 import { sb, session } from '../../app/js/session.js';
 import { t } from '../../app/js/i18n.js';
 import { rm } from '../../app/js/format.js';
@@ -158,7 +158,7 @@ function paintLists() {
       <input class="ed-name" data-f="name" maxlength="40" value="${esc(x.name)}" placeholder="${esc(ph)}" autocomplete="off">
       <label class="ed-price"><span>${plus ? '+RM' : 'RM'}</span><input data-f="price" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(x.price)}" placeholder="0.00"></label>
       <button type="button" class="ed-avail ${x.available ? 'on' : ''}" data-f="avail">${x.available ? t('On') : t('Sold out')}</button>
-      <button type="button" class="ed-del" data-del aria-label="${esc(t('Remove'))}">✕</button></div>`).join('');
+      <button type="button" class="ed-del" data-del aria-label="${esc(t('Remove'))}">${icon('x')}</button></div>`).join('');
   $('meVariants').innerHTML = rows(vDraft, 'v', t('e.g. Egg'), false);
   $('meOwnAddons').innerHTML = rows(aDraft, 'a', t('e.g. Extra egg'), true);
   paintPriceHint();
@@ -229,7 +229,7 @@ function paintMenuMods(checked) {
   $('meMods').innerHTML = st.modGroups.length
     ? st.modGroups.map(g => `<div class="me-mod"><label class="check"><input type="checkbox" data-mg="${esc(g.id)}" ${on.has(g.id) ? 'checked' : ''}>
         <span><b>${esc(g.name)}</b> <small class="muted">${g.multi ? t('Pick any') : t('Pick one')}${g.required ? ' · ' + t('Required') : ''} · ${esc(g.options.map(o => o.name + (o.price > 0 ? ' +' + rm(o.price) : '')).join(', ') || '-')}</small></span></label>
-        <button type="button" class="btn link" data-editmg="${esc(g.id)}" aria-label="${esc(t('Edit group'))}">✎</button></div>`).join('')
+        <button type="button" class="btn link" data-editmg="${esc(g.id)}" aria-label="${esc(t('Edit group'))}">${icon('pencil')}</button></div>`).join('')
     : `<p class="muted small">${t('No modifier groups yet. Create one, e.g. "Side dish" with Fried egg, Boiled egg, Fried chicken.')}</p>`;
 }
 const checkedMods = () => [...document.querySelectorAll('#meMods [data-mg]:checked')].map(x => x.dataset.mg);

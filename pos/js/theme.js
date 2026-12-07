@@ -1,7 +1,7 @@
 // Rupa POS: 5 tema, disimpan pada peranti (localStorage), bukan dalam database.
 // Gaya sebenar ada dalam pos.css (blok html[data-theme="..."]). Fail ini hanya pilih tema + papar pemilih.
 // Skrip kecil di <head> pos/index.html membaca kunci yang sama supaya tiada kelipan; senarai id mesti sama di sana.
-import { $, esc, store } from '../../app/js/ui.js';
+import { $, esc, icon, store } from '../../app/js/ui.js';
 import { t } from '../../app/js/i18n.js';
 
 const KEY = 'bp.pos.theme';
@@ -33,7 +33,7 @@ function paint() {
   const cur = currentTheme();
   document.querySelectorAll('[data-theme-id]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeId === cur)));
   const tg = $('themeToggle');
-  if (tg) { tg.textContent = cur === DARK ? '☀' : '☾'; tg.setAttribute('aria-label', t('Switch light / dark')); tg.title = t('Switch light / dark'); }
+  if (tg) { tg.innerHTML = icon(cur === DARK ? 'sun' : 'moon'); tg.setAttribute('aria-label', t('Switch light / dark')); tg.title = t('Switch light / dark'); }
 }
 
 export function renderThemeList() {
