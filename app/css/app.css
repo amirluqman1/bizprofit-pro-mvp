@@ -1082,3 +1082,15 @@ a.btn { text-decoration: none; }
   /* 8 minggu: tunjuk label selang satu (dari kanan) supaya tak bertindih; label dipilih sentiasa nampak */
   .h-days.dense span:nth-last-child(even) { display: none; }
 }
+
+/* Report: fokus pada satu bar graf (7 Dis): semua bahagian ikut tempoh bar itu */
+.rep-focus { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 12px 10px 14px;
+  border: 1px solid rgba(47, 180, 135, .45); border-radius: var(--radius); background: var(--good-soft); font-size: 13.5px; }
+.rep-focus[hidden] { display: none; }
+.rep-focus { min-width: 0; }
+.rep-focus > span { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 170px; overflow-wrap: anywhere; }
+.rep-focus svg { width: 16px; height: 16px; color: var(--mint); flex: none; }
+.rep-focus .btn { padding: 8px 12px; font-size: 13px; min-height: 40px; white-space: normal; text-align: center; max-width: 100%; }
+.rep-loading { opacity: .45; transition: opacity .15s; pointer-events: none; }
+.bar-group { cursor: pointer; }
+#repOutlets, #repBrk, #repIns, #repSum { min-width: 0; }

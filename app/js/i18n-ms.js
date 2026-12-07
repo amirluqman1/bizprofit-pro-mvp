@@ -1327,4 +1327,7 @@ export const MS = {
   "vs {x} ({amt})": "berbanding {x} ({amt})",
   "No sales": "Tiada jualan",
   "Could not load the chart. Check your internet connection.": "Graf tak dapat dimuat. Semak sambungan internet.",
+  "Tap a bar to see that period in the whole report": "Tekan bar untuk lihat tempoh itu dalam seluruh laporan",
+  "Showing {x}": "Paparan {x}",
+  "Back to {x}": "Kembali ke {x}",
 };

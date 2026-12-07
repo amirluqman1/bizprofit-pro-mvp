@@ -289,3 +289,8 @@ Ujian D dalam `tests/pos-pay-late-receipt.test.js` (mutasi tanpa had masa = gaga
   (label pendek "· Sun" pada kad); hover tetikus pratonton sahaja. Setiap siri ambil satu tempoh tambahan di depan supaya titik pertama pun ada perbandingan.
   Weekly/Monthly ambil `daily_summary` berhalaman (1000 baris), cache ikut outlet + hari. Percuma: Monthly/Weekly hanya tempoh dari `freeHistoryStart()` (tiada sifar palsu).
   Minggu/bulan semasa = setakat hari ini. Ujian `tests/app-home-chart.test.js`.
+- **Report: tekan bar = seluruh laporan ikut bar (7 Dis, `laporan.js`, paparan sahaja)**: `show()` muat data graf sekali; `focusOn(i|null)` kira semula sorotan,
+  Profit summary, Outlet performance, Expenses by category, Sales by payment method dan teks Share untuk tempoh bar itu (ambil tx + tempoh banding + food cost
+  ikut tempoh, `focusVersion` buang jawapan lama bila tekan laju). Banding: seluruh tempoh = cara asal; bar bulan penuh = bulan sebelum; bar lain = sama panjang
+  tepat sebelum (bar berjalan: bilangan hari sama). Jalur "Showing … / Back to …"; tekan bar sama lagi = kembali. Harian: bar hari dipilih = seluruh tempoh.
+  Bar hari depan: hanya teks "No data yet". Ujian `tests/app-report-focus.test.js`.

@@ -292,33 +292,121 @@ export default {
 
     let shareText = '';
 
+    // Tempoh dipaparkan: seluruh tempoh, atau satu bar graf yang ditekan (fokus). Semua bahagian Report ikut fokus.
+    let ctx = null;          // { from, to, upTo, groups, rows, custom }
+    let focusVersion = 0;
+
     async function show() {
       const v = ++version;
       syncControls();
       const custom = state.period === 'julat';
       const { from, to, groups } = custom ? buildCustom(state.from, state.to) : buildPeriod(state.period, state.date);
       const upTo = to < today ? to : today;                 // tempoh berjalan: banding hari yang sama
-      // Custom: banding dengan tempoh sama panjang betul-betul sebelumnya.
-      const prevFrom = custom ? addDays(from, -daysBetween(from, to)) : shiftDate(state.period, from, -1);
-      const prevTo = custom ? addDays(from, -1) : shiftDate(state.period, upTo, -1);
       $('repBody').innerHTML = `<p class="loading-line">${t('Loading…')}</p>`;
       shareText = '';
+      ctx = null;
 
-      let rows, prevRows, tx, cats, fcRows;
+      let rows;
       try {
         const chartFrom = groups[0].from < from ? groups[0].from : from;
-        [rows, prevRows, tx, cats, fcRows] = await Promise.all([
-          fetchSummary(chartFrom, to), fetchSummary(prevFrom, prevTo), fetchTx(from, upTo), loadCategories(),
-          session.isAdminUp && pro
-            ? fetchAll(() => forOutlet(sb.from('daily_food_cost').select('transaction_date,outlet_id,ingredients').gte('transaction_date', from).lte('transaction_date', upTo).order('transaction_date')))
-            : Promise.resolve(null)
-        ]);
+        [rows] = await Promise.all([fetchSummary(chartFrom, to > groups.at(-1).to ? to : groups.at(-1).to), loadCategories()]);
       } catch {
         if (v !== version) return;
         $('repBody').innerHTML = `<section class="card placeholder"><h2>${t('Could not load report')}</h2><p>${t('Check your internet and try again.')}</p></section>`;
         return;
       }
       if (v !== version) return;   // pengguna dah tukar tempoh
+      ctx = { from, to, upTo, groups, rows, custom };
+
+      $('repBody').innerHTML = `
+        <div class="rep-focus" id="repFocus" hidden></div>
+        <section class="insights" id="repIns" aria-label="${t('Highlights')}"></section>
+        <div class="rep-grid">
+          <section class="panel" id="repSum"></section>
+          <section class="panel">
+            <div class="ph"><div><h2>${t('Money in &amp; out')}</h2><div class="sub">${t('Tap a bar to see that period in the whole report')}</div></div>
+              <span class="legend"><i class="in"></i>${t('In')} <i class="out"></i>${t('Out')}</span></div>
+            <div class="chart-wrap">
+              ${rows.length ? `${chartHTML(groups, rows, today)}
+              <p class="rep-detail" id="repDetail" role="status"></p>` : `<p class="loading-line">${t('No transactions for this period.')}</p>`}
+            </div>
+          </section>
+        </div>
+        <div id="repOutlets"></div>
+        <div class="rep-grid-2" id="repBrk"></div>`;
+
+      if (rows.length) {
+        const chart = $('repChart');
+        chart.onclick = e => {
+          const b = e.target.closest('.bar-group'); if (!b) return;
+          const g = groups[Number(b.dataset.i)];
+          if (g.from > today) { $('repDetail').textContent = b.dataset.text; return; }   // hari depan: tiada data
+          // Tekan bar yang sama sekali lagi = kembali ke seluruh tempoh (kecuali Harian: tempoh = satu bar).
+          const again = b.getAttribute('aria-pressed') === 'true';
+          if (again && !isWhole(g)) { focusOn(null); return; }
+          focusOn(isWhole(g) ? null : Number(b.dataset.i));
+        };
+      }
+      // Harian: bar hari dipilih ditanda (tempoh = hari itu). Lain-lain: seluruh tempoh, tiada bar ditanda.
+      focusOn(null, v);
+    }
+    const isWhole = g => ctx && g.from === ctx.from && g.to === ctx.to;
+
+    // Paparkan Report untuk fokus i (indeks bar) atau null (seluruh tempoh).
+    async function focusOn(i, v = version) {
+      if (!ctx) return;
+      const fv = ++focusVersion;
+      const { groups, rows } = ctx;
+      const g = i == null ? null : groups[i];
+      const from = g ? g.from : ctx.from, to = g ? g.to : ctx.to;
+      const upTo = to < today ? to : today;
+      // Perbandingan: seluruh tempoh = tempoh sebelum (cara asal). Bar: bulan penuh = bulan sebelum; lain = sama panjang tepat sebelum.
+      const fullMonth = from.slice(-2) === '01' && to === endOfMonth(from);
+      let prevFrom, prevTo, prevName;
+      const n = daysBetween(from, upTo);
+      if (!g && !ctx.custom) {
+        prevFrom = shiftDate(state.period, from, -1); prevTo = shiftDate(state.period, upTo, -1);
+        prevName = t(state.period === 'harian' ? 'previous day' : state.period === 'mingguan' ? 'previous week' : state.period === 'bulanan' ? 'previous month' : 'previous year');
+      } else if (g && fullMonth) {
+        prevFrom = shiftDate('bulanan', from, -1); prevTo = shiftDate('bulanan', upTo, -1); prevName = t('previous month');
+      } else {
+        const len = g ? daysBetween(from, to) : daysBetween(from, to);
+        prevFrom = addDays(from, -len); prevTo = addDays(from, -1);
+        if (g) prevTo = addDays(prevFrom, n - 1);   // bar berjalan (minggu/bulan ini): banding bilangan hari yang sama
+        prevName = len === 1 ? t('previous day') : t('previous {n} days', { n: len });
+      }
+
+      // Tanda bar + baris butiran + jalur fokus
+      const chart = $('repChart');
+      if (chart) {
+        const pressed = g ? i : groups.findIndex(isWhole);
+        chart.querySelectorAll('.bar-group').forEach((b, k) => b.setAttribute('aria-pressed', String(k === pressed)));
+        $('repDetail').textContent = pressed >= 0 ? chart.children[pressed].dataset.text : '';
+      }
+      const focusBox = $('repFocus');
+      const wholeLabel = ctx.custom ? (ctx.from === ctx.to ? periodLabel('harian', ctx.from) : dateRange(ctx.from, ctx.to)) : periodLabel(state.period, state.date);
+      focusBox.hidden = !g;
+      focusBox.innerHTML = g ? `<span>${icon('chart')}${t('Showing {x}', { x: `<b>${esc(from === to ? `${dayName(from)}, ${dateShort(from)}` : dateRange(from, to))}</b>` })}</span>
+        <button type="button" class="btn ghost" id="repWhole">${t('Back to {x}', { x: esc(wholeLabel) })}</button>` : '';
+      if (g) $('repWhole').onclick = () => focusOn(null);
+      ['repIns', 'repSum', 'repOutlets', 'repBrk'].forEach(id => $(id).classList.add('rep-loading'));
+
+      let prevRows, tx, cats, fcRows;
+      try {
+        [prevRows, tx, cats, fcRows] = await Promise.all([
+          fetchSummary(prevFrom, prevTo), fetchTx(from, upTo), loadCategories(),
+          session.isAdminUp && pro
+            ? fetchAll(() => forOutlet(sb.from('daily_food_cost').select('transaction_date,outlet_id,ingredients').gte('transaction_date', from).lte('transaction_date', upTo).order('transaction_date')))
+            : Promise.resolve(null)
+        ]);
+      } catch {
+        if (fv !== focusVersion || v !== version) return;
+        ['repIns', 'repSum', 'repOutlets', 'repBrk'].forEach(id => $(id)?.classList.remove('rep-loading'));
+        toast(t('Could not load report'), 'error');
+        return;
+      }
+      if (fv !== focusVersion || v !== version || !$('repIns')) return;   // pengguna dah tekan bar lain / tukar tempoh
+      ['repIns', 'repSum', 'repOutlets', 'repBrk'].forEach(id => $(id).classList.remove('rep-loading'));
 
       const inRange = rows.filter(r => r.transaction_date >= from && r.transaction_date <= to);
       const tt = totals(inRange), p = totals(prevRows);
@@ -340,9 +428,6 @@ export default {
       const bestOutlet = best && session.outletId === ALL_OUTLETS && best[1].outlets.size > 1
         ? [...best[1].outlets].sort((a, b) => b[1] - a[1])[0][0] : null;
       const profitChg = pctChange(tt.profit, p.profit);
-      const prevName = custom ? t(days === 1 ? 'previous {n} day' : 'previous {n} days', { n: days })
-        : t(state.period === 'harian' ? 'previous day' : state.period === 'mingguan' ? 'previous week'
-        : state.period === 'bulanan' ? 'previous month' : 'previous year');
       const prevSpan = prevFrom === prevTo ? `${dayName(prevFrom)}, ${dateShort(prevFrom)}` : dateRange(prevFrom, prevTo);
       const bestOutletAll = [...perOutletProfit(inRange)].sort((a, b) => b[1] - a[1])[0];
 
@@ -365,10 +450,9 @@ export default {
       const payItems = groupSum(saleRows, r => r.payment_method || t('Not set'));
       const expTotal = expItems.reduce((s, [, x]) => s + x, 0);
       const payTotal = payItems.reduce((s, [, x]) => s + x, 0);
-
       const scope = outletName();
-      $('repBody').innerHTML = `
-        <section class="insights" aria-label="${t('Highlights')}">
+
+      $('repIns').innerHTML = `
           <div class="ins"><span class="lbl">${t('vs {x}', { x: esc(prevName) })}</span>
             ${profitChg == null ? `<span class="v">—</span><span class="s">${t('No data to compare')}</span>`
               : `<span class="v ${profitChg >= 0 ? 'up' : 'down'}">${profitChg >= 0 ? '▲' : '▼'} ${Math.abs(profitChg).toFixed(1)}% ${t('profit')}</span><span class="s">${rmSen(tt.profit)} ${t('vs')} ${rmSen(p.profit)} (${esc(prevSpan)})</span>`}</div>
@@ -380,11 +464,9 @@ export default {
             : `<div class="ins"><span class="lbl">${t('Average daily profit')}</span><span class="v num">${rmSen(Math.round(tt.profit / days))}</span><span class="s">${t(to > today ? 'Over {n} days so far' : 'Over {n} days', { n: days })}</span></div>
           <div class="ins"><span class="lbl">${t('Best day')}</span>${best && best[1].profit > 0
             ? `<span class="v">${esc(dayName(best[0]))}, ${esc(dateShort(best[0]))}</span><span class="s">${t('Profit')} ${rmSen(best[1].profit)}${bestOutlet ? ' · ' + t('{o} led sales', { o: esc(outletName(bestOutlet)) }) : ''}</span>`
-            : `<span class="v">—</span><span class="s">${t('No profitable day yet')}</span>`}</div>`}
-        </section>
+            : `<span class="v">—</span><span class="s">${t('No profitable day yet')}</span>`}</div>`}`;
 
-        <div class="rep-grid">
-          <section class="panel">
+      $('repSum').innerHTML = `
             <div class="ph"><h2>${t('Profit summary')}</h2><span class="sub">${esc(dateRange(from, to))}</span></div>
             <div class="stmt">
               <div class="kv"><span>${t('Sales')}</span><b>${rmSen(tt.sales)}${chip(pctChange(tt.sales, p.sales))}</b></div>
@@ -393,20 +475,9 @@ export default {
               <div class="kv total"><span>${t('Profit')}</span><b class="${tt.profit < 0 ? 'neg' : ''}">${rmSen(tt.profit)}</b></div>
               <div class="stmt-meta"><span>${t('{n} transactions', { n: tt.count })}</span>${margin != null ? `<span>${t('Margin')} ${margin.toFixed(1)}%</span>` : ''}${fcPct != null ? `<span>${t('Food cost')} ${fcPct.toFixed(1)}%${fcPct > FC_GOOD ? ' ' + icon('alert', 'ic-sm') : ''}</span>` : ''}</div>
             </div>
-            <p class="note-line">${icon('lock')}${t('Owner money, loans, tax and asset purchases are not counted in profit.')}</p>
-          </section>
+            <p class="note-line">${icon('lock')}${t('Owner money, loans, tax and asset purchases are not counted in profit.')}</p>`;
 
-          <section class="panel">
-            <div class="ph"><div><h2>${t('Money in &amp; out')}</h2><div class="sub">${t('Tap a bar for details')}</div></div>
-              <span class="legend"><i class="in"></i>${t('In')} <i class="out"></i>${t('Out')}</span></div>
-            <div class="chart-wrap">
-              ${rows.length ? `${chartHTML(groups, rows, today)}
-              <p class="rep-detail" id="repDetail" role="status"></p>` : `<p class="loading-line">${t('No transactions for this period.')}</p>`}
-            </div>
-          </section>
-        </div>
-
-        ${showOutlets ? `<section class="panel">
+      $('repOutlets').innerHTML = showOutlets ? `<section class="panel">
           <div class="ph"><h2>${t('Outlet performance')}</h2><span class="sub">${t('Best margin tagged')}</span></div>
           <div class="tbl-wrap"><table class="tbl">
             <thead><tr><th>${t('Outlet')}</th><th>${t('Sales')}</th><th>${t('Expenses')}</th><th>${t('Profit')}</th><th>${t('Margin')}</th></tr></thead>
@@ -418,9 +489,9 @@ export default {
             }).join('')}</tbody>
             <tfoot><tr><td>${t('Total')}</td><td>${esc(rmSen(tt.sales).replace('RM ', ''))}</td><td>${esc(rmSen(tt.out).replace('RM ', ''))}</td><td class="${tt.profit < 0 ? 'n' : 'p'}">${esc(rmSen(tt.profit).replace('RM ', ''))}</td><td>${margin == null ? '—' : margin.toFixed(1) + '%'}</td></tr></tfoot>
           </table></div>
-        </section>` : ''}
+        </section>` : '';
 
-        <div class="rep-grid-2">
+      $('repBrk').innerHTML = `
           <section class="panel">
             <div class="ph"><h2>${t('Expenses by category')}</h2><span class="sub">${rmSen(expTotal)}</span></div>
             ${breakdownHTML(expItems, expTotal, t('No expenses for this period.'))}
@@ -428,38 +499,17 @@ export default {
           <section class="panel">
             <div class="ph"><h2>${t('Sales by payment method')}</h2><span class="sub">${rmSen(payTotal)}</span></div>
             ${breakdownHTML(payItems, payTotal, t('No sales for this period.'))}
-          </section>
-        </div>`;
+          </section>`;
 
+      const periodName = g ? (from === to ? t('Daily') : fullMonth ? t('Monthly') : t('Custom')) : t(PERIODS[state.period]);
       shareText = shiftSalesText(saleRows, from, upTo) || [
-        `${session.business?.name || 'OutletCFO'} · ${t('{p} report', { p: t(PERIODS[state.period]) })}`,
+        `${session.business?.name || 'OutletCFO'} · ${t('{p} report', { p: periodName })}`,
         `${dateRange(from, to)} (${scope})`,
         `${t('Sales')}: ${rmSen(tt.sales)}`,
         `${t('Expenses')}: ${rmSen(tt.out)}`,
         `${t('Profit')}: ${rmSen(tt.profit)}${profitChg == null ? '' : ` (${profitChg >= 0 ? '▲' : '▼'} ${Math.abs(profitChg).toFixed(1)}% ${t('vs')} ${prevName})`}`,
         `${margin != null ? `${t('Margin')}: ${margin.toFixed(1)}% · ` : ''}${t('{n} transactions', { n: tt.count })}`
       ].join('\n');
-
-      if (!rows.length) return;
-      const chart = $('repChart');
-      const pick = btn => {
-        chart.querySelectorAll('.bar-group').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
-        $('repDetail').textContent = btn.dataset.text;
-      };
-      chart.onclick = e => { const b = e.target.closest('.bar-group'); if (b) pick(b); };
-      // Bar mula: tarikh dipilih; Tahunan: bulan ini (tahun semasa) atau bulan terakhir yang ada data.
-      let focus;
-      if (state.period === 'tahunan') {
-        const hasData = g => rows.some(r => r.transaction_date >= g.from && r.transaction_date <= g.to);
-        focus = from.slice(0, 4) === today.slice(0, 4) ? Number(today.slice(5, 7)) - 1
-          : groups.reduce((last, g, i) => (hasData(g) ? i : last), groups.length - 1);
-      } else if (custom) {
-        focus = groups.length - 1;
-      } else {
-        focus = groups.findIndex(g => state.date >= g.from && state.date <= g.to);
-        if (focus < 0) focus = groups.length - 1;
-      }
-      pick(chart.children[focus]);
     }
 
     // Panel kalendar
