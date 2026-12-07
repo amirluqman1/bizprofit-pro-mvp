@@ -310,3 +310,5 @@ Ujian D dalam `tests/pos-pay-late-receipt.test.js` (mutasi tanpa had masa = gaga
   - **Kaedah bayaran "Cash" DIKUNCI (keputusan pengguna 7 Dis)**: Tutup sesi + POS kenal cash ikut nama (`/tunai|cash/i`). Sekarang `payment_methods` hanya ada polisi
     SELECT (tiada insert/update/delete untuk authenticated) dan tiada UI; `setup_business` cipta Cash, DuitNow QR, Card, E-wallet, Bank Transfer, Other (4 syarikat
     disemak 7 Dis, semua ada "Cash"). Kalau satu hari ada ciri urus kaedah bayaran: "Cash" TIDAK boleh ditukar nama / dipadam (sekat di DB juga, bukan UI sahaja).
+  - **Lalai selepas tengah malam (8 Dis)**: 00:00–04:59 KL borang pilih sesi Malam + tarikh semalam (pengguna tutup sesi malam 7/12 pada 00:16 dan lalai lama = Siang + 8/12).
+    16:00 ke atas = Malam; selain itu Siang. Ujian kes I (jam tetap `page.clock`).

@@ -20,13 +20,14 @@ function baseTx() {
   ].map(r => ({ ...r, transaction_date: D, outlet_id: 'o1', created_at: D + 'T01:00:00Z' }));
 }
 
-async function open(browser, { role = 'owner', lang = 'en', hash = '#/rekod', db, plan = 'business' } = {}) {
+async function open(browser, { role = 'owner', lang = 'en', hash = '#/rekod', db, plan = 'business', clockAt = `${D}T12:00:00+08:00` } = {}) {
   const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 375, height: 800 } });
   await ctx.addInitScript(([ref, s, lng]) => {
     localStorage.setItem(`sb-${ref}-auth-token`, JSON.stringify(s)); localStorage.setItem('bp.lang', lng);
     window.__shared = null; navigator.share = async d => { window.__shared = d.text; };
   }, [REF, SESSION, lang]);
   const page = await ctx.newPage(); const errors = [], posts = [];
+  await page.clock.setFixedTime(new Date(clockAt));   // jam tetap (waktu KL) supaya sesi/tarikh lalai boleh dijangka
   page.on('pageerror', e => errors.push(e.message));
   page.on('dialog', d => { page.__dialogs = (page.__dialogs || 0) + 1; d.accept(); });
   await page.route('**/cdn.jsdelivr.net/**', r => r.fulfill({ path: SB, contentType: 'application/javascript' }));
@@ -225,6 +226,17 @@ const check = async (name, fn) => { try { await fn(); console.log('OK  ' + name)
     await r.page.waitForFunction(() => window.__shared, null, { timeout: 5000 });
     assert.match(await r.page.evaluate(() => window.__shared), /SALE MALAM RM884\.30\n• QR RM844\.30\n• CASH RM-30\n• AIS RM70\n/);
     await r.ctx.close();
+  });
+
+  await check('I: selepas tengah malam (00:30 KL): lalai sesi Malam + tarikh semalam; 13:00 = Siang + hari ini; 17:00 = Malam', async () => {
+    const prev = new Date(new Date(D + 'T00:00:00Z').getTime() - 864e5).toISOString().slice(0, 10);
+    for (const [at, sess, date] of [['00:30', 'MALAM', prev], ['13:00', 'SIANG', D], ['17:00', 'MALAM', D]]) {
+      const { ctx, page } = await open(browser, { db: baseTx(), clockAt: `${D}T${at}:00+08:00` });
+      await ready(page);
+      assert.equal(await page.$eval('input[name="csSess"]:checked', e => e.value), sess, at);
+      assert.equal(await page.inputValue('#csDate'), date, at);
+      await ctx.close();
+    }
   });
 
   await check('H: Key In di ?t=keyin; butang Home "Key in transaction" ke Key In', async () => {

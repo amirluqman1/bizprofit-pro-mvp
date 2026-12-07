@@ -12,7 +12,7 @@
 // Laporan guna rujukan ini untuk tulis semula ringkasan WhatsApp: CASH bersih + baris belanja (cth. AIS).
 import { $, esc, icon, toast } from './ui.js';
 import { sb, session, outletName } from './session.js';
-import { rm, todayKL, dateShort } from './format.js';
+import { rm, todayKL, dateShort, addDays } from './format.js';
 import { isPro, freeHistoryStart, proTag } from './plan.js';
 import { bindPicker, pickerButtons, uploadReceipt, discardReceipt } from './receipt.js';
 import { t } from './i18n.js';
@@ -48,6 +48,10 @@ function bankAmount(el, onChange) {
 const rmSen = c => rm(c / 100);
 // Jam semasa waktu Malaysia (petang ke atas: pilih sesi Malam secara lalai).
 const hourKL = () => Number(new Date().toLocaleString('en-GB', { timeZone: 'Asia/Kuala_Lumpur', hour: '2-digit', hour12: false })) % 24;
+// Selepas tengah malam (sebelum 5 pagi) kedai biasanya masih tutup sesi MALAM semalam: lalai = Malam + tarikh semalam.
+const lateNight = () => hourKL() < 5;
+const defaultSession = () => (lateNight() || hourKL() >= 16 ? 1 : 0);
+const defaultDate = () => (lateNight() ? addDays(todayKL(), -1) : todayKL());
 
 async function salesCategories() {
   let { data, error } = await sb.from('categories').select('name,type,is_sales,active').eq('type', 'In').order('key');
@@ -78,7 +82,7 @@ export async function renderCloseSession(box, { payments, categories = [], defau
     <p class="note-line">${icon('receipt')}${t('Fill in like your sales report. Cash is what is left in the drawer after drawer spending, so it can be negative.')}</p>
     ${top}
     <div class="seg" role="radiogroup" aria-label="${t('Session')}">
-      ${SESSIONS.map((s, i) => `<label class="seg-opt"><input type="radio" name="csSess" value="${s.k}" ${i === (hourKL() >= 16 ? 1 : 0) ? 'checked' : ''}>${t(s.label)}</label>`).join('')}
+      ${SESSIONS.map((s, i) => `<label class="seg-opt"><input type="radio" name="csSess" value="${s.k}" ${i === defaultSession() ? 'checked' : ''}>${t(s.label)}</label>`).join('')}
     </div>
     ${cats.length > 1 ? `<label class="field">${t('Sales category')}<select id="csCat">${cats.map(c => `<option>${esc(c)}</option>`).join('')}</select></label>` : ''}
     <fieldset class="field plain"><legend>${t('Sales by payment method')}</legend>
@@ -110,7 +114,7 @@ export async function renderCloseSession(box, { payments, categories = [], defau
   let existing = [];       // sesi yang sudah disimpan untuk tarikh & outlet ini
   const fresh = new Map(); // belanja baharu dalam borang: n → { picker }
   let freshN = 0;
-  $('csDate').value = todayKL();
+  $('csDate').value = defaultDate();
   if (!isPro()) $('csDate').min = freeHistoryStart();
 
   function values() {
