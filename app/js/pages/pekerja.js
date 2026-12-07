@@ -9,7 +9,7 @@ import { t, locale, getLang } from '../i18n.js';
 
 const STATUS = { hadir: 'Present', separuh: 'Half day', cuti: 'Leave', tidak_hadir: 'Absent' };
 const DAY_VALUE = { hadir: 1, separuh: 0.5, cuti: 0, tidak_hadir: 0 };
-const state = { tab: 'kehadiran', date: null, from: null, to: null, preset: 'bulan_ini' };
+const state = { tab: 'kehadiran', date: null, from: null, to: null, preset: 'bulan_ini', payTab: null };   // payTab: jenis gaji dipapar di Payroll
 let employees = [];
 let payMethods = null;
 
@@ -91,6 +91,7 @@ function presetRange(preset) {
   const td = todayKL();
   if (preset === 'bulan_lepas') { const s = addDays(td.slice(0, 7) + '-01', -1).slice(0, 7) + '-01'; return [s, endOfMonth(s)]; }
   if (preset === 'minggu_ini') { const s = weekStartOf(td, weekStartDay()); return [s, addDays(s, 6)]; }
+  if (preset === 'minggu_lepas') { const s = addDays(weekStartOf(td, weekStartDay()), -7); return [s, addDays(s, 6)]; }
   const s = td.slice(0, 7) + '-01'; return [s, endOfMonth(s)];
 }
 
@@ -661,18 +662,37 @@ async function sharePdf() {
   catch (e) { if (e?.name !== 'AbortError') toast(t('Share failed. Try Download.'), 'error'); }
 }
 
+// Tab Payroll ikut jenis gaji (permintaan pelanggan 7 Dis): hanya muncul bila syarikat ada lebih dari satu jenis.
+// PAPARAN SAHAJA: kiraan gaji, slip dibayar (terkunci) dan sekatan bayar dua kali tidak berubah.
+const PAY_TABS = [['bulanan', 'Monthly'], ['mingguan', 'Weekly'], ['harian', 'Daily']];
+const PRESETS = {
+  bulanan: [['bulan_ini', 'This month'], ['bulan_lepas', 'Last month'], ['minggu_ini', 'This week']],
+  mingguan: [['minggu_ini', 'This week'], ['minggu_lepas', 'Last week'], ['bulan_ini', 'This month'], ['bulan_lepas', 'Last month']],
+  harian: [['bulan_ini', 'This month'], ['bulan_lepas', 'Last month'], ['minggu_ini', 'This week'], ['minggu_lepas', 'Last week']]
+};
+// Pratetap yang sepadan dengan tarikh (supaya butang menyala bila tarikh dipilih dari kad ringkasan).
+const presetOf = (from, to) => ['minggu_ini', 'minggu_lepas', 'bulan_ini', 'bulan_lepas'].find(k => { const [f, x] = presetRange(k); return f === from && x === to; }) || 'tersuai';
+
 let payrollVersion = 0;   // hanya pemuatan terkini dipaparkan (elak paparan berganda)
 
 async function renderPayroll() {
   const v = ++payrollVersion;
   const canPay = session.isAdminUp;   // bayar gaji & advance: owner/admin sahaja (dikunci di database, Fasa 20)
   const box = $('pkBody');
+  // Jenis gaji yang wujud (semua pekerja, termasuk tak aktif: slip lama mereka mesti masih boleh dilihat).
+  const types = PAY_TABS.map(x => x[0]).filter(k => employees.some(e => e.pay_type === k));
+  if (!types.includes(state.payTab)) state.payTab = types[0] || 'bulanan';
+  const showTabs = types.length > 1;
+  const emps = showTabs ? employees.filter(e => e.pay_type === state.payTab) : employees;
+  const presets = PRESETS[showTabs ? state.payTab : (types.length === 1 ? types[0] : 'bulanan')];
   if (!isPro()) { box.innerHTML = lockCard('Payroll', 'Calculate daily, weekly or monthly pay with OT, allowances, deductions and advances, then share a PDF payslip.'); return; }
   box.innerHTML = `
+    ${showTabs ? `<div class="seg pay-tabs" role="tablist" aria-label="${t('Pay type')}">${PAY_TABS.filter(([k]) => types.includes(k)).map(([k, v]) =>
+      `<button type="button" role="tab" class="seg-opt ${state.payTab === k ? 'on' : ''}" aria-selected="${state.payTab === k}" data-paytab="${k}">${t(v)} <small>${employees.filter(e => e.pay_type === k && e.active).length}</small></button>`).join('')}</div>` : ''}
     <section class="card stack">
       <div class="seg" role="group" aria-label="${t('Pay period')}">
-        ${[['bulan_ini', t('This month')], ['bulan_lepas', t('Last month')], ['minggu_ini', t('This week')]].map(([k, v]) =>
-          `<button type="button" class="seg-opt ${state.preset === k ? 'on' : ''}" data-preset="${k}">${v}</button>`).join('')}
+        ${presets.map(([k, v]) =>
+          `<button type="button" class="seg-opt ${state.preset === k ? 'on' : ''}" data-preset="${k}">${t(v)}</button>`).join('')}
       </div>
       <div class="two">
         <label class="field">${t('From')}<input id="pyFrom" type="date" value="${state.from}"></label>
@@ -691,6 +711,13 @@ async function renderPayroll() {
     <p class="note-line small">${icon('lock')}${t('Daily wage = days present × rate (half day = 0.5). Monthly salary is paid in full for a full month; shorter periods are pro-rated by calendar days. Weekly and monthly absences follow each staff member\'s setting in the Staff tab. Paid payslips are locked.')}</p>`;
 
   if (canPay) $('pyAdvanceBtn').onclick = () => openAdvance(null);
+  box.querySelectorAll('[data-paytab]').forEach(b => b.onclick = () => {
+    state.payTab = b.dataset.paytab;
+    // Weekly: mula dengan minggu ini; Monthly: bulan ini (cara asal). Daily: kekalkan tempoh.
+    const def = { mingguan: 'minggu_ini', bulanan: 'bulan_ini' }[state.payTab];
+    if (def) { state.preset = def; [state.from, state.to] = presetRange(def); }
+    renderPayroll();
+  });
   box.querySelectorAll('[data-preset]').forEach(b => b.onclick = () => {
     state.preset = b.dataset.preset; [state.from, state.to] = presetRange(state.preset); renderPayroll();
   });
@@ -701,7 +728,7 @@ async function renderPayroll() {
   };
   $('pyFrom').onchange = onDates; $('pyTo').onchange = onDates;
 
-  const ids = employees.map(e => e.id);
+  const ids = emps.map(e => e.id);
   if (!ids.length) { $('pyList').innerHTML = emptyStaff(); $('pyTotal').innerHTML = ''; return; }
   const [att, pr, adv, paidAdv] = await Promise.all([
     sb.from('attendance').select('employee_id,work_date,status,ot_hours').gte('work_date', state.from).lte('work_date', state.to).in('employee_id', ids),
@@ -725,7 +752,7 @@ async function renderPayroll() {
 
   const allDays = [];
   for (let d = state.from; d <= state.to; d = addDays(d, 1)) allDays.push(d);
-  const paidRow = (e, slip) => ({ e, slip, paid: true, note: slip.note || '', from: slip.period_start, to: slip.period_end,
+  const paidRow = (e, slip) => ({ e, slip, paid: slip.status === 'dibayar', note: slip.note || '', from: slip.period_start, to: slip.period_end,
     days: Number(slip.days_worked), ot: Number(slip.ot_hours), absent: 0,
     base: cents(slip.base_amount), otAmt: cents(slip.ot_amount), allow: cents(slip.allowance), ded: cents(slip.deduction),
     absDays: Number(slip.absent_days || 0), absDed: cents(slip.absent_deduction), absFull: cents(slip.absent_deduction),
@@ -734,7 +761,28 @@ async function renderPayroll() {
 
   // Kira dalam sen supaya tiada ralat pecahan.
   const rows = [];
-  employees.forEach(e => {
+  // Staff mingguan dalam paparan SEBULAN (satu kitaran bulan): SATU kad ringkasan, bukan beberapa kad bertindih.
+  // Bayaran dibuat dari paparan minggu (butang minggu dalam kad). Ringkasan hanya membaca slip sedia ada.
+  const monthView = isMonthCycle(state.from, state.to);
+  const summaries = [];
+  const today = todayKL();
+  emps.forEach(e => {
+    if (monthView && e.pay_type === 'mingguan') {
+      const slips = (pr.data || []).filter(p => p.employee_id === e.id);
+      // Hari yang belum masuk mana-mana slip (dibayar atau draf), sehingga hari ini sahaja (hari depan belum bekerja).
+      const free = allDays.filter(d => d <= today && !slips.some(sl => d >= sl.period_start && d <= sl.period_end));
+      if (!e.active && !slips.length) return;
+      if (!slips.length && !free.length) return;
+      const mine = (att.data || []).filter(a => a.employee_id === e.id && free.includes(a.work_date));
+      const ot100 = mine.reduce((acc, a) => acc + Math.round(Number(a.ot_hours) * 100), 0);
+      const absHalves = absentRuleOf(e) === 'penuh' ? 0 : mine.reduce((acc, a) => acc + (ABSENT_VALUE[a.status] || 0) * 2, 0);
+      const base = rdiv(BigInt(rdiv(free.length * 100, 7)) * BigInt(cents(e.rate)), 100), otAmt = rdiv(BigInt(ot100) * BigInt(cents(e.ot_rate)), 100);
+      const est = Math.max(0, base + otAmt - Math.min(absentFull(e, absHalves), base + otAmt));   // anggaran sahaja (tanpa advance)
+      // Minggu yang ada hari belum dibayar: butang untuk buka minggu itu dan bayar di sana.
+      const weeks = [...new Set(free.map(d => weekStartOf(d, weekStartDay())))];
+      summaries.push({ e, list: slips.map(sl => paidRow(e, sl)), free, est, weeks });
+      return;
+    }
     const others = paidOther.get(e.id) || [];
     const exact = exactOf.get(e.id);
     if (!e.active && !exact && !others.length) return;
@@ -767,16 +815,19 @@ async function renderPayroll() {
       days, ot, absent, absDays, absFull, absDed: 0, weeks, base, otAmt, allow, ded, bal, rate: Number(e.rate), otRate: Number(e.ot_rate), payType: e.pay_type }));
   });
 
-  const total = rows.reduce((acc, r) => acc + r.net, 0);
-  const paid = rows.filter(r => r.paid).reduce((acc, r) => acc + r.net, 0);
+  const sumRows = summaries.flatMap(x => x.list);
+  const total = rows.reduce((acc, r) => acc + r.net, 0) + sumRows.reduce((acc, r) => acc + r.net, 0) + summaries.reduce((acc, x) => acc + x.est, 0);
+  const paid = [...rows, ...sumRows].filter(r => r.paid).reduce((acc, r) => acc + r.net, 0);
   $('pyTotal').innerHTML = `<span>${t('Total payroll {d}', { d: esc(dateRange(state.from, state.to)) })}</span><b>${rm(fromCents(total))}</b>`;
   const overlap = rows.filter(r => r.from !== state.from || r.to !== state.to).length;
   $('pyPaid').textContent = `${t('Paid')} ${rm(fromCents(paid))} · ${t('Unpaid')} ${rm(fromCents(total - paid))}`
     + (overlap ? ' · ' + t(overlap === 1 ? 'includes {n} payslip from other pay periods that overlap these dates'
       : 'includes {n} payslips from other pay periods that overlap these dates', { n: overlap }) : '');
-  if (!rows.length) { $('pyList').innerHTML = emptyStaff(); return; }
-  $('pyPdfBtns').hidden = false;
-  $('pyPdfAll').onclick = () => makePdf(rows, `Payslips_All_${state.from}_${state.to}.pdf`, t('{n} payslips', { n: rows.length }));
+  if (!rows.length && !summaries.length) { $('pyList').innerHTML = emptyStaff(); return; }
+  // PDF semua / 1 slip setiap staff: kad biasa + slip dalam kad ringkasan mingguan.
+  const pdfRows = [...sumRows, ...rows];
+  $('pyPdfBtns').hidden = !pdfRows.length;
+  $('pyPdfAll').onclick = () => makePdf(pdfRows, `Payslips_All_${state.from}_${state.to}.pdf`, t('{n} payslips', { n: pdfRows.length }));
   // Kumpulan slip ikut pekerja (baris pekerja sama sentiasa bersebelahan).
   const groups = [];
   rows.forEach((r, i) => {
@@ -784,10 +835,35 @@ async function renderPayroll() {
     if (g && g.e.id === r.e.id) g.idx.push(i); else groups.push({ e: r.e, idx: [i] });
   });
   const listOf = g => g.idx.map(i => rows[i]);
-  $('pyPdfCombo').onclick = () => makePdf(groups.map(listOf), `Payslips_Combined_${state.from}_${state.to}.pdf`,
-    t(groups.length === 1 ? '{n} combined payslip' : '{n} combined payslips', { n: groups.length }), comboData);
+  const pdfGroups = [...summaries.filter(x => x.list.length).map(x => x.list), ...groups.map(listOf)];
+  $('pyPdfCombo').onclick = () => makePdf(pdfGroups, `Payslips_Combined_${state.from}_${state.to}.pdf`,
+    t(pdfGroups.length === 1 ? '{n} combined payslip' : '{n} combined payslips', { n: pdfGroups.length }), comboData);
 
-  $('pyList').innerHTML = rows.map((r, i) => {
+  const monthName = Number(state.from.slice(-2)) === 1
+    ? new Date(state.from + 'T00:00:00').toLocaleDateString(locale(), { month: 'long' }) : dateRange(state.from, state.to);
+  const summaryHTML = summaries.map((x, k) => {
+    const nPaid = x.list.filter(r => r.paid).length, nDraft = x.list.length - nPaid;
+    const amount = x.list.reduce((acc, r) => acc + r.net, 0) + x.est;
+    const parts = [...(x.list.length ? [t(x.list.length === 1 ? '{n} weekly payslip' : '{n} weekly payslips', { n: x.list.length }), t('{n} paid', { n: nPaid })] : []),
+      ...(nDraft ? [t(nDraft === 1 ? '{n} draft' : '{n} drafts', { n: nDraft })] : []),
+      ...(x.free.length ? [t(x.free.length === 1 ? '{n} day not paid yet' : '{n} days not paid yet', { n: x.free.length })] : [])];
+    return `<section class="card slip wk-sum" data-sum="${k}">
+      <div class="emp-head"><div><b>${esc(x.e.name)}</b><span class="sub">${esc(outletName(x.e.outlet_id))} · ${t('Weekly')} ${rm(x.e.rate)}${t('/week')}</span></div>
+        <b class="wk-amt">${rm(fromCents(amount))}</b></div>
+      <p class="wk-line"><b>${esc(monthName)}:</b> ${esc(parts.join(' · '))}</p>
+      <div class="kv-list">
+        ${x.list.map(r => `<div class="kv"><span>${esc(dateRange(r.from, r.to))} ${r.paid ? `<span class="pill ok">${t('Paid')}</span>` : `<span class="pill rendah">${t('Draft')}</span>`}</span><b>${rm(fromCents(r.net))}</b></div>`).join('')}
+        ${x.free.length ? `<div class="kv"><span>${t(x.free.length === 1 ? '{n} day not in a payslip yet (estimate)' : '{n} days not in a payslip yet (estimate)', { n: x.free.length })}</span><b>≈ ${rm(fromCents(x.est))}</b></div>` : ''}
+      </div>
+      ${x.weeks.length ? `<p class="note-line small">${icon('lock')}${t('Pay weekly staff from the week view. Open a week:')}</p>
+        <div class="wk-weeks">${x.weeks.map(w => `<button class="btn ghost" type="button" data-week="${w}">${esc(dateRange(w, addDays(w, 6)))}</button>`).join('')}</div>` : ''}
+      ${x.list.length ? `<div class="dialog-actions">
+        <button class="btn ghost" type="button" data-sum-pdf>${icon('download')}${t('1 combined slip')}</button>
+        <button class="btn ghost" type="button" data-sum-copy>${t('Copy')}</button></div>` : ''}
+    </section>`;
+  }).join('');
+
+  $('pyList').innerHTML = summaryHTML + rows.map((r, i) => {
     const st = r.paid ? `<span class="pill ok">${t('Paid')}</span>` : r.slip ? `<span class="pill rendah">${t('Draft')}</span>` : `<span class="pill">${t('Not saved')}</span>`;
     const absentNote = r.absent && !r.absFull ? ` (${t('{n} days absent', { n: r.absent })})` : '';
     const absLine = r.absFull
@@ -867,7 +943,27 @@ async function renderPayroll() {
     return res.data.id;
   }
 
+  const copyCombo = async list => {
+    const d = comboData(list);
+    const lines = [`${t('PAYSLIP (COMBINED)')} — ${d.business}${d.regNo ? ` (${d.regNo})` : ''}`, ...d.info.map(([k, v]) => `${t(k)}: ${v}`),
+      ...d.items.map(([k, v]) => `${k}: ${v}`), `${t('TOTAL')}: ${d.total}`, `${t('Status:')} ${d.status}`];
+    try { await navigator.clipboard.writeText(lines.join('\n')); toast(t('Combined payslip copied. Paste into WhatsApp.')); }
+    catch { toast(t('Copy failed.'), 'error'); }
+  };
   $('pyList').addEventListener('click', async e => {
+    const wk = e.target.closest('[data-week]');
+    if (wk) {
+      state.from = wk.dataset.week; state.to = addDays(state.from, 6); state.preset = presetOf(state.from, state.to);
+      renderPayroll(); scrollTo({ top: 0 });
+      return;
+    }
+    const sb2 = e.target.closest('[data-sum] button');
+    if (sb2) {
+      const x = summaries[Number(sb2.closest('[data-sum]').dataset.sum)];
+      if (sb2.matches('[data-sum-pdf]')) makePdf([x.list], `Payslip_${x.e.name}_${state.from}_${state.to}_combined.pdf`, t('Combined payslip {x}', { x: x.e.name }), comboData);
+      else if (sb2.matches('[data-sum-copy]')) copyCombo(x.list);
+      return;
+    }
     const cb = e.target.closest('[data-combo] button');
     if (cb) {
       const list = listOf(groups[Number(cb.closest('[data-combo]').dataset.combo)]);
@@ -875,11 +971,7 @@ async function renderPayroll() {
         makePdf([list], `Payslip_${list[0].e.name}_${state.from}_${state.to}_combined.pdf`, t('Combined payslip {x}', { x: list[0].e.name }), comboData);
         return;
       }
-      const d = comboData(list);
-      const lines = [`${t('PAYSLIP (COMBINED)')} — ${d.business}${d.regNo ? ` (${d.regNo})` : ''}`, ...d.info.map(([k, v]) => `${t(k)}: ${v}`),
-        ...d.items.map(([k, v]) => `${k}: ${v}`), `${t('TOTAL')}: ${d.total}`, `${t('Status:')} ${d.status}`];
-      try { await navigator.clipboard.writeText(lines.join('\n')); toast(t('Combined payslip copied. Paste into WhatsApp.')); }
-      catch { toast(t('Copy failed.'), 'error'); }
+      copyCombo(list);
       return;
     }
     const btn = e.target.closest('button');
@@ -942,7 +1034,7 @@ async function renderPayroll() {
 
   // Senarai advance dalam tempoh ini
   const inPeriod = (adv.data || []).filter(a => a.advance_date >= state.from && a.advance_date <= state.to);
-  const empName = id => employees.find(x => x.id === id)?.name || '-';
+  const empName = id => emps.find(x => x.id === id)?.name || '-';
   $('pyAdvances').innerHTML = `<summary>${t('Advances in this period ({n})', { n: inPeriod.length })} · ${rm(fromCents(inPeriod.reduce((acc, a) => acc + cents(a.amount), 0)))}</summary>
     ${inPeriod.length ? inPeriod.map(a => `<div class="kv"><span>${esc(new Date(a.advance_date + 'T00:00:00').toLocaleDateString(locale(), { day: 'numeric', month: 'short' }))} · ${esc(empName(a.employee_id))}${a.note ? ' · ' + esc(a.note) : ''}</span><b>${rm(a.amount)}</b></div>`).join('')
       : `<p class="note">${t('No advances in this period.')}</p>`}`;
