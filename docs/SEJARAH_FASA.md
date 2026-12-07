@@ -270,3 +270,17 @@ Ujian D dalam `tests/pos-pay-late-receipt.test.js` (mutasi tanpa had masa = gaga
 - Tiada di POS natif (Google sekat OAuth dalam WebView). Pelayar dalam app (Instagram/FB/TikTok) juga disekat Google: buka dalam Chrome.
 - AKTIF 6 Dis: Google dihidupkan di Supabase, app Google di-publish (status production), disahkan pengguna dengan Gmail orang lain.
 - Persediaan (sudah dibuat): Google Cloud OAuth client (redirect `https://seducczotbziwhmugkrw.supabase.co/auth/v1/callback`) + hidupkan Google di Supabase Auth Providers + Redirect URLs `https://outletcfo.app/app/`.
+
+- **3 permintaan pelanggan (7 Dis, tanpa migration)**:
+  - **A. POS resit tanpa cetak** (di `main`): tab Today, butang View / tekan baris order → dialog resit. Kandungan = `receiptBytes()` dinyahkod oleh
+    `printer.toLines()` (32 aksara, tebal/tinggi ganda macam printer), jadi tak boleh lari dari cetakan. Print di dalam dialog; laci TIDAK dibuka. Ujian `tests/pos-receipt-view.test.js`.
+  - **B. Payroll ikut jenis gaji** (`pekerja.js`, PAPARAN sahaja): tab Monthly / Weekly / Daily muncul hanya bila syarikat ada >1 jenis (`PAY_TABS`, `state.payTab`).
+    Pratetap ikut tab (`PRESETS`): Weekly = This week / Last week (baru, `minggu_lepas`) / This month / Last month; Monthly kekal asal. Paparan SATU kitaran bulan
+    (`isMonthCycle`) untuk staff mingguan = satu kad ringkasan: slip tersimpan yang bertindih (dibayar/draf), hari belum masuk mana-mana slip SEHINGGA HARI INI
+    (anggaran, formula sama, tanpa advance), butang setiap minggu untuk buka minggu itu dan bayar di sana. Staff mingguan TIDAK boleh dibayar dari paparan bulan lagi
+    (tempoh lain, cth. 14 hari, masih kira macam dulu). Kiraan, `pay_payroll`, hari dikunci: tidak berubah. Ujian `tests/app-payroll-tabs.test.js`.
+  - **C. Slip gaji dalam app + sejarah**: butang View (ganti butang PDF di kad) / 1 combined slip → dialog `slipDialog` (HTML dari `slipData()` / `comboData()`,
+    sama dengan PDF; PDF dibina di latar belakang, butang Download & Share; tiada iframe PDF). History (kad Payroll, kad ringkasan, dialog Edit staff) → `histDialog`:
+    semua slip tersimpan staff itu, terbaru dahulu, dikumpul ikut bulan TAMAT tempoh; bulan dengan >1 slip ada "Combined payslip {bulan} ({n} slips)". `slipRow()` =
+    baris dari rekod `payroll` (angka slip, tiada kiraan semula). Ujian `tests/app-payslip-view.test.js` (perlu `JSPDF_JS` = jspdf 2.5.1 dari `npm pack`).
+

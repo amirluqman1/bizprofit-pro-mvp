@@ -6,13 +6,13 @@ Tanya pengguna dahulu sebelum mula.
 **(7 Dis) 3 permintaan pelanggan, DIPERSETUJUI pengguna; buat ikut susunan ini, tanpa migration:**
 - ~~**A. POS: resit boleh dibuka tanpa cetak**~~ **SIAP 7 Dis** (di `main`): butang View / tekan baris di Today → dialog resit (bait `receiptBytes()` dinyahkod oleh `printer.toLines()`, jadi sama persis dengan kertas), butang Print di dalam; ujian `tests/pos-receipt-view.test.js`. Perlu disahkan pengguna di tablet. Tab Today sekarang cuma ada butang Print (`renderToday()` dalam `pos/js/app.js`).
   Tambah butang "View" / tekan baris order, dan papar resit atas skrin sama macam cetakan (32 aksara; data dari `fetchReceipt()`, susunan sama dengan `receiptBytes()`), dengan butang Print di dalamnya.
-- **B. Payroll: asingkan Weekly / Monthly / Daily** (`app/js/pages/pekerja.js`, `renderPayroll()`; cabang kerja + tanya "merge?").
+- **B. SIAP 7 Dis (cabang `ccr-af7a8b4e-6ax9h2`, tunggu "merge?"): lihat `docs/SEJARAH_FASA.md`.** ~~Payroll: asingkan Weekly / Monthly / Daily~~ (`app/js/pages/pekerja.js`, `renderPayroll()`; cabang kerja + tanya "merge?").
   Punca keliru: default "This month" mencampur semua staff; staff mingguan dalam paparan bulan keluar sampai 3 kad
   (slip minggu dibayar yang bertindih + baki hari belum dibayar dengan "x.xx weeks") + kepala "3 payslips / 1 combined slip".
   Reka bentuk dipersetujui: tab ikut jenis gaji (hanya muncul bila syarikat ada >1 jenis); tab Weekly guna preset This week / **Last week (baru)**, 1 staff = 1 kad;
   paparan bulan untuk staff mingguan = SATU ringkasan ("Dis: 3 slip mingguan, 2 dibayar, 1 belum · RM") + butang 1 combined slip; tab Monthly kekal macam sekarang.
   Kiraan gaji, tak hadir, OT, advance, slip dibayar (terkunci), elak bayar dua kali: TIDAK berubah (paparan sahaja).
-- **C. Slip gaji: preview + sejarah slip** (cabang kerja + tanya "merge?"). Sekarang setiap butang slip terus buat PDF (`makePdf()` → dialog Share/Download).
+- **C. SIAP 7 Dis (cabang sama, tunggu "merge?").** ~~Slip gaji: preview + sejarah slip~~ (cabang kerja + tanya "merge?"). Sekarang setiap butang slip terus buat PDF (`makePdf()` → dialog Share/Download).
   Pilihan dipersetujui: (1) butang "View" papar slip dalam app (HTML dari `slipData()` / `comboData`, Share & Download di dalamnya);
   (3) senarai "Payslip history" setiap staff dengan label jelas ("Slip mingguan 1–7 Dis", "Slip gabungan Dis (4 slip)"), tekan untuk lihat.
   JANGAN guna iframe PDF (tak jalan di Chrome Android / TWA).

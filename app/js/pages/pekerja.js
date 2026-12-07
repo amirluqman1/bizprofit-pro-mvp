@@ -454,6 +454,8 @@ function openEmployee(emp) {
   if ($('empManager')) $('empManager').checked = !!emp?.is_manager;
   $('empActiveWrap').hidden = !emp;
   $('empActive').checked = emp ? emp.active : true;
+  $('empHistory').hidden = !emp || !isPro() || !session.isManagerUp;
+  $('empHistory').onclick = () => emp && openHistory(emp);
   syncRateLabel();
   $('empDialog').showModal();
 }
@@ -519,7 +521,15 @@ function recalc(r) {
   r.net = gross - r.adv;
   return r;
 }
-// Data slip (satu sumber untuk teks WhatsApp dan PDF).
+// Baris slip dari rekod `payroll` yang tersimpan (dibayar atau draf): angka diambil terus dari slip, tiada kiraan semula.
+const slipRow = (e, slip, bal = 0) => ({ e, slip, paid: slip.status === 'dibayar', note: slip.note || '', from: slip.period_start, to: slip.period_end,
+  days: Number(slip.days_worked), ot: Number(slip.ot_hours), absent: 0,
+  base: cents(slip.base_amount), otAmt: cents(slip.ot_amount), allow: cents(slip.allowance), ded: cents(slip.deduction),
+  absDays: Number(slip.absent_days || 0), absDed: cents(slip.absent_deduction), absFull: cents(slip.absent_deduction),
+  adv: cents(slip.advance_deduction), bal, net: cents(slip.net_amount),
+  weeks: weeksIn(slip.period_start, slip.period_end), rate: Number(slip.rate), otRate: Number(slip.ot_rate), payType: slip.pay_type });
+
+// Data slip (satu sumber untuk teks WhatsApp, PDF dan paparan dalam app).
 function slipData(r) {
   const money = c => rm(fromCents(c));
   const baseItem = r.payType === 'harian' ? [t('Daily wage ({n} days × {r})', { n: r.days, r: rm(r.rate) }), money(r.base)]
@@ -541,7 +551,7 @@ function slipData(r) {
 
 // Slip GABUNGAN: semua slip seorang pekerja dalam tempoh dipilih jadi satu slip
 // (contoh 6 slip mingguan → 1 slip sebulan). Slip asal tidak berubah.
-function comboData(list) {
+function comboData(list, period = [state.from, state.to]) {
   const r0 = list[0], money = c => rm(fromCents(c));
   const sum = k => list.reduce((acc, r) => acc + r[k], 0);
   const short = iso => new Date(iso + 'T00:00:00').toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
@@ -559,7 +569,7 @@ function comboData(list) {
   return {
     business: co.name, regNo: co.regNo, compact: items.length > 9,
     info: [['Name', r0.e.name], ...(r0.e.position ? [['Position', r0.e.position]] : []), ['Outlet', outletName(r0.e.outlet_id)],
-      ['Payments', t('{n} payslips combined', { n: list.length })], ['Period', dateRange(state.from, state.to)],
+      ['Payments', t('{n} payslips combined', { n: list.length })], ['Period', dateRange(period[0], period[1])],
       ...(notes.length ? [['Note', notes.join('; ')]] : [])],
     items, total: money(sum('net')),
     status: paid.length === list.length
@@ -634,17 +644,97 @@ function drawSlip(doc, d) {
 
 let pdfFile = null;   // fail PDF terakhir, untuk dialog Muat turun / Kongsi
 
-async function makePdf(list, filename, label, toData = slipData) {
+// Bina fail PDF (null jika jsPDF gagal dimuat).
+async function buildPdf(list, filename, toData = slipData) {
   let JsPDF;
   try { JsPDF = await loadJsPdf(); }
-  catch { toast(t('Could not create the PDF. Check your internet connection.'), 'error'); return; }
+  catch { toast(t('Could not create the PDF. Check your internet connection.'), 'error'); return null; }
   const doc = new JsPDF({ unit: 'mm', format: 'a5' });
   list.forEach((r, i) => { if (i) doc.addPage(); drawSlip(doc, toData(r)); });
   const safe = filename.replace(/[^\w.-]+/g, '_');
-  pdfFile = new File([doc.output('blob')], safe, { type: 'application/pdf' });
+  return new File([doc.output('blob')], safe, { type: 'application/pdf' });
+}
+
+async function makePdf(list, filename, label, toData = slipData) {
+  const file = await buildPdf(list, filename, toData);
+  if (!file) return;
+  pdfFile = file;
+  const safe = file.name;
   $('pdfInfo').textContent = `${label} · ${safe}`;
   $('pdfShare').hidden = !(navigator.canShare && navigator.canShare({ files: [pdfFile] }));
   $('pdfDialog').showModal();
+}
+
+// ===== Paparan slip dalam app (permintaan pelanggan 7 Dis): HTML dari data yang SAMA dengan PDF. Tiada iframe PDF
+// (tak jalan di Chrome Android / TWA). PDF dibina di latar belakang semasa slip dibuka, supaya Share terus jalan.
+function slipHTML(d) {
+  const period = d.info.find(i => i[0] === 'Period')?.[1] || '';
+  return `<article class="slip-doc">
+    <header><b class="sd-biz">${esc(d.business)}</b>${d.regNo ? `<small>${esc(d.regNo)}</small>` : ''}
+      <div class="sd-title"><span>${t('PAYSLIP')}</span><small>${esc(period)}</small></div></header>
+    <dl class="sd-info">${d.info.filter(i => i[0] !== 'Period').map(([k, v]) => `<dt>${esc(t(k))}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+    <table class="sd-items"><thead><tr><th>${t('Description')}</th><th>${t('Amount (RM)')}</th></tr></thead>
+      <tbody>${d.items.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><th>${t('NET PAY')}</th><th>${esc(d.total)}</th></tr></tfoot></table>
+    <p class="sd-status"><b>${t('Status:')}</b> ${esc(d.status)}</p>
+  </article>`;
+}
+let slipShown = null;   // { list, filename, toData, pdf: Promise<File|null> }
+function openSlip(list, filename, toData = slipData) {
+  slipShown = { list, filename, toData, pdf: null };
+  $('slipView').innerHTML = list.map(r => slipHTML(toData(r))).join('');
+  $('slipView').scrollTop = 0;
+  if (!$('slipDialog').open) $('slipDialog').showModal();
+  slipShown.pdf = buildPdf(list, filename, toData);
+}
+async function slipPdf() {
+  const cur = slipShown;
+  if (!cur) return null;
+  const file = await (cur.pdf ||= buildPdf(cur.list, cur.filename, cur.toData));
+  if (!file) cur.pdf = null;   // cuba lagi pada tekan seterusnya
+  return file;
+}
+const viewOne = r => openSlip([r], `Payslip_${r.e.name}_${r.from}_${r.to}.pdf`);
+function viewCombo(list, period) {
+  openSlip([list], `Payslip_${list[0].e.name}_${period[0]}_${period[1]}_combined.pdf`, l => comboData(l, period));
+}
+
+// ===== Sejarah slip setiap staff: semua slip tersimpan (dibayar & draf), terbaru dahulu, dikumpul ikut bulan tamat tempoh.
+const SLIP_KIND = { mingguan: 'Weekly payslip {d}', bulanan: 'Monthly payslip {d}', harian: 'Daily-wage payslip {d}' };
+let historyRows = [];
+async function openHistory(emp) {
+  $('histTitle').textContent = t('Payslip history · {x}', { x: emp.name });
+  $('histList').innerHTML = '<div class="skel"></div>';
+  if (!$('histDialog').open) $('histDialog').showModal();
+  const { data, error } = await sb.from('payroll').select('*').eq('employee_id', emp.id).order('period_start', { ascending: false }).limit(200);
+  if (error) { $('histList').innerHTML = `<p class="note">${t('Could not load payroll data.')}</p>`; return; }
+  historyRows = (data || []).map(sl => slipRow(emp, sl));
+  if (!historyRows.length) { $('histList').innerHTML = `<p class="note">${t('No payslips saved yet for this staff member.')}</p>`; return; }
+  const months = [];
+  historyRows.forEach((r, i) => {
+    const m = r.to.slice(0, 7), g = months.at(-1);
+    if (g && g.m === m) g.idx.push(i); else months.push({ m, idx: [i] });
+  });
+  $('histList').innerHTML = months.map((g, k) => {
+    const name = new Date(g.m + '-01T00:00:00').toLocaleDateString(locale(), { month: 'long', year: 'numeric' });
+    const nameShort = new Date(g.m + '-01T00:00:00').toLocaleDateString(locale(), { month: 'short' });
+    return `<section class="hist-month"><h3>${esc(name)}</h3>
+      ${g.idx.length > 1 ? `<button type="button" class="hist-row combo" data-hist-combo="${k}"><span>${icon('layers')}${esc(t('Combined payslip {m} ({n} slips)', { m: nameShort, n: g.idx.length }))}</span>
+        <b>${rm(fromCents(g.idx.reduce((a, i) => a + historyRows[i].net, 0)))}</b></button>` : ''}
+      ${g.idx.map(i => { const r = historyRows[i]; return `<button type="button" class="hist-row" data-hist="${i}">
+        <span>${esc(t(SLIP_KIND[r.payType] || 'Payslip {d}', { d: dateRange(r.from, r.to) }))}
+          ${r.paid ? `<span class="pill ok">${t('Paid')}</span>` : `<span class="pill rendah">${t('Draft')}</span>`}</span>
+        <b>${rm(fromCents(r.net))}</b></button>`; }).join('')}
+    </section>`;
+  }).join('');
+  $('histList').onclick = e => {
+    const one = e.target.closest('[data-hist]');
+    if (one) { viewOne(historyRows[Number(one.dataset.hist)]); return; }
+    const c = e.target.closest('[data-hist-combo]');
+    if (!c) return;
+    const list = months[Number(c.dataset.histCombo)].idx.map(i => historyRows[i]).reverse();   // lama → baru
+    viewCombo(list, [list[0].from, list.reduce((a, r) => (r.to > a ? r.to : a), list[0].to)]);
+  };
 }
 
 function downloadPdf() {
@@ -752,12 +842,7 @@ async function renderPayroll() {
 
   const allDays = [];
   for (let d = state.from; d <= state.to; d = addDays(d, 1)) allDays.push(d);
-  const paidRow = (e, slip) => ({ e, slip, paid: slip.status === 'dibayar', note: slip.note || '', from: slip.period_start, to: slip.period_end,
-    days: Number(slip.days_worked), ot: Number(slip.ot_hours), absent: 0,
-    base: cents(slip.base_amount), otAmt: cents(slip.ot_amount), allow: cents(slip.allowance), ded: cents(slip.deduction),
-    absDays: Number(slip.absent_days || 0), absDed: cents(slip.absent_deduction), absFull: cents(slip.absent_deduction),
-    adv: cents(slip.advance_deduction), bal: Math.max(0, balance.get(e.id) || 0), net: cents(slip.net_amount),
-    weeks: weeksIn(slip.period_start, slip.period_end), rate: Number(slip.rate), otRate: Number(slip.ot_rate), payType: slip.pay_type });
+  const paidRow = (e, slip) => slipRow(e, slip, Math.max(0, balance.get(e.id) || 0));
 
   // Kira dalam sen supaya tiada ralat pecahan.
   const rows = [];
@@ -858,8 +943,10 @@ async function renderPayroll() {
       ${x.weeks.length ? `<p class="note-line small">${icon('lock')}${t('Pay weekly staff from the week view. Open a week:')}</p>
         <div class="wk-weeks">${x.weeks.map(w => `<button class="btn ghost" type="button" data-week="${w}">${esc(dateRange(w, addDays(w, 6)))}</button>`).join('')}</div>` : ''}
       ${x.list.length ? `<div class="dialog-actions">
-        <button class="btn ghost" type="button" data-sum-pdf>${icon('download')}${t('1 combined slip')}</button>
-        <button class="btn ghost" type="button" data-sum-copy>${t('Copy')}</button></div>` : ''}
+        <button class="btn ghost" type="button" data-sum-pdf>${icon('receipt')}${t('1 combined slip')}</button>
+        <button class="btn ghost" type="button" data-sum-copy>${t('Copy')}</button>
+        <button class="btn ghost" type="button" data-sum-history>${icon('history')}${t('History')}</button></div>` : `<div class="dialog-actions">
+        <button class="btn ghost" type="button" data-sum-history>${icon('history')}${t('History')}</button></div>`}
     </section>`;
   }).join('');
 
@@ -879,7 +966,7 @@ async function renderPayroll() {
     const g = groups.find(x => x.idx[0] === i && x.idx.length > 1);
     const combo = g ? `<div class="combo-bar" data-combo="${groups.indexOf(g)}">
         <div><b>${esc(r.e.name)}</b><span>${t('{n} payslips', { n: g.idx.length })} · ${rm(fromCents(listOf(g).reduce((acc, x) => acc + x.net, 0)))}</span></div>
-        <div class="combo-actions"><button class="btn ghost" type="button" data-combo-pdf>${icon('download')}${t('1 combined slip')}</button>
+        <div class="combo-actions"><button class="btn ghost" type="button" data-combo-pdf>${icon('receipt')}${t('1 combined slip')}</button>
         <button class="btn ghost" type="button" data-combo-copy>${t('Copy')}</button></div></div>` : '';
     return `${combo}<section class="card slip" data-row="${i}">
       <div class="emp-head"><div><b>${esc(r.e.name)}</b><span class="sub">${esc(outletName(r.e.outlet_id))}${r.e.is_manager ? ' · ' + t('Management level') : ''}${own ? ' · ' + esc(dateRange(r.from, r.to)) : ''}</span></div>${st}</div>
@@ -899,7 +986,8 @@ async function renderPayroll() {
       <div class="kv total"><span>${t('Total')}</span><b data-net>${rm(fromCents(r.net))}</b></div>
       ${r.paid ? `<p class="greet-sub">${t('Paid')} ${esc(new Date(r.slip.paid_at).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' }))} · ${t('recorded as "Staff Wages"')}</p>` : ''}
       <div class="dialog-actions">
-        <button class="btn ghost" type="button" data-pdf>${icon('download')}PDF</button>
+        <button class="btn ghost" type="button" data-pdf>${icon('receipt')}${t('View')}</button>
+        <button class="btn ghost" type="button" data-history>${icon('history')}${t('History')}</button>
         <button class="btn ghost" type="button" data-copy>${t('Copy payslip')}</button>
         ${canPay && r.e.active && !r.paid ? `<button class="btn ghost" type="button" data-advance>${t('+ Advance')}</button>` : ''}
         ${r.paid ? '' : `<button class="btn ghost" type="button" data-draft>${t('Save draft')}</button>${canPay ? `<button class="btn primary" type="button" data-pay>${t('Pay')}</button>` : ''}`}
@@ -960,17 +1048,15 @@ async function renderPayroll() {
     const sb2 = e.target.closest('[data-sum] button');
     if (sb2) {
       const x = summaries[Number(sb2.closest('[data-sum]').dataset.sum)];
-      if (sb2.matches('[data-sum-pdf]')) makePdf([x.list], `Payslip_${x.e.name}_${state.from}_${state.to}_combined.pdf`, t('Combined payslip {x}', { x: x.e.name }), comboData);
+      if (sb2.matches('[data-sum-pdf]')) viewCombo(x.list, [state.from, state.to]);
+      else if (sb2.matches('[data-sum-history]')) openHistory(x.e);
       else if (sb2.matches('[data-sum-copy]')) copyCombo(x.list);
       return;
     }
     const cb = e.target.closest('[data-combo] button');
     if (cb) {
       const list = listOf(groups[Number(cb.closest('[data-combo]').dataset.combo)]);
-      if (cb.matches('[data-combo-pdf]')) {
-        makePdf([list], `Payslip_${list[0].e.name}_${state.from}_${state.to}_combined.pdf`, t('Combined payslip {x}', { x: list[0].e.name }), comboData);
-        return;
-      }
+      if (cb.matches('[data-combo-pdf]')) { viewCombo(list, [state.from, state.to]); return; }
       copyCombo(list);
       return;
     }
@@ -985,10 +1071,8 @@ async function renderPayroll() {
       catch { toast(t('Copy failed.'), 'error'); }
       return;
     }
-    if (btn.matches('[data-pdf]')) {
-      makePdf([r], `Payslip_${r.e.name}_${r.from}_${r.to}.pdf`, `Payslip ${r.e.name}`);
-      return;
-    }
+    if (btn.matches('[data-pdf]')) { viewOne(r); return; }
+    if (btn.matches('[data-history]')) { openHistory(r.e); return; }
     if (btn.matches('[data-advance]')) { openAdvance(r.e.id); return; }
     if (!readExtras(card)) { toast(t('Allowance and deduction must be 0 or more.'), 'error'); return; }
     if (btn.matches('[data-draft]')) {
@@ -1066,6 +1150,7 @@ function dialogsHTML() {
       <p class="note small" id="empAbsHint"></p>
     </fieldset>
     ${session.isAdminUp ? `<label class="check"><input type="checkbox" id="empManager"> ${t('Management level')} <small>${t('(pay visible to owner &amp; admin only)')}</small></label>` : ''}
+    <button class="btn ghost block" type="button" id="empHistory" hidden>${icon('history')} ${t('Payslip history')}</button>
     <label class="check" id="empActiveWrap"><input type="checkbox" id="empActive" checked> ${t('Still working (active)')}</label>
     <div class="dialog-actions"><button class="btn ghost" type="button" data-close="empDialog">${t('Cancel')}</button><button class="btn primary" id="empSave">${t('Save')}</button></div>
   </form></dialog>
@@ -1087,6 +1172,25 @@ function dialogsHTML() {
       <button class="btn primary block" type="button" id="pdfShare">${t('Share (WhatsApp, email…)')}</button>
       <button class="btn ghost block" type="button" id="pdfDownload">${t('Download')}</button>
       <div class="dialog-actions"><button class="btn ghost" type="button" data-close="pdfDialog">${t('Close')}</button></div>
+    </div>
+  </dialog>
+
+  <dialog id="slipDialog" class="slip-dialog">
+    <div class="stack">
+      <div id="slipView" class="slip-view"></div>
+      <div class="dialog-actions">
+        <button class="btn ghost" type="button" data-close="slipDialog">${t('Close')}</button>
+        <button class="btn ghost" type="button" id="slipDownload">${icon('download')}${t('Download')}</button>
+        <button class="btn primary" type="button" id="slipShare">${t('Share')}</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="histDialog">
+    <div class="stack">
+      <h2 id="histTitle"></h2>
+      <div id="histList" class="stack"></div>
+      <div class="dialog-actions"><button class="btn ghost" type="button" data-close="histDialog">${t('Close')}</button></div>
     </div>
   </dialog>
 
@@ -1134,6 +1238,14 @@ async function saveAdvance(e) {
 function bindDialogs(view) {
   $('pdfDownload').onclick = downloadPdf;
   $('pdfShare').onclick = sharePdf;
+  $('slipDownload').onclick = async () => { const f = await slipPdf(); if (f) { pdfFile = f; downloadPdf(); } };
+  $('slipShare').onclick = async () => {
+    const f = await slipPdf();
+    if (!f) return;
+    pdfFile = f;
+    if (navigator.canShare && navigator.canShare({ files: [f] })) sharePdf();
+    else downloadPdf();   // pelayar tanpa kongsi fail (cth. komputer): muat turun
+  };
   $('advForm').addEventListener('submit', saveAdvance);
   view.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => $(b.dataset.close).close()));
   ['empPayType', 'empAbsRule'].forEach(id => $(id).addEventListener('change', syncRateLabel));

@@ -1037,3 +1037,36 @@ a.btn { text-decoration: none; }
 .wk-sum .kv .pill { margin-left: 6px; font-size: 11px; }
 .wk-weeks { display: flex; flex-wrap: wrap; gap: 8px; }
 .wk-weeks .btn { padding: 8px 12px; font-size: 13px; }
+
+/* Slip gaji dalam app (7 Dis): kertas putih macam PDF, boleh dibaca di phone; Share & Download di bawah */
+.slip-dialog { width: min(560px, calc(100vw - 16px)); }
+.slip-view { display: grid; gap: 14px; max-height: calc(100vh - 150px); overflow-y: auto; }
+.slip-doc { background: #fff; color: #161c19; border-radius: 10px; padding: 16px 14px; font-size: 13.5px; line-height: 1.4; }
+.slip-doc header { display: grid; gap: 2px; }
+.slip-doc .sd-biz { font-size: 16px; }
+.slip-doc header > small { color: #5f6964; font-size: 12px; }
+.slip-doc .sd-title { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 10px; margin-top: 8px; padding: 2px 0 8px 9px;
+  border-left: 3px solid #115a37; border-bottom: 2px solid #115a37; }
+.slip-doc .sd-title span { color: #115a37; font-weight: 700; font-size: 19px; letter-spacing: .02em; }
+.slip-doc .sd-title small { font-weight: 600; font-size: 12.5px; }
+.slip-doc .sd-info { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 12px 0; }
+.slip-doc .sd-info dt { color: #5f6964; }
+.slip-doc .sd-info dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.slip-doc .sd-items { width: 100%; border-collapse: collapse; }
+.slip-doc .sd-items th, .slip-doc .sd-items td { border: 1px solid #d6ddd9; padding: 6px 8px; text-align: left; vertical-align: top; }
+.slip-doc .sd-items th:last-child, .slip-doc .sd-items td:last-child { text-align: right; white-space: nowrap; }
+.slip-doc .sd-items thead th { background: #115a37; color: #fff; border-color: #115a37; font-size: 12.5px; }
+.slip-doc .sd-items tfoot th { background: #e6f5ec; color: #0b3c24; font-size: 15px; }
+.slip-doc .sd-status { margin: 10px 0 0; }
+.slip-dialog .dialog-actions { flex-wrap: wrap; }
+/* Sejarah slip */
+.hist-month h3 { font-size: 13px; color: var(--muted); margin: 6px 0 6px; text-transform: uppercase; letter-spacing: .04em; }
+.hist-month { display: grid; gap: 6px; }
+.hist-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 11px 12px; min-height: 44px;
+  background: transparent; color: inherit; font: inherit; border: 1px solid var(--line, rgba(127,127,127,.3)); border-radius: 12px; cursor: pointer; }
+.hist-row > span { min-width: 0; overflow-wrap: anywhere; }
+.hist-row b { white-space: nowrap; font-family: var(--mono, inherit); }
+.hist-row .pill { margin-left: 6px; font-size: 11px; }
+.hist-row.combo { border-style: dashed; }
+.hist-row svg { width: 15px; height: 15px; margin-right: 6px; vertical-align: -3px; }
+.slip-dialog .btn svg { width: 15px; height: 15px; margin-right: 4px; vertical-align: -3px; }

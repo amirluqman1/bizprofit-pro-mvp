@@ -1300,4 +1300,12 @@ export const MS = {
   "{n} days not in a payslip yet (estimate)": "{n} hari belum masuk slip (anggaran)",
   "Pay weekly staff from the week view. Open a week:": "Bayar staff mingguan dari paparan minggu. Buka minggu:",
   "Receipt could not be loaded: ": "Resit tak dapat dimuatkan: ",
+  "Payslip history": "Sejarah slip gaji",
+  "Payslip history · {x}": "Sejarah slip gaji · {x}",
+  "No payslips saved yet for this staff member.": "Belum ada slip gaji disimpan untuk staff ini.",
+  "Combined payslip {m} ({n} slips)": "Slip gabungan {m} ({n} slip)",
+  "Weekly payslip {d}": "Slip mingguan {d}",
+  "Monthly payslip {d}": "Slip bulanan {d}",
+  "Daily-wage payslip {d}": "Slip upah harian {d}",
+  "Payslip {d}": "Slip gaji {d}",
 };
