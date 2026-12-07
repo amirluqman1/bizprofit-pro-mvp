@@ -307,3 +307,6 @@ Ujian D dalam `tests/pos-pay-late-receipt.test.js` (mutasi tanpa had masa = gaga
     di-key in boleh **ditambah terus dalam borang** (kategori Out, keterangan wajib, amaun, resit Pro); disimpan dalam insert yang SAMA dengan jualan sebagai
     `Out` + kaedah cash pertama + `reference_no` `SESI-<sesi>` (tanda milik sesi; ringkasan WhatsApp kira ia sebagai baris belanja, borang kunci ia daripada sesi lain).
     Kotak "belanja laci orang lain" kini hanya untuk staff. Belanja yang sudah dikira mana-mana sesi (termasuk sesi sama) dikunci. Ujian 8 kes.
+  - **Kaedah bayaran "Cash" DIKUNCI (keputusan pengguna 7 Dis)**: Tutup sesi + POS kenal cash ikut nama (`/tunai|cash/i`). Sekarang `payment_methods` hanya ada polisi
+    SELECT (tiada insert/update/delete untuk authenticated) dan tiada UI; `setup_business` cipta Cash, DuitNow QR, Card, E-wallet, Bank Transfer, Other (4 syarikat
+    disemak 7 Dis, semua ada "Cash"). Kalau satu hari ada ciri urus kaedah bayaran: "Cash" TIDAK boleh ditukar nama / dipadam (sekat di DB juga, bukan UI sahaja).
