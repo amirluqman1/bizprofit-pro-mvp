@@ -140,7 +140,7 @@ export default {
     const tab = tabFromHash();
     view.innerHTML = `
       <div class="seg tabs${session.isAdminUp ? ' four' : ''}" role="tablist">
-        <a class="seg-opt ${tab === 'sesi' ? 'on' : ''}" href="#/rekod" role="tab" aria-selected="${tab === 'sesi'}">${t('Close session')}</a>
+        <a class="seg-opt ${tab === 'sesi' ? 'on' : ''}" href="#/rekod" role="tab" aria-selected="${tab === 'sesi'}">${t('Sales')}</a>
         <a class="seg-opt ${tab === 'keyin' ? 'on' : ''}" href="#/rekod?t=keyin" role="tab" aria-selected="${tab === 'keyin'}">${t('Key In')}</a>
         <a class="seg-opt ${tab === 'sejarah' ? 'on' : ''}" href="#/rekod?t=sejarah" role="tab" aria-selected="${tab === 'sejarah'}">${t('History')}</a>
         ${session.isAdminUp ? `<a class="seg-opt ${tab === 'log' ? 'on' : ''}" href="#/rekod?t=log" role="tab" aria-selected="${tab === 'log'}">${t('Audit log')}</a>` : ''}

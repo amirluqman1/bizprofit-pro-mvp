@@ -1330,7 +1330,6 @@ export const MS = {
   "Tap a bar to see that period in the whole report": "Tekan bar untuk lihat tempoh itu dalam seluruh laporan",
   "Showing {x}": "Paparan {x}",
   "Back to {x}": "Kembali ke {x}",
-  "Close session": "Tutup sesi",
   "Daytime": "Siang",
   "Night": "Malam",
   "Full day": "Sehari",

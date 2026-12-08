@@ -75,7 +75,7 @@ const check = async (name, fn) => { try { await fn(); console.log('OK  ' + name)
     await ready(page);
     // tab pertama & lalai = Tutup sesi; Key In di tab kedua
     const tabs = await page.$$eval('.seg.tabs a', els => els.map(e => [e.textContent.trim(), e.getAttribute('href'), e.classList.contains('on')]));
-    assert.deepEqual(tabs.slice(0, 2), [['Close session', '#/rekod', true], ['Key In', '#/rekod?t=keyin', false]]);
+    assert.deepEqual(tabs.slice(0, 2), [['Sales', '#/rekod', true], ['Key In', '#/rekod?t=keyin', false]]);
     assert.equal(await page.$('#csOther'), null, 'kotak "orang lain" hanya untuk staff');
     const spends = await page.$$eval('#csSpend .cs-sp-name', els => els.map(e => e.textContent.trim()));
     assert.equal(spends.length, 1); assert.match(spends[0], /^Ais/);
@@ -176,7 +176,7 @@ const check = async (name, fn) => { try { await fn(); console.log('OK  ' + name)
   await check('F: BM: tab "Tutup sesi", sesi Siang/Malam/Sehari, description "Jualan malam"; staff boleh buka', async () => {
     const { ctx, page, errors, posts } = await open(browser, { lang: 'ms', db: baseTx() });
     await ready(page);
-    assert.match(await page.textContent('.seg.tabs'), /Tutup sesi/);
+    assert.match(await page.textContent('.seg.tabs'), /Jualan\s*Key In/);
     const sess = await page.$$eval('input[name="csSess"]', els => els.map(e => e.parentElement.textContent.trim()));
     assert.deepEqual(sess, ['Siang', 'Malam', 'Sehari']);
     await page.click('label.seg-opt:has(input[value="MALAM"])');
