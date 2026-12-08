@@ -152,13 +152,14 @@
 
   <!-- Selesai bayar -->
   <dialog id="doneDialog">
-    <div class="stack center">
-      <p class="muted" data-i18n="Paid">Paid</p>
+    <!-- Bayar tunai: baki (Change) paling atas & paling besar, jumlah di bawah (kelas is-cash, susunan ikut CSS) -->
+    <div class="stack center" id="doneBody">
+      <p class="muted done-head" data-i18n="Paid">Paid</p>
       <p id="doneTotal" class="done-total"></p>
-      <p id="doneDisc" class="muted small" hidden></p>
+      <p id="doneDisc" class="muted small done-disc" hidden></p>
       <p id="doneChange" class="done-change"></p>
-      <p id="donePrint" class="muted small"></p>
-      <div class="dialog-actions">
+      <p id="donePrint" class="muted small done-print"></p>
+      <div class="dialog-actions done-actions">
         <button type="button" class="btn ghost" id="reprint" data-i18n="Print again">Print again</button>
         <button type="button" class="btn primary big" id="doneNext" data-i18n="Next order">Next order</button>
       </div>

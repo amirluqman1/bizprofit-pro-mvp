@@ -792,7 +792,17 @@ function showDone(res, receipt, method = '') {
   $('doneTotal').textContent = rm(res.total);
   $('doneDisc').hidden = !(Number(res.discount) > 0);
   $('doneDisc').textContent = Number(res.discount) > 0 ? `${t('Discount')} −${rm(res.discount)} · ${t('Subtotal')} ${rm(res.subtotal)}` : '';
-  $('doneChange').textContent = res.change != null ? `${t('Change')}: ${rm(res.change)}` : (receipt?.order?.payment_method || method);
+  const cash = res.change != null;
+  $('doneBody').classList.toggle('is-cash', cash);
+  if (cash) {
+    // Label kecil "Change" di atas, amaun besar di bawahnya
+    const lbl = document.createElement('span');
+    lbl.className = 'done-change-label';
+    lbl.textContent = t('Change');
+    $('doneChange').replaceChildren(lbl, rm(res.change));
+  } else {
+    $('doneChange').textContent = receipt?.order?.payment_method || method;
+  }
   $('donePrint').textContent = '';
   if (!$('doneDialog').open) $('doneDialog').showModal();   // showModal() dua kali melontar ralat
 }
