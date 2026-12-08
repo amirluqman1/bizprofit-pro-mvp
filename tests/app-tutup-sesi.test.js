@@ -98,7 +98,8 @@ const check = async (name, fn) => { try { await fn(); console.log('OK  ' + name)
     await page.check('#csSp10');
     const sum = await page.textContent('#csSum');
     assert.match(sum, /Total sales\s*RM 884\.30/); assert.doesNotMatch(sum, /short/);
-    assert.match(sum, /Cash sales RM 40\.00 = drawer cash −RM 30\.00 \+ drawer spending RM 70\.00/);
+    assert.match(sum, /Cash\s*drawer −RM 30\.00 \+ spending RM 70\.00\s*RM 40\.00/);
+    assert.equal(await page.textContent('#csDrawerSum'), 'RM 70.00');
     await page.screenshot({ path: process.env.SHOT_DIR ? process.env.SHOT_DIR + '/tutup-sesi-isi.png' : '/dev/null', fullPage: true }).catch(() => {});
     await page.click('#csSave');
     await page.waitForFunction(() => document.getElementById('toast')?.textContent.includes('Saved'), null, { timeout: 5000 });
@@ -110,12 +111,12 @@ const check = async (name, fn) => { try { await fn(); console.log('OK  ' + name)
     rows.forEach(r => { assert.equal(r.type, 'In'); assert.equal(r.category, 'Jualan'); assert.equal(r.reference_no, 'SESI-MALAM|10|0'); assert.ok(r.amount > 0); assert.equal(r.transaction_date, D); });
     assert.match(cash.description, /^Night sales · drawer −RM 30\.00 \+ spending RM 70\.00$/);
     assert.equal(qr.description, 'Night sales');
-    // selepas simpan: borang kosong; ais kekal boleh ditanda untuk Malam, tetapi Siang nampak "Counted in Night"
+    // selepas simpan: borang kosong; ais kekal boleh ditanda untuk Malam, tetapi Siang nampak "Counted · Night"
     await page.waitForTimeout(300);
     assert.equal(await page.inputValue('#csAmt0'), '');
     await page.click('label.seg-opt:has(input[value="SIANG"])');
     assert.equal(await page.isDisabled('#csSp10'), true);
-    assert.match(await page.textContent('#csSpend'), /Counted in Night session/);
+    assert.match(await page.textContent('#csSpend'), /Counted · Night/);
     assert.deepEqual(errors, []);
     await ctx.close();
 

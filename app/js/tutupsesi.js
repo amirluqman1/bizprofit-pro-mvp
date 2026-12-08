@@ -76,33 +76,39 @@ export async function renderCloseSession(box, { payments, categories = [], defau
   const top = session.isOwner && session.outlets.length > 1
     ? `<div class="two ki-top">${date}<label class="field">${t('Outlet')}<select id="csOutlet">${session.outlets.map(o =>
         `<option value="${esc(o.id)}" ${o.id === defaultOutlet() ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select></label></div>`
-    : `${date}<p class="note-line">${icon('store')}${t('For <b>{o}</b>', { o: esc(outletName(defaultOutlet())) })}</p>`;
+    : date;
+  // Satu outlet: nama outlet dipapar kecil di kanan tajuk seksyen (bukan ayat berasingan).
+  const outletMeta = session.isOwner && session.outlets.length > 1 ? '' : `<span class="cs-meta">${esc(outletName(defaultOutlet()))}</span>`;
+  const head = (label, meta = '', id = '') => `<div class="cs-head"${id ? ` id="${id}"` : ''}><span>${label}</span>${meta}</div>`;
 
-  box.innerHTML = `<form id="csForm" class="card stack" novalidate>
-    <p class="note-line">${icon('receipt')}${t('Fill in like your sales report. Cash is what is left in the drawer after drawer spending, so it can be negative.')}</p>
-    ${top}
-    <div class="seg" role="radiogroup" aria-label="${t('Session')}">
-      ${SESSIONS.map((s, i) => `<label class="seg-opt"><input type="radio" name="csSess" value="${s.k}" ${i === defaultSession() ? 'checked' : ''}>${t(s.label)}</label>`).join('')}
-    </div>
-    ${cats.length > 1 ? `<label class="field">${t('Sales category')}<select id="csCat">${cats.map(c => `<option>${esc(c)}</option>`).join('')}</select></label>` : ''}
-    <fieldset class="field plain"><legend>${t('Sales by payment method')}</legend>
-      <div class="cs-pays">${payments.map((p, i) => `
-        <div class="cs-pay">
+  box.innerHTML = `<form id="csForm" class="card cs-form" novalidate>
+    <section class="cs-sec" aria-label="${t('Session')}">
+      ${head(t('Session'), outletMeta)}
+      ${top}
+      <div class="seg" role="radiogroup" aria-label="${t('Session')}">
+        ${SESSIONS.map((s, i) => `<label class="seg-opt"><input type="radio" name="csSess" value="${s.k}" ${i === defaultSession() ? 'checked' : ''}>${t(s.label)}</label>`).join('')}
+      </div>
+      ${cats.length > 1 ? `<label class="field">${t('Sales category')}<select id="csCat">${cats.map(c => `<option>${esc(c)}</option>`).join('')}</select></label>` : ''}
+    </section>
+    <section class="cs-sec" aria-label="${t('Sales by payment method')}">
+      ${head(t('Sales by payment method'))}
+      <div class="cs-group cs-pays">${payments.map((p, i) => `
+        <label class="cs-pay" for="csAmt${i}">
           <span class="cs-name">${esc(p)}</span>
           <span class="amount sm">${isCash(p)
             ? `<button type="button" class="cs-sign" data-sign="${i}" aria-pressed="false" aria-label="${t('Make negative')}">+/−</button>`
             : ''}<span class="cs-minus" id="csMinus${i}" hidden>−</span><span>RM</span><input id="csAmt${i}" data-pay="${i}" type="text" inputmode="numeric" autocomplete="off" placeholder="0.00" aria-label="${esc(p)}"></span>
-        </div>`).join('')}
+        </label>`).join('')}
       </div>
-    </fieldset>
-    ${cashMethods.length ? `<fieldset class="field plain"><legend>${t('Paid from the drawer')}</legend>
-      <p class="note-line">${icon('check')}${t('Tick spending paid with drawer cash in this session.')}</p>
-      <div id="csSpend" class="cs-spend"><p class="hint left">${t('Loading…')}</p></div>
+    </section>
+    ${cashMethods.length ? `<section class="cs-sec" aria-label="${t('Paid from the drawer')}">
+      ${head(t('Paid from the drawer'), '<span class="cs-meta" id="csDrawerSum"></span>')}
+      <div id="csSpend" class="cs-group cs-spend"><p class="hint left">${t('Loading…')}</p></div>
       <div id="csNew" class="cs-new"></div>
-      ${outCats.length ? `<button type="button" class="btn ghost block" id="csAddSp">${icon('plus-box')}${t('Add drawer spending not keyed in yet')}</button>` : ''}
+      ${outCats.length ? `<button type="button" class="cs-add" id="csAddSp">${icon('plus-box')}${t('Add drawer spending')}</button>` : ''}
       ${session.role === 'staff' ? `<label class="field">${t('Drawer spending keyed in by someone else')} <span class="muted-inline">(${t('optional')})</span>
         <span class="amount sm"><span>RM</span><input id="csOther" type="text" inputmode="numeric" autocomplete="off" placeholder="0.00"></span></label>` : ''}
-    </fieldset>` : ''}
+    </section>` : ''}
     <div id="csSum" class="cs-sum" aria-live="polite"></div>
     <button class="btn primary block" id="csSave">${t('Save session sales')}</button>
   </form>`;
@@ -138,16 +144,18 @@ export async function renderCloseSession(box, { payments, categories = [], defau
   }
   function renderSum() {
     const v = values();
-    const lines = payments.map((p, i) => v.sales[i] ? `<div><span>${esc(p)}</span><b class="${v.sales[i] < 0 ? 'neg' : ''}">${esc(rmSen(v.sales[i]))}</b></div>` : '').join('');
-    const cashNote = v.cashIdx >= 0 && v.drawer
-      ? `<p class="note-line">${icon('check')}${t('Cash sales {s} = drawer cash {c} + drawer spending {d}', {
-          s: `<b>${esc(rmSen(v.sales[v.cashIdx]))}</b>`, c: esc(rmSen(v.amounts[v.cashIdx])), d: esc(rmSen(v.drawer)) })}</p>` : '';
+    if ($('csDrawerSum')) $('csDrawerSum').textContent = v.drawer ? rmSen(v.drawer) : '';
+    const lines = payments.map((p, i) => {
+      if (!v.sales[i]) return '';
+      // Cash: tunjuk pecahan laci + belanja di bawah baris (bukan nota berasingan)
+      const sub = i === v.cashIdx && v.drawer
+        ? `<small>${t('drawer {c} + spending {s}', { c: esc(rmSen(v.amounts[i])), s: esc(rmSen(v.drawer)) })}</small>` : '';
+      return `<div><span>${esc(p)}${sub}</span><b class="${v.sales[i] < 0 ? 'neg' : ''}">${esc(rmSen(v.sales[i]))}</b></div>`;
+    }).join('');
     const err = problem(v);
     $('csSum').innerHTML = !v.total && !v.drawer ? '' : `
       <div class="cs-total"><span>${t('Total sales')}</span><b>${esc(rmSen(v.total))}</b></div>
-      <div class="cs-lines">${lines}</div>
-      ${v.drawer ? `<div class="cs-lines"><div><span>${t('Drawer spending')}</span><b>${esc(rmSen(v.drawer))}</b></div></div>` : ''}
-      ${cashNote}
+      ${lines ? `<div class="cs-lines">${lines}</div>` : ''}
       ${err ? `<p class="cs-err">${icon('alert')}${esc(err)}</p>` : ''}`;
   }
 
@@ -182,8 +190,8 @@ export async function renderCloseSession(box, { payments, categories = [], defau
       const other = !!s.usedBy;   // sudah dikira dalam sesi yang disimpan (termasuk sesi ini): jangan kira dua kali
       const lbl = SESSIONS.find(x => x.k === s.usedBy)?.label;
       return `<label class="cs-sp${other ? ' used' : ''}"><input type="checkbox" id="csSp${esc(s.id)}" ${other ? 'disabled' : keep.has(s.id) ? 'checked' : ''}>
-        <span class="cs-sp-name">${esc(s.label)}${s.label !== s.cat ? ` <span class="muted-inline">· ${esc(s.cat)}</span>` : ''}${other ? `<br><span class="muted-inline">${t('Counted in {s} session', { s: t(lbl) })}</span>` : ''}</span>
-        <b>${esc(rmSen(s.cents))}</b></label>`;
+        <span class="cs-sp-text"><span class="cs-sp-name">${esc(s.label)}</span>${s.label !== s.cat ? `<span class="cs-sp-cat">${esc(s.cat)}</span>` : ''}</span>
+        <span class="cs-sp-end"><b>${esc(rmSen(s.cents))}</b>${other ? `<span class="cs-badge" title="${t('Counted in {s} session', { s: t(lbl) })}">${t('Counted · {s}', { s: t(lbl) })}</span>` : ''}</span></label>`;
     }).join('') : `<p class="hint left">${session.role === 'staff' && $('csDate').value !== todayKL()
       ? t('Staff can only see entries keyed in today.')
       : t('No cash spending keyed in for this date.')}</p>`;

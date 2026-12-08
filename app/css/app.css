@@ -469,35 +469,61 @@ a.h-tile:active { transform: scale(.99); }
 .seg-opt:has(input:focus-visible) { outline: 2px solid var(--gold); }
 .seg.four .seg-opt { font-size: clamp(11px, 3.2vw, 13px); }
 
-/* Tutup sesi (app/js/tutupsesi.js) */
+/* Tutup sesi (app/js/tutupsesi.js): seksyen bertajuk + senarai berkumpulan, tanpa ayat panduan */
+.cs-form { display: grid; gap: 22px; }
+.cs-sec { display: grid; gap: 10px; }
+.cs-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; min-width: 0;
+  font-size: 11.5px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.cs-meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: none; letter-spacing: 0;
+  font-size: 12.5px; font-weight: 500; color: var(--text); }
+#csDrawerSum { font-family: var(--mono); color: var(--mint); }
+.cs-group { display: grid; border: 1px solid var(--line-2); border-radius: 12px; background: var(--input); overflow: hidden; }
+.cs-group > * + * { border-top: 1px solid var(--line); }
 .amount.sm { padding: 2px 10px; gap: 8px; }
 .amount.sm input { font-size: 19px !important; padding: 6px 0 !important; min-width: 0; width: 100%; }
-.cs-pays { display: grid; gap: 8px; }
-.cs-pay { display: grid; grid-template-columns: minmax(70px, 34%) 1fr; align-items: center; gap: 10px; }
-.cs-name { color: var(--text); font-size: 13.5px; font-weight: 500; overflow-wrap: anywhere; }
-.cs-sign { flex: none; min-width: 40px; min-height: 32px; border: 1px solid var(--line-2); border-radius: 8px; background: transparent; color: var(--muted); font-family: var(--mono); font-size: 13px; cursor: pointer; }
+/* Baris kaedah bayaran: nama kiri, amaun kanan (macam penyata) */
+.cs-pay { display: grid; grid-template-columns: minmax(80px, 40%) 1fr; align-items: center; gap: 10px; min-height: 54px; padding: 0 14px; cursor: text; }
+.cs-pay:focus-within { background: var(--raise); }
+.cs-name { color: var(--text); font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+.cs-pay .amount { border: 0; background: transparent; box-shadow: none !important; padding: 0; justify-content: flex-end; }
+.cs-pay .amount input { flex: 0 1 auto; width: 7ch; min-width: 4ch; field-sizing: content; text-align: right; font-size: 18px !important; }
+.cs-pay .amount > span:not(.cs-minus) { font-size: 13px; }
+.cs-pay .cs-sign { margin-right: auto; }
+.cs-pay .amount input::placeholder { color: var(--line-2); }
+.cs-sign { flex: none; min-width: 38px; min-height: 28px; border: 1px solid var(--line-2); border-radius: 7px; background: transparent; color: var(--muted); font-family: var(--mono); font-size: 12px; cursor: pointer; }
 .cs-sign[aria-pressed="true"] { background: var(--red-bg); color: var(--red); border-color: rgba(255, 122, 107, .45); }
-.amount .cs-minus { color: var(--red); font-size: 19px; margin-right: -6px; }
-.cs-spend { display: grid; gap: 6px; }
-.cs-sp { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: 10px; color: var(--text); font-size: 13.5px; cursor: pointer; }
-.cs-sp:has(input:checked) { background: var(--good-soft); border-color: rgba(47, 180, 135, .45); }
-.cs-sp.used { opacity: .55; cursor: default; }
-.cs-sp input { width: 18px; height: 18px; accent-color: var(--mint); }
-.cs-sp b { font-family: var(--mono); font-weight: 500; }
-.cs-sp-name { min-width: 0; overflow-wrap: anywhere; }
+.amount .cs-minus { color: var(--red); font-size: 18px; margin-right: -6px; }
+/* Belanja laci */
+.cs-sp { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; min-height: 56px; padding: 8px 14px; color: var(--text); font-size: 14px; cursor: pointer; }
+.cs-sp:has(input:checked) { background: var(--good-soft); }
+.cs-sp.used { cursor: default; }
+.cs-sp.used .cs-sp-text, .cs-sp.used b { opacity: .5; }
+.cs-sp input { width: 18px; height: 18px; margin: 0; accent-color: var(--mint); }
+.cs-sp.used input { opacity: .35; }
+.cs-sp-text { display: grid; gap: 2px; min-width: 0; }
+.cs-sp-name { font-weight: 500; overflow-wrap: anywhere; }
+.cs-sp-cat { font-size: 12px; color: var(--muted); }
+.cs-sp-end { display: grid; justify-items: end; gap: 4px; }
+.cs-sp-end b { font-family: var(--mono); font-weight: 500; white-space: nowrap; }
+.cs-badge { padding: 2px 7px; border-radius: 999px; background: var(--raise); color: var(--muted); font-size: 10.5px; font-weight: 600; white-space: nowrap; }
+.cs-spend > .hint { margin: 0; padding: 16px 14px; font-size: 13px; color: var(--muted); }
 .hint.left { text-align: left; }
+.cs-add { display: inline-flex; align-items: center; gap: 8px; justify-self: start; min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--mint); font-size: 13.5px; font-weight: 500; cursor: pointer; }
+.cs-add svg { width: 18px; height: 18px; }
 .cs-new:empty { display: none; }
 .cs-new { display: grid; gap: 10px; }
-.cs-nrow { display: grid; gap: 10px; padding: 12px; border: 1px dashed var(--line-2); border-radius: 10px; }
+.cs-nrow { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--input); }
 .cs-nrow .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .cs-nrm { justify-self: start; color: var(--red); }
+/* Ringkasan */
 .cs-sum:empty { display: none; }
-.cs-sum { display: grid; gap: 8px; padding: 12px; border-radius: 10px; background: var(--raise); }
+.cs-sum { display: grid; gap: 10px; padding: 14px; border-radius: 12px; background: var(--raise); }
 .cs-total { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .cs-total span { color: var(--muted); font-size: 13px; }
-.cs-total b { font-family: var(--mono); font-size: 20px; font-weight: 500; color: var(--mint); }
-.cs-lines { display: grid; gap: 4px; }
-.cs-lines > div { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--muted); }
+.cs-total b { font-family: var(--mono); font-size: 22px; font-weight: 500; color: var(--mint); }
+.cs-lines { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line-2); }
+.cs-lines > div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 13px; color: var(--muted); }
+.cs-lines small { display: block; margin-top: 1px; font-size: 11.5px; color: var(--muted); opacity: .8; }
 .cs-lines b { font-family: var(--mono); font-weight: 500; color: var(--text); white-space: nowrap; }
 .cs-lines b.neg { color: var(--red); }
 .cs-err { display: flex; gap: 8px; align-items: flex-start; margin: 0; color: var(--red); font-size: 13px; }
