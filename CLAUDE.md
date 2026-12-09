@@ -168,7 +168,7 @@ jenama OutletCFO + domain `outletcfo.app`, APK (POS natif Capacitor + back offic
 - Pengguna guna PHONE: bimbing SATU langkah satu masa, minta screenshot. Penerangan santai BM, ringkas tapi lengkap; beri URL/SQL dalam kotak kod (kotak pengesahan tool Supabase tak muncul di phone, jadi beri SQL untuk disalin ke SQL Editor).
 - Peraturan Git (pengguna): kerja POS terus ke `main` selepas uji. Fail dikongsi (`app/js/*`) = cabang kerja + tanya "merge?" (biasanya "ya"). Pengguna 2 Dis juga arahkan kerja dokumentasi (trim CLAUDE.md) terus ke `main`. **Migration TIDAK pernah dijalankan tanpa pengguna.**
 - Selepas pengguna merge PR, mulakan semula branch kerja dari `origin/main` sebelum commit baru.
-- Kod web MESTI tahan APK lama (periksa `window.Capacitor` / plugin sebelum guna). Cache: `app/sw.js` v98, `pos/sw.js` v25 (naikkan setiap ubah fail `app/` / `pos/`; kemas kini nombor ini di sini juga).
+- Kod web MESTI tahan APK lama (periksa `window.Capacitor` / plugin sebelum guna). Cache: `app/sw.js` v99, `pos/sw.js` v26 (naikkan setiap ubah fail `app/` / `pos/`; kemas kini nombor ini di sini juga).
 - Kalau menambah ciri/fasa baru: tulis butirannya dalam `docs/SEJARAH_FASA.md`, BUKAN di sini. CLAUDE.md kekal ringkas (peraturan + peta), supaya kos token mula sesi rendah.
 
 ## Sebelum kata "siap"

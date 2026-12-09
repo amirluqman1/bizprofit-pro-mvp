@@ -330,3 +330,7 @@ Ujian D dalam `tests/pos-pay-late-receipt.test.js` (mutasi tanpa had masa = gaga
 - **POS (`pos/js/split.js`)**: butang "Split bill" di troli (bila Fasa 43 ada + >= 2 pinggan). Tekan = simpan bil dulu (slip dapur macam Save bill), pilih item + kuantiti
   (amaran kalau semua dipilih), nama bil baru (pilihan), kemudian bil BARU dibuka di troli untuk dibayar; baki kekal di Open bills. Perlu talian. ID bil baru tetap
   untuk satu dialog (cuba semula selamat). Ujian `tests/pos-split-bill.test.js` (+ mutasi).
+- **Bayar baki terus (9 Dis, maklum balas pengguna: susah cari bil asal di Open bills)**: troli bil baru ingat baki (`cart.rest` = bil asal). Selepas bil baru
+  dibayar, skrin Paid papar **"Pay the rest #N · RM x"** (terus buka skrin bayar baki) dan **"Keep the rest in Open bills"** (troli kosong, baki kekal di Open bills).
+  Dalam talian baki diambil semula dari pelayan (sudah dibayar/dibatalkan di tablet lain = tiada tawaran); tiada talian = salinan diingat. Boleh berulang
+  (pecah baki lagi). Ujian ditambah dalam `tests/pos-split-bill.test.js` (+ mutasi).
