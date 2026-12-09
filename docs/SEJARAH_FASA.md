@@ -334,3 +334,14 @@ Ujian D dalam `tests/pos-pay-late-receipt.test.js` (mutasi tanpa had masa = gaga
   dibayar, skrin Paid papar **"Pay the rest #N · RM x"** (terus buka skrin bayar baki) dan **"Keep the rest in Open bills"** (troli kosong, baki kekal di Open bills).
   Dalam talian baki diambil semula dari pelayan (sudah dibayar/dibatalkan di tablet lain = tiada tawaran); tiada talian = salinan diingat. Boleh berulang
   (pecah baki lagi). Ujian ditambah dalam `tests/pos-split-bill.test.js` (+ mutasi).
+
+## Tarikh dikongsi (9 Dis, permintaan pengguna: pilih tarikh di Rekod, semua halaman ikut sama)
+- Pilih tarikh di **Rekod (Sales & Key In)**, **Report (Harian / Custom satu hari)** atau **Staff → Attendance**: tiga-tiga tempat ikut tarikh yang sama. Logik dalam
+  `app/js/format.js` (`workDate`, `workDateVer`, `setWorkDate`, `bindWorkDate`, `markNotToday`).
+- Disimpan **dalam memori sahaja** dan hanya untuk hari ia dipilih: muat semula app atau hari bertukar = kembali ke lalai (hari ini; Sales lewat malam = semalam).
+  Sengaja tidak guna localStorage supaya tak tersilap key in / tanda kehadiran ke tarikh lama esok harinya.
+- Input tarikh bukan hari ini diwarnakan amber (`.not-today`). Report Mingguan/Bulanan/Tahunan tak mengubah tarikh dikongsi (bukan satu hari), tetapi bila tarikh dikongsi
+  berubah, Report ikut (Custom bertukar ke Harian). **Payroll (julat From/To gaji) TIDAK ikut**, dan Attendance tak boleh ikut tarikh hari depan.
+- Betulkan sekali: ralat JS bila tinggalkan Key In / Sales sebelum senarai harian siap dimuat (`rekod.js` loadDay, `tutupsesi.js` loadDay).
+- Ujian: `tests/app-rekod-date.test.js` (12 kes, EN/BM, owner/staff, hari bertukar, lewat malam; mutasi: Report dirosakkan, 2 kes gagal).
+  `tests/app-payslip-view.test.js` kes A-C gagal dalam sandbox walau tanpa perubahan ini (muat turun PDF, CDN jsPDF disekat); bukan berkaitan.

@@ -12,7 +12,7 @@
 // Laporan guna rujukan ini untuk tulis semula ringkasan WhatsApp: CASH bersih + baris belanja (cth. AIS).
 import { $, esc, icon, toast } from './ui.js';
 import { sb, session, outletName } from './session.js';
-import { rm, todayKL, dateShort, addDays } from './format.js';
+import { rm, todayKL, dateShort, addDays, bindWorkDate } from './format.js';
 import { isPro, freeHistoryStart, proTag } from './plan.js';
 import { bindPicker, pickerButtons, uploadReceipt, discardReceipt } from './receipt.js';
 import { t } from './i18n.js';
@@ -52,6 +52,7 @@ const hourKL = () => Number(new Date().toLocaleString('en-GB', { timeZone: 'Asia
 const lateNight = () => hourKL() < 5;
 const defaultSession = () => (lateNight() || hourKL() >= 16 ? 1 : 0);
 const defaultDate = () => (lateNight() ? addDays(todayKL(), -1) : todayKL());
+
 
 async function salesCategories() {
   let { data, error } = await sb.from('categories').select('name,type,is_sales,active').eq('type', 'In').order('key');
@@ -120,7 +121,7 @@ export async function renderCloseSession(box, { payments, categories = [], defau
   let existing = [];       // sesi yang sudah disimpan untuk tarikh & outlet ini
   const fresh = new Map(); // belanja baharu dalam borang: n → { picker }
   let freshN = 0;
-  $('csDate').value = defaultDate();
+  bindWorkDate($('csDate'), defaultDate());
   if (!isPro()) $('csDate').min = freeHistoryStart();
 
   function values() {
@@ -167,7 +168,7 @@ export async function renderCloseSession(box, { payments, categories = [], defau
     const { data, error } = await sb.from('transactions')
       .select('id,type,category,amount,description,payment_method,reference_no')
       .eq('transaction_date', d).eq('outlet_id', outletId()).limit(500);
-    if (r !== run) return;
+    if (r !== run || !$('csForm')) return;   // tarikh bertukar, atau dah keluar tab, semasa menunggu
     if (error) { if ($('csSpend')) $('csSpend').innerHTML = `<p class="hint left">${t('Could not load entries for this date. Try again.')}</p>`; return; }
     existing = [];
     const used = new Map();   // id belanja → sesi yang sudah mengiranya

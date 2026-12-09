@@ -112,6 +112,8 @@ svg.ic-sm { width: 1.1em; height: 1.1em; vertical-align: -.18em; stroke-width: 2
   border: 1px solid var(--line-2); border-radius: 10px;
   background: var(--input); color: var(--text); outline: none;
 }
+/* Rekod: tarikh dipilih bukan hari ini (dikongsi antara tab Sales & Key In) */
+.field input.not-today { border-color: var(--amber); background: var(--amber-bg); }
 .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--mint); box-shadow: 0 0 0 3px var(--good-soft); }
 .hint { margin: 0; font-size: 12px; color: var(--muted); text-align: center; }
 .btn { border: 1px solid transparent; border-radius: 10px; padding: 11px 16px; font-weight: 600; font-size: 14px; }

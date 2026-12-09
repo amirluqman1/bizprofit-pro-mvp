@@ -4,7 +4,7 @@
 // direkod dalam log audit oleh database, bukan oleh app.
 import { $, esc, icon, toast } from '../ui.js';
 import { sb, session, ALL_OUTLETS, outletName } from '../session.js';
-import { rm, todayKL, dateShort, dateLong } from '../format.js';
+import { rm, todayKL, dateShort, dateLong, bindWorkDate } from '../format.js';
 import { isPro, proTag, freeHistoryStart } from '../plan.js';
 import { bindPicker, pickerButtons, uploadReceipt, discardReceipt, viewReceipt, receiptBtn } from '../receipt.js';
 import { t, locale } from '../i18n.js';
@@ -178,7 +178,7 @@ async function renderKeyIn(box) {
   document.querySelectorAll('input[name="kiType"]').forEach(r => r.addEventListener('change', fillCategories));
   $('kiPay').innerHTML = l.payments.map((p, i) =>
     `<label class="chip"><input type="radio" name="kiPay" value="${esc(p)}" ${i === 0 ? 'checked' : ''}>${esc(p)}</label>`).join('');
-  $('kiDate').value = todayKL();
+  bindWorkDate($('kiDate'), todayKL());
   // Pakej Percuma: Key In dan senarai harian terhad kepada bulan lepas + bulan ini.
   if (!isPro()) $('kiDate').min = freeHistoryStart();
 
@@ -207,7 +207,7 @@ async function renderKeyIn(box) {
       .eq('transaction_date', date).eq('outlet_id', kiOutletId())
       .order('created_at', { ascending: false }).order('id', { ascending: false })
       .limit(200);
-    if (run !== dayRun) return;   // tarikh/outlet dah bertukar semasa menunggu
+    if (run !== dayRun || !$('dayList')) return;   // tarikh/outlet dah bertukar, atau dah keluar tab, semasa menunggu
     if (error && missingReceiptCol(error)) return loadDay();
     if (error) { $('dayStatus').textContent = t('Could not load entries for this date. Try again.'); return; }
     dayRows.clear();

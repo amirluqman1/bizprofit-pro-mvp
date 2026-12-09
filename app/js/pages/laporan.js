@@ -4,7 +4,7 @@
 // prestasi outlet, perbelanjaan ikut kategori, jualan ikut kaedah bayaran, kongsi ringkasan.
 import { $, esc, icon, toast } from '../ui.js';
 import { sb, session, ALL_OUTLETS, outletName } from '../session.js';
-import { rm, todayKL, addDays, endOfMonth, MONTHS, dateRange, dateShort, dayName, niceScale, shortNum } from '../format.js';
+import { rm, todayKL, addDays, endOfMonth, MONTHS, dateRange, dateShort, dayName, niceScale, shortNum, workDate, workDateVer, setWorkDate } from '../format.js';
 import { isPro, freeHistoryStart } from '../plan.js';
 import { t, locale } from '../i18n.js';
 import { parseSessionRef } from '../tutupsesi.js';
@@ -27,6 +27,7 @@ const COLORS = 6;    // --c1..--c6 dalam CSS
 
 // Kekal semasa tukar halaman/outlet.
 const state = { period: 'harian', date: null, from: null, to: null };   // from/to: tempoh Custom
+let seenWork = 0;   // versi tarikh dikongsi (format.js) yang terakhir diikut
 let version = 0;
 let catInfo = null;  // Map "type|name" -> { counts_in_profit, is_sales }
 window.addEventListener('bp:categories', () => { catInfo = null; });   // kategori diurus (Fasa 31): muat semula
@@ -269,7 +270,14 @@ const groupSum = (rows, keyFn) => {
 export default {
   render(view) {
     const today = todayKL();
-    state.date = state.date || today;
+    if (state.dateOn !== today) { state.date = today; state.dateOn = today; }   // hari bertukar: mula semula hari ini
+    // Tarikh dikongsi berubah (cth. dipilih di Rekod): Report ikut tarikh itu. Tempoh kekal (Harian = hari itu,
+    // Mingguan/Bulanan = minggu/bulan yang mengandungi tarikh itu); Custom bertukar ke Harian.
+    if (workDateVer() !== seenWork) {
+      seenWork = workDateVer();
+      const d = workDate(null);
+      if (d && d <= today) { state.date = d; if (state.period === 'julat') state.period = 'harian'; }
+    }
     // Pakej Percuma: harian (bulan lepas + bulan ini) dan minggu ini sahaja; bulanan/tahunan perlu Pro.
     const pro = isPro();
     const minDate = pro ? '2000-01-01' : freeHistoryStart();
@@ -311,6 +319,11 @@ export default {
         </div>
       </div></dialog>`;
 
+    // Pengguna pilih satu hari di Report (Harian, atau Custom satu hari): kongsi ke Rekod & Attendance.
+    const pushDate = () => {
+      const d = state.period === 'harian' ? state.date : state.period === 'julat' && state.from === state.to ? state.from : null;
+      if (d) { setWorkDate(d); seenWork = workDateVer(); }
+    };
     const isPreset = p => state.period === p.period && state.period !== 'julat'
       && buildPeriod(p.period, p.date(today)).from === buildPeriod(state.period, state.date).from;
     const syncControls = () => {
@@ -568,7 +581,7 @@ export default {
       const p = PRESETS.find(x => x.k === b.dataset.preset);
       if (presetLocked(p)) { dlg.close(); location.hash = '#/pakej'; return; }
       state.period = p.period; state.date = p.date(today);
-      dlg.close(); show();
+      pushDate(); dlg.close(); show();
     }));
     $('repApply').addEventListener('click', () => {
       let f = $('repFrom').value, to = $('repTo').value;
@@ -576,7 +589,7 @@ export default {
       f = clampDay(f); to = clampDay(to);
       if (f > to) [f, to] = [to, f];                 // tersalah susun: tukar sendiri
       state.period = 'julat'; state.from = f; state.to = to;
-      dlg.close(); show();
+      pushDate(); dlg.close(); show();
     });
     ['repFrom', 'repTo'].forEach(id => $(id).addEventListener('click', e => { try { e.target.showPicker(); } catch { /* pelayar lama */ } }));
 
@@ -586,7 +599,7 @@ export default {
         const n = daysBetween(state.from, state.to);
         state.from = addDays(state.from, -n); state.to = addDays(state.to, -n);
       } else state.date = shiftDate(state.period, state.date, -1);
-      show();
+      pushDate(); show();
     });
     $('repNext').addEventListener('click', () => {
       if (state.period === 'julat') {
@@ -596,7 +609,7 @@ export default {
         const next = shiftDate(state.period, state.date, 1);
         state.date = next > today ? today : next;
       }
-      show();
+      pushDate(); show();
     });
     $('repShare').addEventListener('click', async () => {
       if (!shareText) { toast(t('Report is still loading.')); return; }

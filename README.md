@@ -8,7 +8,7 @@ Dibina sebagai PWA (HTML, CSS, JavaScript) dengan Supabase. Sedia untuk SaaS (se
 
 ## Ciri
 - **Home** — sekilas hari ini: Profit Bersih (dengan trend 7 hari), Jualan, Perbelanjaan, Transaksi; *Needs attention* (stok habis/rendah, food cost outlet > 35%); transaksi terkini
-- **Rekod** — Key In transaksi, tab Jualan (jualan satu sesi ikut kaedah bayaran, cash laci boleh negatif bila belanja dibayar dari laci) dan sejarah
+- **Rekod** — tarikh dipilih dikongsi dengan Report (Harian) dan Staff → Attendance (dalam memori sahaja, kembali ke hari ini bila app dibuka semula), Key In transaksi, tab Jualan (jualan satu sesi ikut kaedah bayaran, cash laci boleh negatif bila belanja dibayar dari laci) dan sejarah
 - **Stok** — inventori dengan − / +, senarai beli untuk WhatsApp, sejarah perubahan
 - **Report** — harian, mingguan, bulanan, tahunan; banding tempoh sebelum, purata & hari terbaik, prestasi outlet, perbelanjaan ikut kategori, jualan ikut kaedah bayaran, kongsi ringkasan ke WhatsApp
 - **POS sales** (Menu → Tools, owner/admin) — jualan POS untuk mana-mana hari atau julat melalui kalendar: jumlah, purata setiap order, diskaun, refund, jualan bersih, dan pecahan ikut hari, kategori, item, kaedah bayar, staf (dan outlet); sumber sama dengan tab Summary di POS

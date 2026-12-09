@@ -11,6 +11,28 @@ export const sen = rows => key => rows.reduce((t, r) => t + Math.round(Number(r[
 
 export const todayKL = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Kuala_Lumpur' });
 
+// Tarikh kerja dikongsi antara halaman: Rekod (Sales & Key In), Report (harian) dan Staff → Attendance.
+// Pilih tarikh di satu tempat, tempat lain terus ikut. Disimpan dalam memori sahaja (bukan localStorage)
+// dan hanya untuk hari ia dipilih: buka semula app atau hari bertukar = kembali ke tarikh lalai,
+// supaya tak tersilap key in / tanda kehadiran ke tarikh lama. Payroll (julat gaji) TIDAK ikut.
+let work = null, workVer = 0;   // work = { d: tarikh dipilih, on: hari ia dipilih }
+const workLive = () => !!work && work.on === todayKL();
+export const workDate = fallback => (workLive() ? work.d : fallback);
+// Nombor versi: halaman yang simpan tarikh sendiri (Report, Attendance) ikut hanya bila tarikh dikongsi berubah.
+export const workDateVer = () => (workLive() ? workVer : 0);
+export function setWorkDate(d) {
+  if (!d || (workLive() && work.d === d)) return;
+  work = { d, on: todayKL() }; workVer++;
+}
+// Tanda input tarikh bila bukan hari ini (warna amber), supaya jelas sedang guna tarikh lain.
+export const markNotToday = input => input.classList.toggle('not-today', !!input.value && input.value !== todayKL());
+// Ikat input tarikh Rekod: isi dengan tarikh dikongsi, simpan bila ditukar.
+export function bindWorkDate(input, fallback) {
+  input.value = workDate(fallback);
+  markNotToday(input);
+  input.addEventListener('change', () => { setWorkDate(input.value); markNotToday(input); });
+}
+
 export function addDays(iso, d) {
   const t = new Date(iso + 'T00:00:00Z');
   t.setUTCDate(t.getUTCDate() + d);

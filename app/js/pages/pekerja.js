@@ -3,12 +3,13 @@
 // Semua sekatan ini dikuatkuasa di database; UI hanya menyusun paparan.
 import { $, esc, icon, toast, loadJsPdf, pdfText } from '../ui.js';
 import { sb, session, ALL_OUTLETS, outletName, outletCompany, weekStartDay } from '../session.js';
-import { rm, todayKL, addDays, endOfMonth, dateRange, dateLong, weekStartOf } from '../format.js';
+import { rm, todayKL, addDays, endOfMonth, dateRange, dateLong, weekStartOf, workDate, workDateVer, setWorkDate, markNotToday } from '../format.js';
 import { isPro, lockCard, proTag } from '../plan.js';
 import { t, locale, getLang } from '../i18n.js';
 
 const STATUS = { hadir: 'Present', separuh: 'Half day', cuti: 'Leave', tidak_hadir: 'Absent' };
 const DAY_VALUE = { hadir: 1, separuh: 0.5, cuti: 0, tidak_hadir: 0 };
+let seenWork = 0;   // versi tarikh dikongsi (format.js) yang terakhir diikut oleh Attendance
 const state = { tab: 'kehadiran', date: null, from: null, to: null, preset: 'bulan_ini', payTab: null };   // payTab: jenis gaji dipapar di Payroll
 let employees = [];
 let payMethods = null;
@@ -99,7 +100,13 @@ function presetRange(preset) {
 export default {
   async render(view) {
     state.tab = tabFromHash();
-    state.date = state.date || todayKL();
+    if (state.dateOn !== todayKL()) { state.date = todayKL(); state.dateOn = todayKL(); }   // hari bertukar: mula semula hari ini
+    // Tarikh dikongsi berubah (cth. dipilih di Rekod/Report): Attendance ikut (tak boleh hari depan).
+    if (workDateVer() !== seenWork) {
+      seenWork = workDateVer();
+      const d = workDate(null);
+      if (d && d <= todayKL()) state.date = d;
+    }
     if (!state.from) [state.from, state.to] = presetRange(state.preset);
     const tabs = { kehadiran: t('Attendance'), pekerja: t('Staff'), gaji: isPro() ? t('Payroll') : `${t('Payroll')} ${proTag()}` };
     view.innerHTML = `
@@ -156,7 +163,7 @@ async function renderAttendanceDay(box) {
   const active = employees.filter(e => e.active);
   box.innerHTML = `
     <section class="card stack">
-      <label class="field">${t('Date')}<input id="atDate" type="date" max="${todayKL()}" value="${state.date}"></label>
+      <label class="field">${t('Date')}<input id="atDate" type="date" max="${todayKL()}" value="${state.date}"${state.date !== todayKL() ? ' class="not-today"' : ''}></label>
       <p class="greet-sub" id="atSummary"></p>
       <button class="btn ghost block" id="atAll" type="button">${t('Mark all unmarked: Present')}</button>
       <button class="btn link block" id="atUndo" type="button">${icon('undo', 'ic-sm')} ${t('Undo last bulk marking')}</button>
@@ -238,7 +245,7 @@ async function renderAttendanceDay(box) {
   });
   $('atDate').addEventListener('change', e => {
     if (!e.target.value || e.target.value > todayKL()) { e.target.value = state.date; return; }
-    state.date = e.target.value; load();
+    state.date = e.target.value; setWorkDate(state.date); seenWork = workDateVer(); markNotToday(e.target); load();
   });
   $('atAll').onclick = async () => {
     const todo = active.filter(e => !marks.has(e.id) && !locked(e.id));   // hari dibayar tidak disentuh
