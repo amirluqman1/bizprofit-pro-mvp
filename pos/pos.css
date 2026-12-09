@@ -377,3 +377,10 @@ svg:not([width]) { width: 1em; height: 1em; fill: none; stroke: currentColor; st
 .receipt-paper .b { font-weight: 700; }
 .receipt-paper .t { transform: scaleY(2); transform-origin: center; margin: .5em 0; }   /* tinggi ganda, lebar sama (macam printer) */
 .row .main[data-view] { cursor: pointer; }
+
+/* Harga terbuka (Fasa 44): kalkulator harga */
+.op-amount { font-family: var(--mono); font-size: 40px; font-weight: 700; text-align: center; padding: 14px 8px; background: var(--input); border: 1px solid var(--line-2); border-radius: 14px; font-variant-numeric: tabular-nums; }
+.op-amount.empty { color: var(--muted); }
+.op-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.op-key { appearance: none; border: 1px solid var(--line-2); background: var(--raise); color: inherit; border-radius: 14px; min-height: 64px; font-size: 26px; font-weight: 600; font-family: var(--mono); cursor: pointer; }
+.op-key:active { background: var(--input); }

@@ -345,3 +345,14 @@ Ujian D dalam `tests/pos-pay-late-receipt.test.js` (mutasi tanpa had masa = gaga
 - Betulkan sekali: ralat JS bila tinggalkan Key In / Sales sebelum senarai harian siap dimuat (`rekod.js` loadDay, `tutupsesi.js` loadDay).
 - Ujian: `tests/app-rekod-date.test.js` (12 kes, EN/BM, owner/staff, hari bertukar, lewat malam; mutasi: Report dirosakkan, 2 kes gagal).
   `tests/app-payslip-view.test.js` kes A-C gagal dalam sandbox walau tanpa perubahan ini (muat turun PDF, CDN jsPDF disekat); bukan berkaitan.
+
+## Fasa 44: harga terbuka POS (9 Dis, permintaan pengguna: menu tanpa harga, taip harga masa jual macam kalkulator)
+- **Migration `20261209_fasa44_harga_terbuka_pos.sql` + ujian `supabase/tests/20261209_fasa44_ujian.sql` (0 gagal; ujian mutasi: 11 gagal bila trigger lama dipulihkan). BELUM dijalankan di production** (perlu izin pengguna; kod POS tahan bila belum).
+- Sebab perlu database: trigger `pos_items_before_write` SENTIASA tulis ganti `unit_price` dari menu (tablet tak boleh hantar harga). Dibuktikan 9 Dis (baca production): fungsi sama dengan repo (hash teks tanpa ruang kosong/komen sepadan), lajur baru belum wujud.
+- `menu_items.open_price` (bool) + `pos_order_items.custom_price` (0.01 hingga 99,999.99; staff boleh INSERT sahaja, tak boleh UPDATE). Menu open_price: custom_price WAJIB, `unit_price = custom_price`;
+  tiada pilihan harga penuh (variant); add-on/modifier dikira database dan ditambah. Menu biasa: custom_price dibuang senyap. Pecah bil (Fasa 43) menyalin `unit_price` (trigger dilangkau), jadi harga ikut ke bil baru.
+- Kenapa BUKAN "harga kosong = terbuka": RM0 sudah ada makna (menu Food Cost tanpa harga disorok dari POS; menu RM0 + add-on = harga dari add-on). Guna kosong akan menayangkan menu Food Cost di POS. Jadi suis eksplisit **"Open price"** dalam Edit menu (owner/admin).
+- POS: `pos/js/openprice.js` (kalkulator, digit sahaja, 2 digit akhir = sen, had RM 99,999.99, papan kekunci fizikal). Ketuk menu open price → kalkulator → (add-on kalau ada) → troli. Baris dengan harga sama digabung; harga lain = baris baru.
+  Menu open price tak boleh jadi add-on menu lain (ditapis di `addonsFor`; DB akan tolak sebab tiada custom_price). `loadMenus` cuba `open_price` dahulu, jatuh balik tanpa lajur itu (`st.hasOpenPrice`).
+- Ujian: `tests/pos-open-price.test.js` (4 senario: aliran penuh EN, BM + phone 390px, lajur belum wujud, suis Edit menu; 2 mutasi tertangkap).
+- Belum dibuat: ubah harga baris open price selepas masuk troli (padam & taip semula); had RM 99,999.99 tetap; paparan Food Cost untuk menu open price (RM0, tiada margin).

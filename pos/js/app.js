@@ -11,6 +11,7 @@ import { loadModifiers, needsSheet, pickItem, priceLabel, hasAddonPrice, modSig,
 import { sen, unitSen, subtotalSen, discountSen, discountUnits } from './calc.js';
 import { setupRefund, openRefund, refundTotals } from './refund.js';
 import { setupSplit, openSplit, splitReady } from './split.js';
+import { setupOpenPrice, askPrice } from './openprice.js';
 import { setupTheme, renderThemeList } from './theme.js';
 import { ping, saveAccount, loadAccount as loadAccountSnapshot, cachedUser, saveData, restoreData, clearSnapshots, saveBills, loadBills } from './offline.js';
 import { outbox } from './outbox.js';
@@ -190,18 +191,24 @@ function setupDialogs() {
   setupModifiers({ st, reload: loadMenus, render: renderOrder }, canEdit());
   setupRefund();
   setupSplit();
+  setupOpenPrice();
 }
 async function loadMenus() {
-  const [{ data, error }, cats] = await Promise.all([
-    sb.from('menu_items').select('id,name,selling_price,category,available,sort_order')
-      .eq('outlet_id', st.outletId).gte('selling_price', 0).order('sort_order').order('name'),
+  // open_price wujud selepas migration Fasa 44. Kalau belum, muat tanpa lajur itu (ciri harga terbuka tersembunyi).
+  const menuQ = cols => sb.from('menu_items').select(cols)
+    .eq('outlet_id', st.outletId).gte('selling_price', 0).order('sort_order').order('name');
+  const BASE = 'id,name,selling_price,category,available,sort_order';
+  let [{ data, error }, cats] = await Promise.all([
+    menuQ(BASE + ',open_price'),
     sb.from('menu_categories').select('name,color,sort_order').eq('outlet_id', st.outletId)]);
+  st.hasOpenPrice = !error;
+  if (error && /open_price/.test(error.message || '')) ({ data, error } = await menuQ(BASE));
   if (error) { toast(t('Could not load the menu.'), 'error'); st.menus = []; return; }
   st.menus = data || [];
   st.categories = cats.error ? [] : (cats.data || []);   // sebelum Fasa 22: tiada warna/susunan kategori
   await loadModifiers(st);                                // sebelum Fasa 25: tiada modifier
   // Menu berharga RM0 (cth. Food Cost tanpa harga) disorok, kecuali ada add-on tersedia: harga datang dari add-on.
-  st.menus = st.menus.filter(m => Number(m.selling_price) > 0 || hasAddonPrice(st, m.id));
+  st.menus = st.menus.filter(m => Number(m.selling_price) > 0 || m.open_price || hasAddonPrice(st, m.id));   // open_price: harga ditaip masa jual
   if (menuEditReady) saveData(st);   // selepas edit menu: kemas kini gambaran offline
 }
 // Fasa 32 (diskaun): lajur pos_orders.discount_amount wujud? Kalau belum, butang diskaun disembunyi.
@@ -292,9 +299,15 @@ $('menuGrid').addEventListener('click', async e => {
   const b = e.target.closest('[data-menu]');
   if (!b || b.disabled) return;
   const m = st.menus.find(x => x.id === b.dataset.menu);
-  let mods = [], addons = [], variant = null, qty = 1;
-  if (needsSheet(st, m)) {
-    const res = await pickItem(st, m);
+  let mods = [], addons = [], variant = null, qty = 1, typed = null;
+  // Harga terbuka: taip harga dahulu (kalkulator), kemudian add-on kalau ada. Menu disalin dengan harga ditaip supaya jumlah di skrin pilihan betul.
+  if (m.open_price) {
+    typed = await askPrice(m);
+    if (typed == null) return;   // dibatalkan
+  }
+  const mm = typed == null ? m : { ...m, selling_price: typed };
+  if (needsSheet(st, mm)) {
+    const res = await pickItem(st, mm);
     if (!res) return;   // dibatalkan
     ({ mods, addons, variant, qty } = res);
   }
@@ -302,11 +315,12 @@ $('menuGrid').addEventListener('click', async e => {
   const sig = modSig(mods) + '#' + (variant?.id || '');
   // Gabung hanya baris yang sama tepat (pilihan + add-on), tanpa nota dan tanpa add-on menu.
   const line = !addons.length && st.cart.lines.find(l => l.menuId === m.id && !l.parentId && !l.saved && !l.note && !l.removed
-    && modSig(l.mods) + '#' + (l.variantId || '') === sig && !childrenOf(st.cart.lines, l.id).length);
+    && modSig(l.mods) + '#' + (l.variantId || '') === sig && !childrenOf(st.cart.lines, l.id).length
+    && (typed == null || (l.custom && sen(l.price) === sen(typed))));   // harga terbuka: gabung hanya kalau harga sama
   if (line) line.qty += qty;
   else {
     // Pilihan harga penuh: nama "Nasi Lemak Telur", harga pilihan (DB tetapkan yang sama).
-    const parent = newLine(m, { mods, ...(variant ? { variantId: variant.id, name: `${m.name} ${variant.name}`, price: variant.price } : {}) });
+    const parent = newLine(m, { mods, ...(variant ? { variantId: variant.id, name: `${m.name} ${variant.name}`, price: variant.price } : {}), ...(typed != null ? { price: typed, custom: true } : {}) });
     st.cart.lines.push(parent, ...addons.map(a => newLine(a, { parentId: parent.id })));
   }
   renderMenuGrid(); renderCart();
@@ -425,7 +439,7 @@ async function syncCart(c = st.cart) {
   const fresh = c.lines.filter(l => !l.saved && !l.removed);
   const row = l => ({ id: l.id, order_id: c.id, menu_item_id: l.menuId, qty: l.qty, note: l.note || null,
     ...(l.mods?.length ? { modifier_ids: l.mods.map(m => m.id) } : {}), ...(l.parentId ? { parent_item_id: l.parentId } : {}),
-    ...(l.variantId ? { variant_id: l.variantId } : {}) });
+    ...(l.variantId ? { variant_id: l.variantId } : {}), ...(l.custom ? { custom_price: l.price } : {}) });   // harga terbuka (Fasa 44)
   for (const batch of [fresh.filter(l => !l.parentId), fresh.filter(l => l.parentId)]) {   // induk mesti wujud dulu
     if (!batch.length) continue;
     const { error } = await sb.from('pos_order_items').upsert(batch.map(row), { onConflict: 'id', ignoreDuplicates: true });

@@ -68,6 +68,7 @@ export const variantsFor = (st, menuId) => st.variants?.get(menuId) || [];
 const availVariants = (st, menuId) => variantsFor(st, menuId).filter(v => v.available);
 // Harga dipapar di grid: "dari RM3" jika ada pilihan.
 export function priceLabel(st, m) {
+  if (m.open_price) return t('Open price');   // harga ditaip masa jual
   const vs = availVariants(st, m.id);
   if (!vs.length && Number(m.selling_price) === 0) {   // harga asas RM0: harga datang dari add-on (paparan "dari RM x")
     const ps = addonPrices(st, m.id);
@@ -92,7 +93,7 @@ async function loadAddons(st) {
 }
 // Menu add-on untuk satu menu (hanya yang wujud dalam senarai menu POS outlet ini).
 export function addonsFor(st, menuId) {
-  return (st.addonLinks?.get(menuId) || []).map(id => st.menus.find(m => m.id === id)).filter(Boolean);
+  return (st.addonLinks?.get(menuId) || []).map(id => st.menus.find(m => m.id === id)).filter(m => m && !m.open_price);   // menu harga terbuka tak boleh jadi add-on
 }
 
 // Kumpulan untuk satu menu (hanya yang ada sekurang-kurangnya satu pilihan tersedia), ikut susunan kumpulan.

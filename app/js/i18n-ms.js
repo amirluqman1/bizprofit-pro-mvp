@@ -1373,4 +1373,11 @@ export const MS = {
   "Left in this bill": "Baki dalam bil ini",
   "Leave at least one item in this bill.": "Tinggalkan sekurang-kurangnya satu item dalam bil ini.",
   "Move to new bill": "Pindah ke bil baru",
+  "Open price": "Harga terbuka",
+  "Open price: type the price for this sale.": "Harga terbuka: taip harga untuk jualan ini.",
+  "Add to order": "Tambah ke pesanan",
+  "Clear": "Padam semua",
+  "Open price (type the price when selling)": "Harga terbuka (taip harga masa jual)",
+  "At the POS, tapping this menu opens a price keypad. Good for items sold by weight or custom orders.": "Di POS, ketuk menu ini akan buka papan kekunci harga. Sesuai untuk item ikut berat atau tempahan khas.",
+  "An open price menu cannot have \"Choose one\" choices. Remove them first.": "Menu harga terbuka tak boleh ada pilihan \"Pilih satu\". Buang dahulu.",
 };

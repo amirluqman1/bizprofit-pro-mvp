@@ -128,6 +128,8 @@ export function openMenuDialog(menu) {
   $('meCat').value = current;
   $('meNewCat').value = ''; $('meNewCat').hidden = true;
   $('meAvail').checked = menu ? menu.available : true;
+  $('meOpenBox').hidden = !st.hasOpenPrice;   // sebelum Fasa 44: tiada harga terbuka
+  $('meOpen').checked = !!(st.hasOpenPrice && menu?.open_price);
   $('meDelete').hidden = !menu;
   paintMenuMods(menu ? (st.modLinks?.get(menu.id) || []) : []);
   loadDrafts(menu); paintLists();
@@ -166,9 +168,12 @@ function paintLists() {
 // Harga menu ikut pilihan termurah: kemas kini teks sahaja (tanpa lukis semula baris, supaya kursor kekal).
 function paintPriceHint() {
   const vs = named(vDraft).map(x => Number(x.price)).filter(n => n > 0);
-  $('mePriceBox').hidden = vs.length > 0;
-  $('mePriceAuto').hidden = !vs.length;
+  const open = !!(ctx.st.hasOpenPrice && $('meOpen').checked);   // harga terbuka: tiada harga tetap, tiada "Pilih satu"
+  $('mePriceBox').hidden = open || vs.length > 0;
+  $('mePriceAuto').hidden = open || !vs.length;
   $('mePriceAuto').textContent = vs.length ? t('Price follows the choices below (from {x}).', { x: rm(Math.min(...vs)) }) : '';
+  $('meVarSec').hidden = open;
+  $('meOpenHint').hidden = !open;
 }
 function checkLists() {
   for (const [list, k] of [[vDraft, 'v'], [aDraft, 'a']]) {
@@ -263,21 +268,23 @@ async function saveMenu(e) {
   const st = ctx.st;
   const name = $('meName').value.trim();
   if (!name) { toast(t('Enter the menu name.'), 'error'); return; }
+  const open = !!(st.hasOpenPrice && $('meOpen').checked);
+  if (open && st.hasVariants && named(vDraft).length) { toast(t('An open price menu cannot have "Choose one" choices. Remove them first.'), 'error'); return; }
   const listErr = st.hasVariants ? checkLists() : null;
   if (listErr) { toast(listErr, 'error'); return; }
   // Menu yang ada pilihan: harga menu = pilihan termurah (untuk grid & Food Cost).
-  const vPrices = st.hasVariants ? named(vDraft).map(x => Number(x.price)) : [];
-  const price = vPrices.length ? Math.min(...vPrices) : Number($('mePrice').value) || 0;
+  const vPrices = st.hasVariants && !open ? named(vDraft).map(x => Number(x.price)) : [];
+  const price = open ? 0 : vPrices.length ? Math.min(...vPrices) : Number($('mePrice').value) || 0;
   // Tanpa harga asas dan tanpa "Pilih satu": dibenarkan jika ada add-on (harga datang dari add-on yang dipilih).
   const fromAddons = !vPrices.length && st.hasVariants && named(aDraft).some(x => x.available);
-  if (!(price > 0) && !fromAddons) { toast(t('Enter a price above RM 0, or add an add-on (menus without either are not shown at the POS).'), 'error'); return; }
+  if (!open && !(price > 0) && !fromAddons) { toast(t('Enter a price above RM 0, or add an add-on (menus without either are not shown at the POS).'), 'error'); return; }
   let category = $('meCat').value;
   if (category === '__new') {
     category = $('meNewCat').value.trim();
     if (!category) { toast(t('Enter the new category name.'), 'error'); return; }
   }
   category = category || null;
-  const row = { name, selling_price: Math.round(price * 100) / 100, category, available: $('meAvail').checked };
+  const row = { name, selling_price: Math.round(price * 100) / 100, category, available: $('meAvail').checked, ...(st.hasOpenPrice ? { open_price: open } : {}) };
   // Tukar kategori: letak di hujung kategori baru.
   if (editingMenu && (editingMenu.category || null) !== category) {
     row.sort_order = Math.max(0, ...st.menus.filter(m => (m.category || null) === category).map(m => m.sort_order)) + 1;
@@ -375,11 +382,15 @@ export function setupMenuEdit(c) {
     <label class="field"><span>${t('Name')}</span><input id="meName" maxlength="80" autocomplete="off" placeholder="${esc(t('e.g. Nasi Lemak Ayam'))}"></label>
     <label class="field" id="mePriceBox"><span>${t('Price (RM)')}</span><input id="mePrice" type="number" inputmode="decimal" min="0" step="0.01"><small class="muted">${t('Leave empty if the price comes from the add-ons below.')}</small></label>
     <p class="muted small" id="mePriceAuto" hidden></p>
+    <div id="meOpenBox" hidden>
+      <label class="check"><input type="checkbox" id="meOpen"> <span>${t('Open price (type the price when selling)')}</span></label>
+      <p class="muted small" id="meOpenHint" hidden>${t('At the POS, tapping this menu opens a price keypad. Good for items sold by weight or custom orders.')}</p>
+    </div>
     <label class="field"><span>${t('Category')}</span><select id="meCat"></select></label>
     <input id="meNewCat" maxlength="40" placeholder="${esc(t('New category name'))}" hidden>
     <label class="check"><input type="checkbox" id="meAvail"> <span>${t('Available today')}</span></label>
     <div id="meLists" class="stack" hidden>
-      <div class="ed-sec"><h3>${t('Choose one (full price)')}</h3>
+      <div class="ed-sec" id="meVarSec"><h3>${t('Choose one (full price)')}</h3>
         <p class="muted small">${t('e.g. Egg RM3, Chicken RM8. The receipt says "Nasi Lemak Egg". Leave empty if this menu has one price.')}</p>
         <div id="meVariants"></div><button type="button" class="btn ghost ed-add" data-addrow="v">${t('+ Add choice')}</button></div>
       <div class="ed-sec"><h3>${t('Add-ons')}</h3>
@@ -415,6 +426,7 @@ export function setupMenuEdit(c) {
   $('meDelete').onclick = deleteMenu;
   const lists = $('meLists');
   const rowOf = e => { const r = e.target.closest('[data-k]'); return r && { list: r.dataset.k === 'v' ? vDraft : aDraft, i: Number(r.dataset.i) }; };
+  $('meOpen').addEventListener('change', paintPriceHint);
   lists.addEventListener('input', e => {
     const r = rowOf(e), f = e.target.dataset.f;
     if (!r || !f) return;
