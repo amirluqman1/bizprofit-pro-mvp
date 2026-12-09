@@ -315,7 +315,7 @@ Ujian D dalam `tests/pos-pay-late-receipt.test.js` (mutasi tanpa had masa = gaga
   - **Ringkasan WhatsApp sesi Sehari (8 Dis, pengguna)**: sesi `HARI` kini tajuk "SALE RM…" sahaja (dulu "SALE LAIN"); jualan tanpa sesi kekal "SALE LAIN".
     Format ringkasan sengaja BM huruf besar untuk semua bahasa (keputusan pengguna: biar dulu). Ujian kes J.
 
-## Fasa 43: Pecah bil POS ikut item (9 Dis, BELUM dijalankan di production)
+## Fasa 43: Pecah bil POS ikut item (9 Dis, AKTIF di production 9 Dis: dijalankan pengguna, disahkan dengan select)
 - **Permintaan pengguna 9 Dis**: "POS tak boleh bayar split bill". Ciri ini memang belum pernah wujud. Pengguna mahu DUA jenis: (1) pecah item ikut orang
   (Fasa 43, siap dahulu), (2) satu bil dibayar dengan beberapa kaedah (cth. RM20 cash + RM30 QR): **belum dibuat**, fasa seterusnya. Keputusan pengguna untuk (2):
   refund bil berbilang kaedah = **kasir pilih kaedah** (tak lebih daripada jumlah dibayar guna kaedah itu; laci hanya terkesan kalau cash); **paling banyak SATU

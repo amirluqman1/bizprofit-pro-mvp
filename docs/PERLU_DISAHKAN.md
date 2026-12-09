@@ -3,7 +3,7 @@
 Senarai ujian di peranti/login sebenar yang belum disahkan.
 
 ### Perlu disahkan pengguna (belum diuji dengan login sebenar)
-- **POS Fasa 43 pecah bil (selepas SQL dijalankan)**: bil 3 item (satu dengan add-on), Split bill, pindah 1 item ke bil baru "Ali", bayar bil baru, semak bil asal di Open bills (item & jumlah betul), tutup shift dan semak Rekod.
+- **POS Fasa 43 pecah bil (SQL aktif 9 Dis; tinggal uji di app sebenar)**: bil 3 item (satu dengan add-on), Split bill, pindah 1 item ke bil baru "Ali", bayar bil baru, semak bil asal di Open bills (item & jumlah betul), tutup shift dan semak Rekod.
 - POS 6 Dis (laci/resit keluar sendiri): bayar tunai biasa di APK -> resit + laci sekali; ☰ > Print log tunjuk masa setiap cetakan; matikan data seketika selepas tekan bayar -> laci terbuka dalam ~10s tanpa resit, "Print again" berfungsi bila talian kembali, tiada resit keluar sendiri kemudian.
 - **(2 Dis) Di tablet POS (APK natif) dengan printer Z58-III**: kepala POS tak lagi bertindih bar status (`viewport-fit=cover` dibuang); mod OFFLINE (tutup wifi, tutup app, buka semula tanpa internet); butang Open cash drawer (menu ☰) + laci terbuka bila bayar tunai; cetak resit tunai penuh; Back; kebenaran Bluetooth kali pertama; pasang di tablet KEDUA melalui `outletcfo.app/download/`.
 - **(2 Dis) Jualan POS (`#/jualanpos`) dengan data sebenar**: pilih Semalam / 7 hari / julat Custom dan banding dengan jualan sebenar + tutup shift; semak diskaun, refund dan pecahan staf. Hanya owner/admin nampak.

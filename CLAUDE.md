@@ -95,7 +95,7 @@ Ujian Playwright: dalam sandbox, `serviceWorkers: 'block'` untuk ujian biasa (SW
   keluarkan sebagai ralat "HASIL UJIAN" supaya semuanya rollback.
 - Ujian mesti uji pengasingan antara syarikat (`business_id` lain) setiap kali ada table/policy baru.
 - Fasa 14 (off day, elaun/potongan tetap, advance ansuran) ada draf tapi **belum** di repo/database;
-  tunggu bahagian app siap dulu. Nombor fasa seterusnya: 44 (12b, 15–43 sudah digunakan; 43 = pecah bil POS, BELUM di production; ringkasan 36–42 dalam seksyen Status semasa dan `docs/SEJARAH_FASA.md`; Fasa 35 diskaun tetap, 33 bayar offline, 34 satu baris Rekod setiap kaedah bayaran: aktif di production 1 Dis).
+  tunggu bahagian app siap dulu. Nombor fasa seterusnya: 44 (12b, 15–43 sudah digunakan; 43 = pecah bil POS, aktif di production 9 Dis; ringkasan 36–42 dalam seksyen Status semasa dan `docs/SEJARAH_FASA.md`; Fasa 35 diskaun tetap, 33 bayar offline, 34 satu baris Rekod setiap kaedah bayaran: aktif di production 1 Dis).
 - Tarikh fail tak ikut susunan nombor fasa (cth. `20261123_fasa15` sebelum `20261124_fasa13`). Fasa 12b,
   15, 16, 17 asalnya dari PR #25 dan dinamakan semula supaya tak bertembung dengan draf Fasa 14.
 - Sejarah migration dalam Supabase tak lengkap (ada yang dijalankan terus di SQL Editor). Untuk tahu
@@ -146,7 +146,7 @@ Ujian Playwright: dalam sandbox, `serviceWorkers: 'block'` untuk ujian biasa (SW
 - Satu commit satu perubahan yang logik.
 
 ## Status semasa (ringkas; butiran penuh dalam `docs/`)
-Dikemas kini 4 Dis 2026. Fasa 12–42 SEMUA aktif di production (Fasa 14 = draf lama, belum di repo; nombor fasa seterusnya **44**; Fasa 43 pecah bil POS ditulis 9 Dis, BELUM dijalankan, lihat `docs/SEJARAH_FASA.md`; pecah kaedah bayaran belum dibuat).
+Dikemas kini 4 Dis 2026. Fasa 12–42 SEMUA aktif di production (Fasa 14 = draf lama, belum di repo; nombor fasa seterusnya **44**; Fasa 43 pecah bil POS AKTIF di production 9 Dis (disahkan dengan select), lihat `docs/SEJARAH_FASA.md`; pecah kaedah bayaran belum dibuat).
 - Fasa 36: `asingkan_outlet` (3 syarikat keluarga sudah diasingkan 3 Dis: Amir Food, RA World Resources, Kedai Tiga Intan; semua Business). Fasa 37/38: had akaun kira owner, Pro 5.
 - Fasa 39-41: kunci peranti, gantung akaun lebihan, satu peranti aktif; `device_gate` dipasang dan mod enforce HIDUP (lihat seksyen Kunci peranti).
 - **Fasa 42 (takeover dimatikan, `allow_takeover` = false) AKTIF di production 4 Dis (disahkan dengan select) dan app (mesej skrin sekat) sudah di `main`.** Peraturan disengajakan, bukan kebetulan susunan permintaan.
