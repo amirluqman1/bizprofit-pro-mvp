@@ -2,10 +2,10 @@
 // Strategi: rangkaian dahulu (versi terkini bila ada talian), jatuh balik ke simpanan bila rangkaian gagal atau lambat.
 // Panggilan ke Supabase TIDAK disentuh (data diurus oleh pos/js/offline.js).
 // Tambah fail JS/CSS baharu dalam pos/ atau app/js yang diimport POS? Tambah ke SHELL dan naikkan CACHE.
-const CACHE = 'bizprofit-pos-v24';
+const CACHE = 'bizprofit-pos-v25';
 const SHELL = [
   './', './index.html', './pos.css', './manifest.webmanifest',
-  './js/app.js', './js/printer.js', './js/printer-native.js', './js/shift.js', './js/modifiers.js', './js/inject.js', './js/refund.js', './js/theme.js', './js/menu-edit.js', './js/offline.js', './js/outbox.js', './js/backstack.js', './js/calc.js',
+  './js/app.js', './js/printer.js', './js/printer-native.js', './js/shift.js', './js/modifiers.js', './js/inject.js', './js/refund.js', './js/theme.js', './js/menu-edit.js', './js/offline.js', './js/outbox.js', './js/backstack.js', './js/calc.js', './js/split.js',
   '../config.js',
   '../app/js/ui.js', '../app/js/session.js', '../app/js/i18n.js', '../app/js/i18n-ms.js', '../app/js/format.js',
   '../app/icons/icon-192.png', '../app/icons/icon-512.png'

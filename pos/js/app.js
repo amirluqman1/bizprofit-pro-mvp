@@ -10,6 +10,7 @@ import { setupShift, loadShift, restoreShift, needsShift, renderShiftToday } fro
 import { loadModifiers, needsSheet, pickItem, priceLabel, hasAddonPrice, modSig, setupModifiers } from './modifiers.js';
 import { sen, unitSen, subtotalSen, discountSen, discountUnits } from './calc.js';
 import { setupRefund, openRefund, refundTotals } from './refund.js';
+import { setupSplit, openSplit, splitReady } from './split.js';
 import { setupTheme, renderThemeList } from './theme.js';
 import { ping, saveAccount, loadAccount as loadAccountSnapshot, cachedUser, saveData, restoreData, clearSnapshots, saveBills, loadBills } from './offline.js';
 import { outbox } from './outbox.js';
@@ -149,7 +150,8 @@ async function loadOfflineSupport() {
 }
 
 async function loadOutletData() {
-  await Promise.all([loadSettings(), loadMenus(), loadMethods(), loadShift(), loadDiscountSupport(), loadOfflineSupport()]);
+  await Promise.all([loadSettings(), loadMenus(), loadMethods(), loadShift(), loadDiscountSupport(), loadOfflineSupport(),
+    splitReady().then(ok => { st.hasSplit = ok; })]);   // Fasa 43: pecah bil
   saveData(st);   // gambaran untuk bila tiada talian
 }
 
@@ -187,6 +189,7 @@ function setupDialogs() {
   setupMenuEdit({ st, reload: loadMenus, render: renderOrder });
   setupModifiers({ st, reload: loadMenus, render: renderOrder }, canEdit());
   setupRefund();
+  setupSplit();
 }
 async function loadMenus() {
   const [{ data, error }, cats] = await Promise.all([
@@ -343,6 +346,8 @@ function renderCart() {
   $('saveBill').disabled = !lines.length;
   $('saveBill').textContent = c.existing ? t('Update bill') : t('Save bill');
   $('voidBill').hidden = !c.existing;
+  // Pecah bil: perlu Fasa 43 dan sekurang-kurangnya 2 pinggan/item (add-on tak dikira, ia ikut induk).
+  $('splitBill').hidden = !st.hasSplit || lines.filter(l => !l.parentId).reduce((a, l) => a + l.qty, 0) < 2;
   const n = lines.reduce((a, l) => a + l.qty, 0);
   $('cartBarText').textContent = n ? t(n === 1 ? '{n} item' : '{n} items', { n }) : t('Cart is empty');
   $('cartBarTotal').textContent = rm(total);
@@ -586,6 +591,32 @@ $('saveBill').onclick = async () => {
     if (isNetErr(e)) { st.offline = true; paintNet(); try { await saveBillOffline(); } finally { renderCart(); } return; }   // talian putus semasa simpan
     toast(t('Could not save: ') + errText(e), 'error'); renderCart();
   }
+};
+
+// Pecah bil (Fasa 43): simpan bil dulu (item baru masuk pelayan + slip dapur macam "Save bill"), kemudian pilih item untuk bil baru.
+// Selepas berjaya, bil BARU dibuka di troli untuk dibayar; baki kekal dalam Open bills.
+$('splitBill').onclick = async () => {
+  if (needOnline()) return;
+  const btn = $('splitBill');
+  btn.disabled = true;
+  try {
+    const kitchen = await syncCart();
+    const { data } = await sb.from('pos_orders').select('order_no').eq('id', st.cart.id).maybeSingle();
+    st.cart.orderNo = data?.order_no || st.cart.orderNo;
+    outbox.del(st.cart.id).catch(() => {});   // salinan offline (kalau ada) sudah di pelayan
+    renderCart(); refreshOpenCount();
+    if (st.settings.kitchen_slip && kitchen.length) await tryPrint(kitchenSlip(st.cart, kitchen), false, { label: t('Kitchen slip') });
+  } catch (e) {
+    if (isNetErr(e)) { st.offline = true; paintNet(); }
+    toast(t('Could not save: ') + errText(e), 'error'); renderCart(); return;
+  } finally { btn.disabled = false; }
+  openSplit(st.cart, { onDone: async newId => {
+    const { data: o } = await sb.from('pos_orders').select('*').eq('id', newId).maybeSingle();
+    const items = o ? await itemsOf([newId]) : [];
+    st.cart = o ? cartFromServer(o, items) : newCart();
+    renderOrder(); refreshOpenCount();
+    if (o) openCart(); else closeCart();
+  } });
 };
 
 $('voidBill').onclick = async () => {

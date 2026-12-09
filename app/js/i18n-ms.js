@@ -1358,4 +1358,17 @@ export const MS = {
   "Drawer spending": "Belanja laci",
   "e.g. Ice": "cth. Ais",
   "Remove this spending": "Buang belanja ini",
+  // POS: pecah bil (Fasa 43)
+  "Split bill": "Pecah bil",
+  "Split bill {x}": "Pecah bil {x}",
+  "{n} in bill": "{n} dalam bil",
+  "Could not split the bill: ": "Tak dapat pecah bil: ",
+  "New bill created{x}. The rest stays in Open bills.": "Bil baru dibuat{x}. Bakinya kekal di Bil terbuka.",
+  "Choose the items for the new bill. The rest stays in this bill.": "Pilih item untuk bil baru. Bakinya kekal dalam bil ini.",
+  "New bill name (optional)": "Nama bil baru (pilihan)",
+  "e.g. Ali": "cth. Ali",
+  "New bill": "Bil baru",
+  "Left in this bill": "Baki dalam bil ini",
+  "Leave at least one item in this bill.": "Tinggalkan sekurang-kurangnya satu item dalam bil ini.",
+  "Move to new bill": "Pindah ke bil baru",
 };
