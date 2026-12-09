@@ -158,7 +158,9 @@ dialog::backdrop { background: rgba(15, 23, 42, .55); }
 #doneBody.is-cash .done-total { order: 3; font-size: 22px; color: var(--muted); }
 #doneBody.is-cash .done-disc { order: 4; }
 #doneBody.is-cash .done-print { order: 5; }
-#doneBody.is-cash .done-actions { order: 6; }
+#doneBody.is-cash #doneRest { order: 6; }
+#doneBody.is-cash .done-actions { order: 7; }
+#doneRest { width: 100%; }
 .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--toast-bg); color: #fff; border: 1px solid var(--toast-bg); border-radius: 12px; padding: 12px 16px; z-index: 50; max-width: calc(100vw - 32px); box-shadow: 0 10px 30px rgba(0,0,0,.4); }
 .sync-chip { border-color: var(--amber); color: var(--amber); font-weight: 600; cursor: pointer; }
 .sync-chip.warn { border-color: var(--red); color: var(--red); }

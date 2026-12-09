@@ -508,6 +508,7 @@ async function finishOfflinePay(method, cash, since = Date.now()) {
   st.cart = newCart(); renderOrder(); closeCart();
   st.lastReceipt = receipt; st.lastOrderId = c.id;
   showDone({ total: totalSen / 100, subtotal: subSen / 100, discount: dc.sen / 100, change: receipt.order.change_amount }, receipt, method);
+  offerRest(c.rest);
   await paintSync();
   let bytes = receiptBytes(receipt, { drawer: cash != null });
   if (st.settings.kitchen_slip && kitchen.length) bytes = concat(bytes, kitchenSlip({ ...c, orderNo: null }, kitchen));
@@ -610,10 +611,14 @@ $('splitBill').onclick = async () => {
     if (isNetErr(e)) { st.offline = true; paintNet(); }
     toast(t('Could not save: ') + errText(e), 'error'); renderCart(); return;
   } finally { btn.disabled = false; }
+  const fromId = st.cart.id;
   openSplit(st.cart, { onDone: async newId => {
-    const { data: o } = await sb.from('pos_orders').select('*').eq('id', newId).maybeSingle();
-    const items = o ? await itemsOf([newId]) : [];
+    const { data: os } = await sb.from('pos_orders').select('*').in('id', [newId, fromId]);
+    const items = os?.length ? await itemsOf(os.map(x => x.id)) : [];
+    const o = os?.find(x => x.id === newId), from = os?.find(x => x.id === fromId);
     st.cart = o ? cartFromServer(o, items) : newCart();
+    // Ingat baki (bil asal) pada troli bil baru: selepas bil baru dibayar, skrin "Paid" tawar bayar baki terus (tak perlu cari di Open bills).
+    if (o && from) st.cart.rest = cartFromServer(from, items);
     renderOrder(); refreshOpenCount();
     if (o) openCart(); else closeCart();
   } });
@@ -794,6 +799,7 @@ $('payConfirm').onclick = async () => {
   // Ambil resit dengan had masa: tanpanya, internet perlahan boleh buat resit (dan laci) keluar beberapa minit kemudian.
   // Kalau resit lewat sampai, hasilnya diabaikan (tiada cetakan); "Print again" ambil semula.
   showDone(data, null, method);   // terus papar "siap" (jumlah + baki dari pos_pay_order); jangan tunggu resit
+  offerRest(cart.rest);           // pecah bil: tawar bayar baki bil asal (tak ditunggu; cetakan resit tak tertangguh)
   $('donePrint').textContent = t('Printing receipt…');
   let receipt = null;
   try { receipt = await within(fetchReceipt(cart.id), RECEIPT_WAIT_MS); } catch { /* lihat di bawah */ }
@@ -838,6 +844,42 @@ function showDone(res, receipt, method = '') {
   if (!$('doneDialog').open) $('doneDialog').showModal();   // showModal() dua kali melontar ralat
 }
 $('doneNext').onclick = () => $('doneDialog').close();
+
+// ----- Pecah bil: bayar baki terus dari skrin "Paid" -----
+// rest = troli bil asal yang diingat semasa pecah. Dalam talian: ambil semula dari pelayan (mungkin sudah diubah/dibayar di tablet lain);
+// tiada talian: guna salinan yang diingat. Bil asal sudah dibayar/dibatalkan = tiada tawaran.
+let restCart = null;
+function paintRest() {
+  const on = !!restCart;
+  $('doneRest').hidden = !on;
+  $('doneNext').classList.toggle('primary', !on); $('doneNext').classList.toggle('ghost', on);
+  $('doneNext').textContent = on ? t('Keep the rest in Open bills') : t('Next order');
+  if (on) $('doneRest').textContent = t('Pay the rest{x} · {y}', { x: restCart.orderNo ? ' #' + restCart.orderNo : '', y: rm(cartTotalOf(restCart) / 100) });
+}
+const cartTotalOf = c => subtotalSen(c.lines.filter(l => !l.removed));
+async function offerRest(rest) {
+  restCart = rest ? clone(rest) : null;
+  paintRest();
+  if (!rest || st.offline) return;
+  try {
+    const { data: o } = await within(sb.from('pos_orders').select('*').eq('id', rest.id).maybeSingle(), RECEIPT_WAIT_MS);
+    if (restCart?.id !== rest.id) return;                          // tawaran lain sudah menggantikan
+    if (!o || o.status !== 'terbuka') { restCart = null; paintRest(); return; }
+    const items = await itemsOf([o.id]);
+    if (restCart?.id !== rest.id) return;
+    const fresh = cartFromServer(o, items);
+    restCart = fresh.lines.length ? fresh : null;
+    paintRest();
+  } catch { /* guna salinan yang diingat */ }
+}
+$('doneRest').onclick = () => {
+  if (!restCart) return;
+  st.cart = restCart; restCart = null;
+  $('doneDialog').close();
+  renderOrder(); openCart();
+  $('payBtn').click();   // terus ke skrin bayar baki
+};
+$('doneDialog').addEventListener('close', () => { if (restCart) { restCart = null; paintRest(); } });   // baki kekal di Open bills
 $('reprint').onclick = async () => {
   try { if (!st.lastReceipt && st.lastOrderId) st.lastReceipt = await fetchReceipt(st.lastOrderId); }
   catch { $('donePrint').textContent = t('Paid. Receipt could not be loaded. Tap "Print again" when the connection is back.'); return; }

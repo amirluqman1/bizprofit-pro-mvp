@@ -15,8 +15,8 @@ const TABLES = {
 };
 
 async function run({ splitTable = true, lang = 'en', width = 1024 } = {}) {
-  const browser = await chromium.launch(); const errors = []; const splits = []; const posted = [];
-  let failNext = false, newId = null;
+  const browser = await chromium.launch(); const errors = []; const splits = []; const posted = []; const pays = [];
+  let failNext = false, newId = null, fromId = null, fromStatus = 'terbuka';
   const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width, height: 760 } });
   await ctx.addInitScript(([ref, s, l]) => { localStorage.setItem(`sb-${ref}-auth-token`, JSON.stringify(s)); localStorage.setItem('bp.lang', l); }, [REF, SESSION, lang]);
   await ctx.route('**/cdn.jsdelivr.net/**', r => r.fulfill({ path: SB, contentType: 'application/javascript' }));
@@ -30,31 +30,38 @@ async function run({ splitTable = true, lang = 'en', width = 1024 } = {}) {
     if (p.endsWith('/rpc/current_plan')) return json('business');
     if (p.endsWith('/rpc/pos_offline_ready')) return json(true);
     if (p.endsWith('/rpc/pos_split_order')) {
-      const a = JSON.parse(req.postData() || '{}'); splits.push(a); newId = a.p_new_order;
+      const a = JSON.parse(req.postData() || '{}'); splits.push(a); newId = a.p_new_order; fromId = a.p_order;
       if (failNext) { failNext = false; return json({ message: 'Ralat ujian', code: 'P0001' }, 400); }
       return json({ order_id: a.p_new_order, order_no: 7, already: false });
     }
+    if (p.endsWith('/rpc/pos_pay_order')) { pays.push(JSON.parse(req.postData() || '{}')); return json({ total: 5, subtotal: 5, discount: 0, change: null, order_no: 7, already_paid: false }); }
     if (p === '/rest/v1/pos_order_splits') return splitTable ? json([]) : json({ message: 'relation does not exist', code: '42P01' }, 404);
     if (req.method() !== 'GET') { posted.push({ p, m: req.method(), body: req.postData() }); return json(one ? {} : []); }
-    if (p === '/rest/v1/pos_orders' && newId && url.search.includes(newId)) {
-      const o = { id: newId, order_no: 7, order_type: 'makan_sini', table_no: null, label: 'Ali', status: 'terbuka', created_at: new Date().toISOString() };
-      return json(one ? o : [o]);
+    const now = new Date().toISOString();
+    const ORD = { [newId]: { id: newId, order_no: 7, order_type: 'makan_sini', table_no: null, label: 'Ali', status: 'terbuka', created_at: now },
+                  [fromId]: { id: fromId, order_no: 6, order_type: 'makan_sini', table_no: null, label: null, status: fromStatus, created_at: now } };
+    const ITM = [{ id: 'n1', order_id: newId, menu_item_id: 'm1', name: 'Nasi Lemak', unit_price: 5, qty: 1, line_total: 5, note: null, removed_at: null, created_at: now, modifiers: [] },
+                 { id: 'r1', order_id: fromId, menu_item_id: 'm1', name: 'Nasi Lemak', unit_price: 5, qty: 1, line_total: 5, note: null, removed_at: null, created_at: now, modifiers: [] },
+                 { id: 'r2', order_id: fromId, menu_item_id: 'm2', name: 'Teh', unit_price: 2.5, qty: 1, line_total: 2.5, note: null, removed_at: null, created_at: now, modifiers: [] }];
+    if (p === '/rest/v1/pos_orders' && newId && (url.search.includes(newId) || url.search.includes(fromId))) {
+      const rows = Object.values(ORD).filter(o => url.search.includes(o.id));
+      return json(one ? rows[0] : rows);
     }
-    if (p === '/rest/v1/pos_order_items' && newId && url.search.includes(newId)) {
-      return json([{ id: 'n1', order_id: newId, menu_item_id: 'm1', name: 'Nasi Lemak', unit_price: 5, qty: 1, line_total: 5, note: null, removed_at: null, created_at: new Date().toISOString(), modifiers: [] }]);
+    if (p === '/rest/v1/pos_order_items' && newId && (url.search.includes(newId) || url.search.includes(fromId))) {
+      return json(ITM.filter(i => url.search.includes(i.order_id)));
     }
     const rows = TABLES[p] ?? [];
     return json(one ? (rows[0] ?? {}) : rows);
   });
   const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
   await page.goto(BASE + '/pos/'); await page.waitForSelector('#menuGrid .mi');
-  return { browser, page, errors, splits, posted, fail: () => { failNext = true; } };
+  return { browser, page, errors, splits, posted, pays, fail: () => { failNext = true; }, setFrom: v => { fromStatus = v; } };
 }
 
 (async () => {
   // 1. Aliran penuh (EN, tablet)
   {
-    const { browser, page, errors, splits, posted, fail } = await run();
+    const { browser, page, errors, splits, posted, pays, fail, setFrom } = await run();
     await page.click('#menuGrid .mi >> nth=0');
     assert.equal(await page.isHidden('#splitBill'), true, 'satu item: tiada butang pecah');
     await page.click('#menuGrid .mi >> nth=0'); await page.click('#menuGrid .mi >> nth=1');   // Nasi x2, Teh x1
@@ -86,6 +93,45 @@ async function run({ splitTable = true, lang = 'en', width = 1024 } = {}) {
     await page.waitForTimeout(300);
     assert.match(await page.textContent('#cartInfo'), /#7/, 'bil baru #7 dibuka di troli');
     assert.equal((await page.textContent('#cartTotal')).trim(), 'RM 5.00');
+    // Bayar bil baru (QR) -> skrin Paid tawar "Pay the rest #6 · RM 7.50" -> tekan -> terus skrin bayar baki
+    await page.click('#payBtn'); await page.waitForSelector('#payDialog[open]');
+    await page.click('[data-method="QR"]'); await page.click('#payConfirm');
+    await page.waitForSelector('#doneDialog[open]'); await page.waitForTimeout(400);
+    assert.equal(pays.length, 1); assert.equal(pays[0].p_order, splits[1].p_new_order);
+    assert.equal(await page.isVisible('#doneRest'), true, 'tawaran bayar baki nampak');
+    assert.match(await page.textContent('#doneRest'), /Pay the rest #6 · RM 7\.50/);
+    assert.match(await page.textContent('#doneNext'), /Keep the rest in Open bills/);
+    await page.click('#doneRest');
+    await page.waitForSelector('#payDialog[open]');
+    assert.equal((await page.textContent('#payTotal')).trim(), 'RM 7.50', 'skrin bayar baki terus dibuka');
+    await page.click('[data-method="QR"]'); await page.click('#payConfirm');
+    await page.waitForSelector('#doneDialog[open]'); await page.waitForTimeout(400);
+    assert.equal(pays.length, 2); assert.equal(pays[1].p_order, splits[1].p_order, 'baki = bil asal dibayar');
+    assert.equal(await page.isHidden('#doneRest'), true, 'bil biasa: tiada tawaran baki');
+    assert.match(await page.textContent('#doneNext'), /Next order/);
+    await page.click('#doneNext');
+    assert.deepEqual(errors, []);
+    await browser.close();
+  }
+  // 1b. "Keep the rest in Open bills" -> troli kosong; bil asal dah dibayar di tablet lain -> tiada tawaran
+  for (const mode of ['keep', 'paid-elsewhere']) {
+    const { browser, page, errors, pays, setFrom } = await run();
+    await page.click('#menuGrid .mi >> nth=0'); await page.click('#menuGrid .mi >> nth=0'); await page.click('#menuGrid .mi >> nth=1');
+    await page.click('#splitBill'); await page.waitForSelector('#splitDialog[open]');
+    await page.click('#spItems [data-k="0"] [data-act="plus"]'); await page.click('#spConfirm');
+    await page.waitForSelector('#splitDialog', { state: 'hidden' }); await page.waitForTimeout(300);
+    if (mode === 'paid-elsewhere') setFrom('dibayar');
+    await page.click('#payBtn'); await page.waitForSelector('#payDialog[open]');
+    await page.click('[data-method="QR"]'); await page.click('#payConfirm');
+    await page.waitForSelector('#doneDialog[open]'); await page.waitForTimeout(500);
+    if (mode === 'keep') {
+      assert.equal(await page.isVisible('#doneRest'), true);
+      await page.click('#doneNext');
+      assert.equal((await page.textContent('#cartTotal')).trim(), 'RM 0.00', 'simpan baki: troli kosong (baki kekal di Open bills)');
+    } else {
+      assert.equal(await page.isHidden('#doneRest'), true, 'bil asal sudah dibayar di tablet lain: tiada tawaran');
+    }
+    assert.equal(pays.length, 1);
     assert.deepEqual(errors, []);
     await browser.close();
   }
@@ -110,5 +156,5 @@ async function run({ splitTable = true, lang = 'en', width = 1024 } = {}) {
     assert.deepEqual(errors, []);
     await browser.close();
   }
-  console.log('OK: pecah bil (simpan dulu, pilih item, amaran semua item, cuba semula ID sama, bil baru dibuka), tersembunyi tanpa Fasa 43, BM 375px');
+  console.log('OK: pecah bil (simpan dulu, pilih item, amaran semua item, cuba semula ID sama, bil baru dibuka, bayar baki terus dari skrin Paid, simpan baki, baki dibayar di tablet lain), tersembunyi tanpa Fasa 43, BM 375px');
 })().catch(e => { console.error('GAGAL:', e.message); process.exit(1); });

@@ -67,7 +67,7 @@ async function confirmSplit() {
   $('spConfirm').textContent = label;
   if (error) { toast(t('Could not split the bill: ') + (error.message || ''), 'error'); paint(); return; }
   $('splitDialog').close();
-  toast(t('New bill created{x}. The rest stays in Open bills.', { x: data?.order_no ? ' #' + data.order_no : '' }));
+  toast(t('New bill{x} is open. After it is paid, you can pay the rest straight away.', { x: data?.order_no ? ' #' + data.order_no : '' }));
   await cur.onDone?.(cur.newId);
 }
 
