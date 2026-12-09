@@ -314,3 +314,19 @@ Ujian D dalam `tests/pos-pay-late-receipt.test.js` (mutasi tanpa had masa = gaga
     16:00 ke atas = Malam; selain itu Siang. Ujian kes I (jam tetap `page.clock`).
   - **Ringkasan WhatsApp sesi Sehari (8 Dis, pengguna)**: sesi `HARI` kini tajuk "SALE RM…" sahaja (dulu "SALE LAIN"); jualan tanpa sesi kekal "SALE LAIN".
     Format ringkasan sengaja BM huruf besar untuk semua bahasa (keputusan pengguna: biar dulu). Ujian kes J.
+
+## Fasa 43: Pecah bil POS ikut item (9 Dis, BELUM dijalankan di production)
+- **Permintaan pengguna 9 Dis**: "POS tak boleh bayar split bill". Ciri ini memang belum pernah wujud. Pengguna mahu DUA jenis: (1) pecah item ikut orang
+  (Fasa 43, siap dahulu), (2) satu bil dibayar dengan beberapa kaedah (cth. RM20 cash + RM30 QR): **belum dibuat**, fasa seterusnya. Keputusan pengguna untuk (2):
+  refund bil berbilang kaedah = **kasir pilih kaedah** (tak lebih daripada jumlah dibayar guna kaedah itu; laci hanya terkesan kalau cash); **paling banyak SATU
+  bahagian cash** setiap bil. Yang perlu diubah untuk (2): `pos_pay_order` + `pos_pay_order_offline`, `pos_post_shift` (Rekod satu baris setiap kaedah, Fasa 34),
+  jangkaan laci shift, refund, `pos_void_order`, tab Today/Summary, `#/jualanpos`, resit.
+- **Migration `20261209_fasa43_pecah_bil_pos.sql`**: fungsi `pos_split_order(p_order, p_new_order, p_items [{id,qty}], p_label)` + jadual log `pos_order_splits`
+  (baca sahaja; tiada grant tulis). Item dipindah dengan nama/harga/modifier/pilihan/nota/pencipta ASAL (tak dikira semula dari menu: menu habis/harga berubah
+  tak menjejaskan). Kuantiti penuh = baris sama dipindah; sebahagian = baris asal dikurangkan + salinan dalam bil baru. Add-on ikut induk. Item yang dipindah
+  BUKAN "dibuang" (tiada `removed_at`). Trigger `trg_pos_items_before_write` / `trg_pos_items_zaddon` dicipta semula dengan `WHEN` bendera `bizprofit.pos_pecah`
+  (hanya fungsi ini menghidupkannya, sama corak `bizprofit.pos_batal`). Akses: `can_keyin_outlet` (staff outlet sendiri ke atas). Panggil semula dengan ID bil baru
+  sama = hasil sama (tiada pindah dua kali). Mesti tinggal >= 1 item dalam bil asal. Ujian `20261209_fasa43_ujian.sql` (0 gagal + mutasi) di harness tempatan.
+- **POS (`pos/js/split.js`)**: butang "Split bill" di troli (bila Fasa 43 ada + >= 2 pinggan). Tekan = simpan bil dulu (slip dapur macam Save bill), pilih item + kuantiti
+  (amaran kalau semua dipilih), nama bil baru (pilihan), kemudian bil BARU dibuka di troli untuk dibayar; baki kekal di Open bills. Perlu talian. ID bil baru tetap
+  untuk satu dialog (cuba semula selamat). Ujian `tests/pos-split-bill.test.js` (+ mutasi).
