@@ -205,7 +205,6 @@ function shiftSalesText(saleRows, from, upTo, allRows = []) {
   if (session.outletId === ALL_OUTLETS || !saleRows.some(r => shiftOf(r) || parseSessionRef(r.reference_no))) return null;
   const byId = new Map(allRows.map(r => [String(r.id), r]));
   const lines = [`*${outletName().toUpperCase()}*`];
-  let grand = 0, days = 0;
   for (let d = from; d <= upTo; d = addDays(d, 1)) {
     const [y, m, dd] = d.split('-');
     lines.push(`${dd}/${m}/${y} (${HARI[new Date(d + 'T00:00:00Z').getUTCDay()]})`);
@@ -254,9 +253,7 @@ function shiftSalesText(saleRows, from, upTo, allRows = []) {
       drawer.forEach((v, k) => lines.push(`• ${k} ${waRm(v)}`));
     }
     lines.push(`TOTAL SALE ${waRm(dayTotal)}`, '----------------------');
-    grand += dayTotal; days++;
   }
-  if (from !== upTo) lines.push(`JUMLAH SALE (${days} hari) ${waRm(grand)}`);
   return lines.join('\n');
 }
 
