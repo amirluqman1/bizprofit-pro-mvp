@@ -14,6 +14,7 @@ import { setupSplit, openSplit, splitReady } from './split.js';
 import { setupTheme, renderThemeList } from './theme.js';
 import { ping, saveAccount, loadAccount as loadAccountSnapshot, cachedUser, saveData, restoreData, clearSnapshots, saveBills, loadBills } from './offline.js';
 import { outbox } from './outbox.js';
+import { setupLock, checkOnOpen, paintSettings, setupLockSettings, clearLock } from './lock.js';
 import { pushLayer, dropLayer } from './backstack.js';
 import { setupMenuEdit, canEdit, categoryList, sortedMenus, catKey, colorOf, openMenuDialog, openCategoryDialog, OTHER } from './menu-edit.js';
 
@@ -54,6 +55,8 @@ function nested(lines, pid = 'parentId') {
 // ================= Mula =================
 applyStatic();
 setupTheme();
+setupLock();
+setupLockSettings(() => $('moreDialog').close());
 boot();
 
 async function boot() {
@@ -121,6 +124,7 @@ $('outletList').addEventListener('click', async e => {
 async function enter() {
   $('boot').hidden = true; $('login').hidden = true; $('pickOutlet').hidden = true;
   $('app').hidden = false;
+  checkOnOpen();   // kunci PIN: terkunci / dah lama ditinggalkan -> skrin PIN dahulu
   $('topOutlet').textContent = session.outlets.find(o => o.id === st.outletId)?.name || '';
   $('whoami').textContent = `${session.user.email} · ${session.outlets.find(o => o.id === st.outletId)?.name || ''}`;
   $('openDrawer').hidden = !session.isManagerUp;   // buka laci tanpa jualan: manager ke atas sahaja
@@ -1324,6 +1328,7 @@ $('receiptPrint').onclick = () => {
 $('moreBtn').onclick = () => {
   document.querySelectorAll('[data-lang]').forEach(b => b.classList.toggle('on', b.dataset.lang === getLang()));
   $('changeOutlet').hidden = session.outlets.length < 2;
+  paintSettings();
   $('moreDialog').showModal();
 };
 document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { setLang(b.dataset.lang); renderThemeList(); if (menuEditReady) setupDialogs(); $('moreDialog').close(); renderOrder(); paintPrinter(); if (st.view !== 'order') showView(st.view); });
@@ -1354,6 +1359,7 @@ $('logout').onclick = async () => {
   if (st.pending > 0) { toast(t('Send unsent sales before logging out.'), 'error'); return; }   // jualan belum dihantar mesti dihantar oleh pengguna yang sama
   if (!confirm(t('Log out from this tablet?'))) return;
   await sb.auth.signOut({ scope: 'local' });
+  clearLock();   // PIN milik tablet ini mesti hilang bila akaun keluar (akaun lain tak mewarisi PIN lama)
   clearSnapshots();
   location.reload();
 };

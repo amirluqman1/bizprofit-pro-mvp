@@ -46,6 +46,7 @@ Dibina sebagai PWA (HTML, CSS, JavaScript) dengan Supabase. Sedia untuk SaaS (se
 | POS: refund sebahagian (item + kuantiti) | ✓ (wajib sebab) | Outlet sendiri (wajib sebab) | ✗ | ✗ |
 | POS: beri diskaun bil (wajib sebab, direkod) | ✓ | Outlet sendiri | Outlet sendiri | Outlet sendiri |
 | POS: tetapkan butang diskaun tetap (Fasa 35) | ✓ | Outlet sendiri | ✗ (boleh guna di skrin bayar) | ✗ (boleh guna di skrin bayar) |
+| POS: kunci PIN 6 digit pada tablet (hidup/tukar/matikan + masa kunci) | ✓ | ✓ | ✗ (tetap kena buka dengan PIN) | ✗ (tetap kena buka dengan PIN) |
 | POS: lihat order di tab Today (Fasa 29) | ✓ semua | Outlet sendiri, semua | Outlet sendiri, hari ini | Order sendiri hari ini + bil terbuka |
 | POS: tab Summary (jualan ikut kategori/item/kaedah/staf) | ✓ | ✓ | ✓ | ✗ |
 | Kategori Rekod: tambah, tukar nama/jenis, sembunyi, padam (Fasa 31, belum dijalankan) | ✓ | ✓ (semua kategori syarikat) | ✗ | ✗ |

@@ -334,3 +334,20 @@ Ujian D dalam `tests/pos-pay-late-receipt.test.js` (mutasi tanpa had masa = gaga
   dibayar, skrin Paid papar **"Pay the rest #N · RM x"** (terus buka skrin bayar baki) dan **"Keep the rest in Open bills"** (troli kosong, baki kekal di Open bills).
   Dalam talian baki diambil semula dari pelayan (sudah dibayar/dibatalkan di tablet lain = tiada tawaran); tiada talian = salinan diingat. Boleh berulang
   (pecah baki lagi). Ujian ditambah dalam `tests/pos-split-bill.test.js` (+ mutasi).
+
+## POS: kunci PIN 6 digit pada tablet (13 Dis 2026, app sahaja, TIADA migration)
+Permintaan pengguna: bila keluar POS (cth. ke OutletCFO) dan masuk semula, tablet minta PIN ringkas 6 digit, bukan log masuk penuh.
+Keputusan pengguna: kunci selepas tak disentuh **N minit** (N boleh ditetapkan di Settings), satu PIN setiap tablet, **hanya owner/admin** boleh
+tetapkan/tukar/matikan, **pilihan** (tiada PIN = tiada kunci).
+- Kod: `pos/js/lock.js` (modul), dialog `#lockDialog` + `#pinSetDialog` + bahagian "PIN lock" di menu ☰ (`pos/index.html`), gaya di hujung `pos/pos.css`.
+- Simpanan: `localStorage` `bp.pos.lock` = `{ h, s, m }` (hash PBKDF2-SHA256 100k + salt + minit). PIN asal TIDAK disimpan; tiada apa masuk database. `bp.pos.lock.at` = sentuhan terakhir, `bp.pos.lock.on` = '1' selagi terkunci.
+- Pilihan masa: Serta-merta (0), 1, 5 (lalai), 15, 30 minit. 0 = kunci sebaik app disembunyikan/ditutup (kes "keluar ke OutletCFO lalu masuk semula").
+  Buka semula dalam masa kurang N minit TIDAK terkunci (disengajakan; guna Serta-merta kalau mahu sentiasa minta PIN).
+- Kunci keluar: idle N minit (semak setiap 5s), `visibilitychange` (kembali ke app selepas >= N minit), `pagehide`, dan buka POS semula (`checkOnOpen()` dalam `enter()`). Status terkunci kekal walaupun app ditutup.
+- Salah PIN 5 kali: papan kekunci disembunyikan, mesti masukkan kata laluan akaun (`signInWithPassword` dengan emel akaun yang sedang log masuk; TIDAK log keluar, jadi jualan belum dihantar selamat). "Forgot PIN?" guna jalan sama. Perlu internet.
+- Esc / Back tak boleh tutup kunci: `cancel` dihalang, DAN `close` membuka semula (Chrome benarkan Esc kali kedua menutup walaupun `cancel` dihalang). Semasa terkunci `body.is-locked #app` disembunyikan supaya skrin POS tak berkelip.
+- Log keluar membuang PIN tablet (`clearLock()`), supaya akaun lain tak mewarisi PIN lama.
+- Had diketahui: ini kunci SKRIN pada peranti, bukan keselamatan data (RLS + sesi tetap perlindungan sebenar). Hash 6 digit boleh dipecahkan secara luar talian oleh orang yang boleh baca storan peranti. Kalau tablet log masuk sebagai staf, hanya owner/admin yang boleh set PIN (kena log masuk sebagai admin di tablet itu, atau guna akaun admin pada tablet).
+- Ujian: `tests/pos-pin-lock.test.js` (12 kes; mutasi: PIN apa-apa diterima, staf nampak tetapan, Esc menutup, 5 salah tak tukar ke kata laluan, log keluar tak buang PIN: semua ditangkap).
+- Cache: `pos/sw.js` v27 (tambah `lock.js` ke SHELL), `app/sw.js` v101 (`i18n-ms.js` berubah).
+

@@ -152,7 +152,7 @@ Dikemas kini 4 Dis 2026. Fasa 12–42 SEMUA aktif di production (Fasa 14 = draf 
 - **Fasa 42 (takeover dimatikan, `allow_takeover` = false) AKTIF di production 4 Dis (disahkan dengan select) dan app (mesej skrin sekat) sudah di `main`.** Peraturan disengajakan, bukan kebetulan susunan permintaan.
 - Belum dibuat: Brevo (SMTP emel dari `outletcfo.app`, pengguna dah ada domain tetapi belum buat akaun Brevo; bimbing satu langkah satu masa); halaman utama + dasar privasi `outletcfo.app`; app iOS (ditangguh pengguna, iOS guna Safari PWA, cetak Bluetooth tak jalan).
 Ciri utama yang sudah jalan: gaji (Fasa 18–21), POS lengkap (menu/modifier/add-on/refund/shift/diskaun/offline/butang diskaun), urus kategori (31),
-jenama OutletCFO + domain `outletcfo.app`, APK (POS natif Capacitor + back office TWA), halaman Jualan POS (`#/jualanpos`, owner/admin).
+jenama OutletCFO + domain `outletcfo.app`, APK (POS natif Capacitor + back office TWA), halaman Jualan POS (`#/jualanpos`, owner/admin), kunci PIN POS (13 Dis, `pos/js/lock.js`).
 
 **Peta dokumen (baca HANYA bila kerja berkaitan, jangan baca semua setiap sesi):**
 - `docs/SEJARAH_FASA.md`: butiran setiap fasa/ciri siap (reka bentuk, keputusan pengguna, kes tepi, ujian). Baca sebelum ubah ciri lama (cth. gaji, POS, diskaun, kategori).
@@ -168,7 +168,7 @@ jenama OutletCFO + domain `outletcfo.app`, APK (POS natif Capacitor + back offic
 - Pengguna guna PHONE: bimbing SATU langkah satu masa, minta screenshot. Penerangan santai BM, ringkas tapi lengkap; beri URL/SQL dalam kotak kod (kotak pengesahan tool Supabase tak muncul di phone, jadi beri SQL untuk disalin ke SQL Editor).
 - Peraturan Git (pengguna): kerja POS terus ke `main` selepas uji. Fail dikongsi (`app/js/*`) = cabang kerja + tanya "merge?" (biasanya "ya"). Pengguna 2 Dis juga arahkan kerja dokumentasi (trim CLAUDE.md) terus ke `main`. **Migration TIDAK pernah dijalankan tanpa pengguna.**
 - Selepas pengguna merge PR, mulakan semula branch kerja dari `origin/main` sebelum commit baru.
-- Kod web MESTI tahan APK lama (periksa `window.Capacitor` / plugin sebelum guna). Cache: `app/sw.js` v100, `pos/sw.js` v26 (naikkan setiap ubah fail `app/` / `pos/`; kemas kini nombor ini di sini juga).
+- Kod web MESTI tahan APK lama (periksa `window.Capacitor` / plugin sebelum guna). Cache: `app/sw.js` v101, `pos/sw.js` v27 (naikkan setiap ubah fail `app/` / `pos/`; kemas kini nombor ini di sini juga).
 - Kalau menambah ciri/fasa baru: tulis butirannya dalam `docs/SEJARAH_FASA.md`, BUKAN di sini. CLAUDE.md kekal ringkas (peraturan + peta), supaya kos token mula sesi rendah.
 
 ## Sebelum kata "siap"

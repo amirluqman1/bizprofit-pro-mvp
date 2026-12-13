@@ -194,6 +194,44 @@
     </form>
   </dialog>
 
+
+  <!-- Tetapkan PIN (owner/admin) -->
+  <dialog id="pinSetDialog">
+    <form id="pinSetForm" class="stack" novalidate>
+      <h2 data-i18n="Set PIN">Set PIN</h2>
+      <p class="muted small" data-i18n="A 6-digit PIN to unlock this tablet. It is saved on this device only.">A 6-digit PIN to unlock this tablet. It is saved on this device only.</p>
+      <label class="field"><span data-i18n="New PIN">New PIN</span><input id="pinNew" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off"></label>
+      <label class="field"><span data-i18n="Repeat PIN">Repeat PIN</span><input id="pinNew2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off"></label>
+      <p id="pinMsg" class="err" hidden></p>
+      <div class="dialog-actions"><button type="button" class="btn ghost" id="pinCancel" data-i18n="Cancel">Cancel</button><button class="btn primary" data-i18n="Save">Save</button></div>
+    </form>
+  </dialog>
+
+  <!-- Skrin kunci PIN: tak boleh ditutup dengan Esc / Back -->
+  <dialog id="lockDialog" class="lock">
+    <div class="stack lock-wrap">
+      <h2>OutletCFO <span class="accent">POS</span></h2>
+      <p class="muted small" id="lockWho"></p>
+      <div id="lockPinBox" class="stack">
+        <p data-i18n="Enter PIN">Enter PIN</p>
+        <div id="lockDots" class="lock-dots" aria-hidden="true"></div>
+        <div id="lockKeys" class="lock-keys">
+          <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
+          <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
+          <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
+          <span></span><button type="button" data-k="0">0</button><button type="button" data-k="x" aria-label="Delete">⌫</button>
+        </div>
+        <button type="button" class="btn link" id="lockForgot" data-i18n="Forgot PIN?">Forgot PIN?</button>
+      </div>
+      <form id="lockPwForm" class="stack" hidden>
+        <label class="field"><span data-i18n="Account password">Account password</span><input id="lockPw" type="password" autocomplete="current-password"></label>
+        <button class="btn primary big" id="lockPwBtn" data-i18n="Unlock">Unlock</button>
+        <button type="button" class="btn link" id="lockPwBack" data-i18n="Back to PIN">Back to PIN</button>
+      </form>
+      <p id="lockMsg" class="err" hidden></p>
+    </div>
+  </dialog>
+
   <!-- Menu lain -->
   <dialog id="moreDialog">
     <div class="stack">
@@ -201,6 +239,12 @@
       <div class="seg" role="group"><button type="button" class="seg-opt" data-lang="en">EN</button><button type="button" class="seg-opt" data-lang="ms">BM</button></div>
       <div class="stack"><b data-i18n="Look">Look</b>
         <div id="themeList" class="theme-grid"></div>
+        <p class="muted small" data-i18n="Saved on this device only.">Saved on this device only.</p></div>
+      <div class="stack" id="lockSettings" hidden><b data-i18n="PIN lock">PIN lock</b>
+        <p class="muted small" id="lockState"></p>
+        <div class="row-gap"><button type="button" class="btn ghost" id="lockSetBtn" data-i18n="Set PIN">Set PIN</button>
+          <button type="button" class="btn ghost danger" id="lockOffBtn" hidden data-i18n="Turn off">Turn off</button></div>
+        <label class="field" id="lockMinsRow" hidden><span data-i18n="Lock after">Lock after</span><select id="lockMins"></select></label>
         <p class="muted small" data-i18n="Saved on this device only.">Saved on this device only.</p></div>
       <button type="button" class="btn ghost" id="openDrawer" hidden data-i18n="Open cash drawer">Open cash drawer</button>
       <button type="button" class="btn ghost" id="printLogBtn" data-i18n="Print log">Print log</button>
