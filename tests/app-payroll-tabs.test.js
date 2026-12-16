@@ -65,6 +65,7 @@ async function open(browser, { role = 'owner', lang = 'en', width = 1024, emps =
 const loaded = page => page.waitForFunction(() => document.querySelector('#pyList') && !document.querySelector('#pyList .skel'), null, { timeout: 10000 });
 const names = page => page.$$eval('#pyList .card .emp-head b:first-child', e => e.map(x => x.textContent.trim()));
 const presets = page => page.$$eval('[data-preset]', e => e.map(x => x.textContent.trim()));
+const exp = async (page, sel) => { const h = page.locator(sel + ' .slip-head'); if ((await h.getAttribute('aria-expanded')) !== 'true') await h.click(); };   // kad Payroll kini tertutup: tekan nama untuk buka
 const click = async (page, sel) => { await page.click(sel); await page.waitForTimeout(50); await loaded(page); };
 const check = async (name, fn) => { try { await fn(); console.log('OK  ' + name); } catch (e) { console.log('GAGAL ' + name + '\n   ' + e.message); process.exitCode = 1; } };
 
@@ -107,12 +108,12 @@ const check = async (name, fn) => { try { await fn(); console.log('OK  ' + name)
     assert.ok((await page.textContent('#pyTotal')).includes(fmt(150000 + estB + estC)), 'D: jumlah atas');
     assert.ok((await page.textContent('#pyPaid')).includes('Paid ' + fmt(100000)), 'D: dibayar');
     // G: Copy gabungan (slip sahaja)
-    await page.click('[data-sum="0"] [data-sum-copy]'); await page.waitForTimeout(200);
+    await exp(page, '[data-sum="0"]'); await page.click('[data-sum="0"] [data-sum-copy]'); await page.waitForTimeout(200);
     const clip = await page.evaluate(() => navigator.clipboard.readText());
     assert.match(clip, /3 payslips combined/, 'G: 3 slip digabung'); assert.match(clip, /TOTAL: RM 1,500\.00/, 'G: jumlah slip');
     // E: butang minggu
     const wk = await page.getAttribute('[data-sum="0"] [data-week]', 'data-week');
-    await click(page, '[data-sum="0"] [data-week]');
+    await exp(page, '[data-sum="0"]'); await click(page, '[data-sum="0"] [data-week]');
     assert.equal(await page.inputValue('#pyFrom'), wk, 'E: buka minggu'); assert.equal(await page.inputValue('#pyTo'), addDays(wk, 6));
     assert.ok(await page.locator('[data-row]').count() >= 1, 'E: kad kiraan minggu');
     // F

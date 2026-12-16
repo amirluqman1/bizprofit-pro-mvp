@@ -1154,3 +1154,16 @@ a.btn { text-decoration: none; }
 .rep-loading { opacity: .45; transition: opacity .15s; pointer-events: none; }
 .bar-group { cursor: pointer; }
 #repOutlets, #repBrk, #repIns, #repSum { min-width: 0; }
+
+/* Payroll ikut nama: baris ringkas (nama + status + jumlah), tekan untuk buka kad payroll (paparan sahaja) */
+.slip-head { cursor: pointer; padding: 2px 0; border-radius: 10px; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+.slip-head:focus-visible { outline: 2px solid var(--accent, #2FB487); outline-offset: 4px; }
+.slip-head > div:first-child { min-width: 0; flex: 1; }
+.slip-head b, .slip-head .sub { overflow-wrap: anywhere; }
+.slip-side { display: grid; justify-items: end; gap: 4px; flex: none; }
+.slip-amt, strong.wk-amt { font-family: var(--mono, inherit); font-size: 16px; font-weight: 600; white-space: nowrap; }
+.slip-head .chev { flex: none; width: 9px; height: 9px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform .15s; margin: 0 4px 0 2px; }
+.slip-head[aria-expanded="true"] .chev { transform: rotate(45deg); }
+.slip-body { display: grid; gap: 4px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line, rgba(255, 255, 255, .08)); }
+.slip-body[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .slip-head .chev { transition: none; } }

@@ -9,7 +9,7 @@ import { t, locale, getLang } from '../i18n.js';
 
 const STATUS = { hadir: 'Present', separuh: 'Half day', cuti: 'Leave', tidak_hadir: 'Absent' };
 const DAY_VALUE = { hadir: 1, separuh: 0.5, cuti: 0, tidak_hadir: 0 };
-const state = { tab: 'kehadiran', date: null, from: null, to: null, preset: 'bulan_ini', payTab: null };   // payTab: jenis gaji dipapar di Payroll
+const state = { tab: 'kehadiran', date: null, from: null, to: null, preset: 'bulan_ini', payTab: null, openCard: null };   // payTab: jenis gaji dipapar di Payroll
 let employees = [];
 let payMethods = null;
 
@@ -932,9 +932,11 @@ async function renderPayroll() {
     const parts = [...(x.list.length ? [t(x.list.length === 1 ? '{n} weekly payslip' : '{n} weekly payslips', { n: x.list.length }), t('{n} paid', { n: nPaid })] : []),
       ...(nDraft ? [t(nDraft === 1 ? '{n} draft' : '{n} drafts', { n: nDraft })] : []),
       ...(x.free.length ? [t(x.free.length === 1 ? '{n} day not paid yet' : '{n} days not paid yet', { n: x.free.length })] : [])];
-    return `<section class="card slip wk-sum" data-sum="${k}">
-      <div class="emp-head"><div><b>${esc(x.e.name)}</b><span class="sub">${esc(outletName(x.e.outlet_id))} · ${t('Weekly')} ${rm(x.e.rate)}${t('/week')}</span></div>
-        <b class="wk-amt">${rm(fromCents(amount))}</b></div>
+    const sumKey = `s:${x.e.id}`, sumOpen = state.openCard === sumKey;
+    return `<section class="card slip wk-sum" data-sum="${k}" data-key="${esc(sumKey)}">
+      <div class="emp-head slip-head" role="button" tabindex="0" data-toggle aria-expanded="${sumOpen}"><div><b>${esc(x.e.name)}</b><span class="sub">${esc(outletName(x.e.outlet_id))} · ${t('Weekly')} ${rm(x.e.rate)}${t('/week')}</span></div>
+        <span class="slip-side"><strong class="wk-amt">${rm(fromCents(amount))}</strong></span><i class="chev" aria-hidden="true"></i></div>
+      <div class="slip-body" ${sumOpen ? '' : 'hidden'}>
       <p class="wk-line"><b>${esc(monthName)}:</b> ${esc(parts.join(' · '))}</p>
       <div class="kv-list">
         ${x.list.map(r => `<div class="kv"><span>${esc(dateRange(r.from, r.to))} ${r.paid ? `<span class="pill ok">${t('Paid')}</span>` : `<span class="pill rendah">${t('Draft')}</span>`}</span><b>${rm(fromCents(r.net))}</b></div>`).join('')}
@@ -947,6 +949,7 @@ async function renderPayroll() {
         <button class="btn ghost" type="button" data-sum-copy>${t('Copy')}</button>
         <button class="btn ghost" type="button" data-sum-history>${icon('history')}${t('History')}</button></div>` : `<div class="dialog-actions">
         <button class="btn ghost" type="button" data-sum-history>${icon('history')}${t('History')}</button></div>`}
+      </div>
     </section>`;
   }).join('');
 
@@ -968,8 +971,11 @@ async function renderPayroll() {
         <div><b>${esc(r.e.name)}</b><span>${t('{n} payslips', { n: g.idx.length })} · ${rm(fromCents(listOf(g).reduce((acc, x) => acc + x.net, 0)))}</span></div>
         <div class="combo-actions"><button class="btn ghost" type="button" data-combo-pdf>${icon('receipt')}${t('1 combined slip')}</button>
         <button class="btn ghost" type="button" data-combo-copy>${t('Copy')}</button></div></div>` : '';
-    return `${combo}<section class="card slip" data-row="${i}">
-      <div class="emp-head"><div><b>${esc(r.e.name)}</b><span class="sub">${esc(outletName(r.e.outlet_id))}${r.e.is_manager ? ' · ' + t('Management level') : ''}${own ? ' · ' + esc(dateRange(r.from, r.to)) : ''}</span></div>${st}</div>
+    const openKey = `r:${r.e.id}:${r.from}:${r.to}`, isOpen = state.openCard === openKey;
+    return `${combo}<section class="card slip" data-row="${i}" data-key="${esc(openKey)}">
+      <div class="emp-head slip-head" role="button" tabindex="0" data-toggle aria-expanded="${isOpen}"><div><b>${esc(r.e.name)}</b><span class="sub">${esc(outletName(r.e.outlet_id))}${r.e.is_manager ? ' · ' + t('Management level') : ''}${own ? ' · ' + esc(dateRange(r.from, r.to)) : ''}</span></div>
+        <span class="slip-side">${st}<strong class="slip-amt" data-net-head>${rm(fromCents(r.net))}</strong></span><i class="chev" aria-hidden="true"></i></div>
+      <div class="slip-body" ${isOpen ? '' : 'hidden'}>
       ${r.partial ? `<p class="note-line small">${icon('lock')}${t(r.partial === 1 ? 'Only {n} day not covered by paid payslips is counted.' : 'Only {n} days not covered by paid payslips are counted.', { n: r.partial })}</p>` : ''}
       <div class="kv-list">
         ${baseLine}
@@ -993,6 +999,7 @@ async function renderPayroll() {
         ${r.paid ? '' : `<button class="btn ghost" type="button" data-draft>${t('Save draft')}</button>${canPay ? `<button class="btn primary" type="button" data-pay>${t('Pay')}</button>` : ''}`}
       </div>
       ${!canPay && !r.paid ? `<p class="note-line small">${icon('lock')}${t('Only the owner or admin can pay salaries. Save a draft for them to review and pay.')}</p>` : ''}
+      </div>
     </section>`;
   }).join('');
 
@@ -1008,6 +1015,8 @@ async function renderPayroll() {
     if (!x) return;
     r.allow = x.allow; r.ded = x.ded; recalc(r);
     card.querySelector('[data-net]').textContent = rm(fromCents(r.net));
+    const headNet = card.querySelector('[data-net-head]');
+    if (headNet) headNet.textContent = rm(fromCents(r.net));
     const advEl = card.querySelector('[data-adv]');
     if (advEl) advEl.textContent = '−' + rm(fromCents(r.adv));
     const absEl = card.querySelector('[data-absded]');
@@ -1038,7 +1047,22 @@ async function renderPayroll() {
     try { await navigator.clipboard.writeText(lines.join('\n')); toast(t('Combined payslip copied. Paste into WhatsApp.')); }
     catch { toast(t('Copy failed.'), 'error'); }
   };
+  // Senarai ikut nama: tekan nama untuk buka payroll dia; satu kad terbuka pada satu masa (paparan sahaja, kiraan tak disentuh).
+  const toggleSlip = head => {
+    const card = head.closest('.slip'), open = head.getAttribute('aria-expanded') !== 'true';
+    $('pyList').querySelectorAll('.slip-head[aria-expanded="true"]').forEach(h => { h.setAttribute('aria-expanded', 'false'); h.closest('.slip').querySelector('.slip-body').hidden = true; });
+    head.setAttribute('aria-expanded', String(open));
+    card.querySelector('.slip-body').hidden = !open;
+    state.openCard = open ? card.dataset.key : null;
+    if (open) card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  };
+  $('pyList').addEventListener('keydown', e => {
+    const h = e.target.closest?.('.slip-head');
+    if (h && h === e.target && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleSlip(h); }
+  });
   $('pyList').addEventListener('click', async e => {
+    const head = e.target.closest('.slip-head');
+    if (head) { toggleSlip(head); return; }
     const wk = e.target.closest('[data-week]');
     if (wk) {
       state.from = wk.dataset.week; state.to = addDays(state.from, 6); state.preset = presetOf(state.from, state.to);

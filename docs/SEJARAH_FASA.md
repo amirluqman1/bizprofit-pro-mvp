@@ -334,3 +334,13 @@ Ujian D dalam `tests/pos-pay-late-receipt.test.js` (mutasi tanpa had masa = gaga
   dibayar, skrin Paid papar **"Pay the rest #N · RM x"** (terus buka skrin bayar baki) dan **"Keep the rest in Open bills"** (troli kosong, baki kekal di Open bills).
   Dalam talian baki diambil semula dari pelayan (sudah dibayar/dibatalkan di tablet lain = tiada tawaran); tiada talian = salinan diingat. Boleh berulang
   (pecah baki lagi). Ujian ditambah dalam `tests/pos-split-bill.test.js` (+ mutasi).
+
+## Payroll ikut nama (16 Dis, cabang `claude/vibrant-shannon-b9sed9`, app v101; tunggu "merge?")
+- Permintaan pengguna: Payroll di Staff → Payroll terlalu padat (setiap staff satu kad penuh dengan borang elaun/potongan dan 6 butang). Sekarang setiap staff = SATU baris ringkas
+  (nama, status Paid/Draft/Not saved, jumlah, anak panah). Tekan nama = buka kad payroll dia (kandungan kad TIDAK berubah); tekan lagi = tutup. Satu kad terbuka pada satu masa.
+- PAPARAN SAHAJA. `renderPayroll()` tak diubah dari segi kiraan: hanya `.slip-head` (boleh ditekan) + `.slip-body` (disorok) ditambah dalam kad biasa dan kad ringkasan mingguan.
+  Jumlah di kepala (`data-net-head`) dikemas kini bersama `data-net` bila elaun/potongan diubah. `state.openCard` mengingati kad terbuka supaya kekal terbuka selepas Simpan draf / bina semula senarai.
+- Pengesahan gaji (3 larian, tiada beza): kod lama (`main`) dan baru dijalankan dengan data palsu sama (8 senario tab × tempoh, owner dan manager); dibanding setiap baris kiraan,
+  nilai borang, butang, jumlah atas, dan SEMUA permintaan ke database (draf POST + `pay_payroll` RPC): 255 semakan, 0 beza. Ujian mutasi (÷7 → ÷8) ditangkap, jadi semakan ini bukan kosong.
+- Ujian: `tests/app-payroll-accordion.test.js` (baru). `app-payroll-tabs` dan `app-payslip-view` dikemas kini: butang dalam kad perlu dibuka dahulu (`exp()`).
+- Belum dibuat (cadangan): sorok From/To di bawah "Custom"; Attendance ‹ › tarikh dan baris padat.

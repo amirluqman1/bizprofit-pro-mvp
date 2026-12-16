@@ -74,6 +74,7 @@ async function open(browser, { role = 'owner', lang = 'en', width = 1024, emps =
 const loaded = page => page.waitForFunction(() => document.querySelector('#pyList') && !document.querySelector('#pyList .skel'), null, { timeout: 10000 });
 const names = page => page.$$eval('#pyList .card .emp-head b:first-child', e => e.map(x => x.textContent.trim()));
 const presets = page => page.$$eval('[data-preset]', e => e.map(x => x.textContent.trim()));
+const exp = async (page, sel) => { const h = page.locator(sel + ' .slip-head'); if ((await h.getAttribute('aria-expanded')) !== 'true') await h.click(); };   // kad Payroll kini tertutup: tekan nama untuk buka
 const click = async (page, sel) => { await page.click(sel); await page.waitForTimeout(50); await loaded(page); };
 const check = async (name, fn) => { try { await fn(); console.log('OK  ' + name); } catch (e) { console.log('GAGAL ' + name + '\n   ' + e.message); process.exitCode = 1; } };
 
@@ -87,7 +88,7 @@ const setRange = async (page, from, to) => {
     const { page, errors, ctx } = await open(browser);
     await click(page, '[data-paytab="mingguan"]'); await click(page, '[data-preset="bulan_lepas"]');
     // A
-    await page.click('[data-sum="0"] [data-sum-pdf]');
+    await exp(page, '[data-sum="0"]'); await page.click('[data-sum="0"] [data-sum-pdf]');
     await page.waitForSelector('#slipDialog[open] .slip-doc');
     const [combo] = await slipText(page);
     assert.match(combo, /PAYSLIP/); assert.match(combo, /3 payslips combined/, 'A: 3 slip'); assert.match(combo, /NET PAY RM 1,500\.00/, 'A: jumlah ' + combo);
@@ -99,6 +100,7 @@ const setRange = async (page, from, to) => {
     // B: buka minggu W1 (slip dibayar) dan View
     await setRange(page, W1, addDays(W1, 6));
     const card = page.locator('[data-row]', { hasText: 'Bala Mingguan' });
+    await card.locator('.slip-head').click();   // buka kad (tekan nama)
     await card.locator('[data-pdf]').click();
     await page.waitForSelector('#slipDialog[open] .slip-doc');
     const [one] = await slipText(page);
@@ -143,7 +145,7 @@ const setRange = async (page, from, to) => {
   await check('E: BM', async () => {
     const { page, errors, ctx } = await open(browser, { lang: 'ms' });
     await click(page, '[data-paytab="mingguan"]'); await click(page, '[data-preset="bulan_lepas"]');
-    await page.click('[data-sum="0"] [data-sum-history]'); await page.waitForSelector('#histDialog[open] .hist-row');
+    await exp(page, '[data-sum="0"]'); await page.click('[data-sum="0"] [data-sum-history]'); await page.waitForSelector('#histDialog[open] .hist-row');
     const txt = (await page.textContent('#histList')).replace(/\s+/g, ' ');
     assert.match(txt, /Slip gabungan .* \(3 slip\)/, txt); assert.match(txt, /Slip mingguan/); assert.match(txt, /Dibayar/);
     assert.match(await page.textContent('#histTitle'), /Sejarah slip gaji/);
@@ -153,12 +155,12 @@ const setRange = async (page, from, to) => {
   await check('F: 375px slip dan sejarah muat skrin', async () => {
     const { page, errors, ctx } = await open(browser, { width: 375 });
     await click(page, '[data-paytab="mingguan"]'); await click(page, '[data-preset="bulan_lepas"]');
-    await page.click('[data-sum="0"] [data-sum-pdf]'); await page.waitForSelector('#slipDialog[open] .slip-doc');
+    await exp(page, '[data-sum="0"]'); await page.click('[data-sum="0"] [data-sum-pdf]'); await page.waitForSelector('#slipDialog[open] .slip-doc');
     const m = await page.evaluate(() => { const v = document.querySelector('#slipView'), d = document.querySelector('#slipDialog').getBoundingClientRect(); return { over: v.scrollWidth - v.clientWidth, right: d.right, vw: innerWidth }; });
     assert.ok(m.over <= 1 && m.right <= m.vw, 'F: ' + JSON.stringify(m));
     await page.screenshot({ path: '/tmp/claude-0/s/297697682838/scratchpad/slip-375.png' });
     await page.click('#slipDialog [data-close="slipDialog"]');
-    await page.click('[data-sum="0"] [data-sum-history]'); await page.waitForSelector('#histDialog[open] .hist-row');
+    await exp(page, '[data-sum="0"]'); await page.click('[data-sum="0"] [data-sum-history]'); await page.waitForSelector('#histDialog[open] .hist-row');
     const o2 = await page.evaluate(() => { const v = document.querySelector('#histDialog'); return v.scrollWidth - v.clientWidth; });
     assert.ok(o2 <= 1, 'F: sejarah ' + o2);
     await page.screenshot({ path: '/tmp/claude-0/s/297697682838/scratchpad/hist-375.png' });
@@ -168,7 +170,7 @@ const setRange = async (page, from, to) => {
   await check('G: jsPDF gagal dimuat = toast, slip dalam app tetap dipapar', async () => {
     const { page, errors, ctx } = await open(browser, { noPdf: true });
     await click(page, '[data-paytab="mingguan"]'); await click(page, '[data-preset="bulan_lepas"]');
-    await page.click('[data-sum="0"] [data-sum-pdf]'); await page.waitForSelector('#slipDialog[open] .slip-doc');
+    await exp(page, '[data-sum="0"]'); await page.click('[data-sum="0"] [data-sum-pdf]'); await page.waitForSelector('#slipDialog[open] .slip-doc');
     await page.waitForSelector('#toast:not([hidden])');
     assert.match(await page.textContent('#toast'), /Could not create the PDF/);
     assert.equal(await page.locator('#slipDialog[open]').count(), 1);
