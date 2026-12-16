@@ -66,7 +66,7 @@ const toastText = async page => (await page.waitForSelector('.toast', { timeout:
   { const { page, ctx, calls } = await open(browser, { lang: 'ms', width: 375 }); await page.waitForSelector('#posPin:not([hidden]) #pnSave');
     const txt = await page.textContent('#posPin'); for (const w of ['PIN POS', 'Belum ada PIN', 'Kunci skrin', 'PIN manager', 'Simpan tetapan PIN']) assert.ok(txt.includes(w), 'D: ' + w);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= 375), true, 'D: tiada skrol mendatar');
-    assert.deepEqual(calls.errors, []); console.log('OK  D: BM + 375px'); await page.screenshot({ path: process.env.SHOT || '/dev/null', fullPage: false }).catch(() => {}); await ctx.close(); }
+    assert.deepEqual(calls.errors, []); console.log('OK  D: BM + 375px'); if (process.env.SHOT) { await page.check('#pnLock'); await page.check('#pnMgr'); await page.$eval('#posPin', e => e.scrollIntoView({ block: 'start' })); await page.screenshot({ path: process.env.SHOT }); } await ctx.close(); }
 
   await browser.close();
 })().catch(e => { console.error('GAGAL:', e.message); process.exit(1); });
