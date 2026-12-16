@@ -270,6 +270,27 @@ function renderMenuGrid() {
     : `<div class="empty">${st.menus.length ? t('No menu in this category.') : canEdit() ? t('No menu yet. Tap "Edit menu" at the top to add menu items.') : t('No menu yet. Ask the owner or admin to add menu items.')}</div>`;
 }
 
+// Ketukan laju: jari "menari" sikit => pelayar anggap gelek dan BUANG `click` (ketukan hilang). Jadi untuk sentuhan,
+// bertindak bila jari diangkat (toleransi 20px) dan telan `click` asli selepasnya supaya tak jadi dua kali.
+// Tak aktif dalam mod edit menu (seret untuk susun guna pointer sendiri).
+function fastTap(root, sel) {
+  let d = null, swallowUntil = 0;
+  root.addEventListener('pointerdown', e => { d = e.pointerType === 'mouse' ? null : { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId }; });
+  root.addEventListener('pointerup', e => {
+    if (!d || d.id !== e.pointerId) return;
+    const moved = Math.hypot(e.clientX - d.x, e.clientY - d.y), age = Date.now() - d.t;
+    d = null;
+    if (st.editing || moved > 20 || age > 600) return;
+    const b = e.target.closest?.(sel);
+    if (!b || b.disabled) return;
+    swallowUntil = Date.now() + 500;
+    b.click();
+  });
+  root.addEventListener('click', e => { if (e.isTrusted && Date.now() < swallowUntil) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+}
+fastTap($('menuGrid'), '.mi');
+fastTap($('cartLines'), 'button');
+
 $('cats').addEventListener('click', e => {
   if (e.target.closest('[data-addcat]')) { openCategoryDialog(null); return; }
   const b = e.target.closest('[data-cat]');
