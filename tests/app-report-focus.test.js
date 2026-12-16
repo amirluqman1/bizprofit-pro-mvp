@@ -159,6 +159,9 @@ const sales = (f, t) => sumBy(SUM, f, t, 'sales'), outs = (f, t) => sumBy(SUM, f
     const { page, errors, ctx } = await open(browser, { lang: 'ms', width: 375 });
     await preset(page, 'lastmonth'); await bar(page, 1);
     assert.match(await txt(page, '#repFocus'), /Paparan .*Kembali ke/);
+    // Nama kategori ialah data pengguna: papar seperti di Rekod, jangan bercampur (dulu hanya Ingredients jadi "Bahan")
+    const names = await page.$$eval('#repBrk .panel:nth-child(1) .brk .t', es => es.map(e => e.textContent.trim()));
+    assert.ok(names.includes('Ingredients') && !names.includes('Bahan'), 'H: nama kategori tak diterjemah separuh: ' + names);
     const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     assert.ok(over <= 1, 'G: skrol ' + over);
     await page.$eval('#repFocus', e => e.scrollIntoView());

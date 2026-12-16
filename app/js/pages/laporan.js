@@ -172,13 +172,15 @@ function chartHTML(groups, rows, today) {
   return `<div class="bar-plot">${axis}<div class="bar-chart" id="repChart" style="--groups:${groups.length}">${bars}</div></div>`;
 }
 
+// Nama kategori/kaedah bayaran ialah data pengguna (boleh diubah di Menu → Kategori) dan dipapar seperti di Rekod: JANGAN diterjemah
+// (dulu t(n) hanya menukar "Ingredients" → "Bahan" kerana kebetulan ada kunci itu, jadi senarai bercampur BM/English). Hanya "Others" ialah teks app.
 function breakdownHTML(items, total, empty) {
   if (!total) return `<p class="loading-line">${t(empty)}</p>`;
   const top = items.slice(0, COLORS - 1);
   const rest = items.slice(COLORS - 1).reduce((t, [, v]) => t + v, 0);
   if (rest) top.push(['Others', rest]);
   return `<div class="stackbar" aria-hidden="true">${top.map(([, v], i) => `<i style="width:${(v / total * 100).toFixed(2)}%;background:var(--c${i + 1})"></i>`).join('')}</div>
-    <ul class="rows brk">${top.map(([n, v], i) => `<li><span class="dot" style="background:var(--c${i + 1})"></span><div class="t">${esc(t(n))}</div><span class="amt">${rmSen(v)}</span><span class="pct">${(v / total * 100).toFixed(1)}%</span></li>`).join('')}</ul>`;
+    <ul class="rows brk">${top.map(([n, v], i) => `<li><span class="dot" style="background:var(--c${i + 1})"></span><div class="t">${esc(n === 'Others' ? t(n) : n)}</div><span class="amt">${rmSen(v)}</span><span class="pct">${(v / total * 100).toFixed(1)}%</span></li>`).join('')}</ul>`;
 }
 
 // Ringkasan jualan harian ikut syif (format WhatsApp kedai), contoh:
