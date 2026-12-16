@@ -137,6 +137,10 @@ input:focus { outline: 2px solid var(--blue); outline-offset: 0; }
 /* ---------- Dialog ---------- */
 dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line-2); border-radius: 18px; padding: 18px; width: min(460px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow-y: auto; }
 dialog::backdrop { background: rgba(15, 23, 42, .55); }
+/* Senarai panjang dalam dialog: butang bawah (Close / Cancel+Print) kekal nampak, hanya kandungan yang gelek.
+   Offset -18px/+18px = padding dialog, supaya bar melekat betul-betul di tepi bawah dan tak tinggal jurang. */
+dialog > .stack > :is(.dialog-actions, .btn):last-child { position: sticky; bottom: -18px; z-index: 2; background: var(--panel); padding-bottom: 18px; margin-bottom: -18px; box-shadow: 0 -10px 10px -6px var(--panel); }
+dialog > .stack > .btn.link:last-child, dialog > .stack > .btn.ghost:last-child { padding-top: 10px; }
 .dialog-actions { display: grid; grid-template-columns: 1fr 1.6fr; gap: 8px; margin-top: 4px; }
 .methods { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
 .methods button { border: 1px solid var(--line-2); background: var(--input); border-radius: 12px; padding: 14px 10px; font-weight: 600; cursor: pointer; min-height: 54px; }
