@@ -14,6 +14,7 @@ import { setupSplit, openSplit, splitReady } from './split.js';
 import { setupTheme, renderThemeList } from './theme.js';
 import { ping, saveAccount, loadAccount as loadAccountSnapshot, cachedUser, saveData, restoreData, clearSnapshots, saveBills, loadBills } from './offline.js';
 import { outbox } from './outbox.js';
+import { setupPin, loadPinConfig, markActive, lockNow, lockAvailable, managerPinNeeded, askManagerPin } from './pin.js';
 import { pushLayer, dropLayer } from './backstack.js';
 import { setupMenuEdit, canEdit, categoryList, sortedMenus, catKey, colorOf, openMenuDialog, openCategoryDialog, OTHER } from './menu-edit.js';
 
@@ -79,7 +80,7 @@ $('loginForm').addEventListener('submit', async e => {
   const { data, error } = await sb.auth.signInWithPassword({ email: $('loginEmail').value.trim(), password: $('loginPw').value });
   $('loginBtn').disabled = false;
   if (error) { showLogin(/fetch|network/i.test(error.message || '') ? t('No internet connection.') : t('Wrong email or password.')); return; }
-  markLogin();
+  markLogin(); markActive();
   await afterLogin(data.user);
 });
 
@@ -118,9 +119,13 @@ $('outletList').addEventListener('click', async e => {
   await enter();
 });
 
+let pinReady = false;
 async function enter() {
   $('boot').hidden = true; $('login').hidden = true; $('pickOutlet').hidden = true;
   $('app').hidden = false;
+  if (!pinReady) { setupPin({ sb, session, isOffline: () => st.offline, logout: () => { if (st.pending > 0) { alert(t('Send unsent sales before logging out.')); return; } $('logout').onclick(); } }); pinReady = true; }
+  await loadPinConfig().catch(() => {});
+  $('lockNow').hidden = !lockAvailable();
   $('topOutlet').textContent = session.outlets.find(o => o.id === st.outletId)?.name || '';
   $('whoami').textContent = `${session.user.email} · ${session.outlets.find(o => o.id === st.outletId)?.name || ''}`;
   $('openDrawer').hidden = !session.isManagerUp;   // buka laci tanpa jualan: manager ke atas sahaja
@@ -379,10 +384,13 @@ $('tableNo').addEventListener('input', e => { st.cart.table = e.target.value; })
 $('billLabel').addEventListener('input', e => { st.cart.label = e.target.value; });
 
 let noteLine = null;
-$('cartLines').addEventListener('click', e => {
+$('cartLines').addEventListener('click', async e => {
   const b = e.target.closest('[data-act]');
   if (!b) return;
   const l = st.cart.lines.find(x => x.key === b.closest('[data-key]').dataset.key);
+  // PIN manager: kurang/buang item yang sudah dihantar (staf biasa sahaja, bila suis hidup)
+  if (l.saved && ((b.dataset.act === 'minus' && l.qty <= l.origQty) || b.dataset.act === 'rmaddon') && managerPinNeeded()
+    && !(await askManagerPin(t('Remove or reduce an item already sent')))) return;
   const kids = childrenOf(st.cart.lines, l.id).filter(x => !x.removed);
   const drop = x => {   // buang satu baris (belum disimpan: terus hilang; disimpan: direkod)
     if (!x.saved) st.cart.lines = st.cart.lines.filter(y => y !== x); else x.removed = true;
@@ -745,15 +753,16 @@ function paintPay() {
 $('payMethods').addEventListener('click', e => { const b = e.target.closest('[data-method]'); if (b) { payMethod = b.dataset.method; paintPay(); } });
 $('quickCash').addEventListener('click', e => { const b = e.target.closest('[data-cash]'); if (b) { $('cashIn').value = (Number(b.dataset.cash) / 100).toFixed(2); paintPay(); } });
 $('cashIn').addEventListener('input', paintPay);
-$('discToggle').onclick = () => { disc.on = true; $('discForm').hidden = false; paintPay(); $('discValue').focus(); };
+$('discToggle').onclick = async () => { if (!(await askManagerPin(t('Give a discount')))) return; disc.on = true; $('discForm').hidden = false; paintPay(); $('discValue').focus(); };
 $('discRemove').onclick = clearDiscount;
 // Tekan butang tetap: isi jenis + nilai + sebab (nama butang) sekali gus. Tekan semula = buang. Kasir masih boleh ubah borang selepas itu.
-$('discPresets').addEventListener('click', e => {
+$('discPresets').addEventListener('click', async e => {
   const b = e.target.closest('[data-preset]');
   if (!b) return;
   const i = Number(b.dataset.preset), p = discountPresets()[i];
   if (!p) return;
   if (disc.on && disc.preset === i) { clearDiscount(); return; }
+  if (!(await askManagerPin(t('Give a discount')))) return;
   Object.assign(disc, { on: true, type: p.type, preset: i });
   $('discValue').value = String(Number(p.value)); $('discReason').value = p.name.trim().slice(0, 100);
   $('discForm').hidden = false; $('cashIn').value = '';
@@ -1371,6 +1380,7 @@ $('printLogBtn').onclick = () => {
   $('moreDialog').close();
   $('printLogDialog').showModal();
 };
+$('lockNow').onclick = () => { $('moreDialog').close(); lockNow(); };
 $('logout').onclick = async () => {
   if (st.pending > 0) { toast(t('Send unsent sales before logging out.'), 'error'); return; }   // jualan belum dihantar mesti dihantar oleh pengguna yang sama
   if (!confirm(t('Log out from this tablet?'))) return;
