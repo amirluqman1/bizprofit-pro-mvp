@@ -344,3 +344,14 @@ Ujian D dalam `tests/pos-pay-late-receipt.test.js` (mutasi tanpa had masa = gaga
   nilai borang, butang, jumlah atas, dan SEMUA permintaan ke database (draf POST + `pay_payroll` RPC): 255 semakan, 0 beza. Ujian mutasi (÷7 → ÷8) ditangkap, jadi semakan ini bukan kosong.
 - Ujian: `tests/app-payroll-accordion.test.js` (baru). `app-payroll-tabs` dan `app-payslip-view` dikemas kini: butang dalam kad perlu dibuka dahulu (`exp()`).
 - Belum dibuat (cadangan): sorok From/To di bawah "Custom"; Attendance ‹ › tarikh dan baris padat.
+
+### Payroll: senarai nama, tekan nama = skrin staf itu (16 Dis, app v102; menggantikan baris-boleh-buka di atas sebagai paparan utama)
+- Aduan pengguna: Payroll masih "banyak dan pening" (3 baris pilihan, tarikh, jumlah semua staf, PDF, advance, semua staf bercampur). Reka bentuk baru: Staff → Payroll mula dengan SENARAI NAMA sahaja
+  (satu nama satu baris: nama, outlet, jenis gaji; staf tak aktif disorok di bawah "Inactive staff (n)"). Tekan nama = skrin staf itu: "‹ Back", pratetap tempoh ikut jenis gaji (bulanan: bulan ini; mingguan: minggu ini; harian: kekal),
+  tarikh From/To disorok di bawah "Custom dates", kad payroll staf itu terbuka terus, butang Advance (pra-pilih staf itu), History. Jumlah/PDF semua staf tidak dipapar di skrin staf (kad sudah ada jumlah).
+- "All staff overview" (butang bawah senarai) = paparan lama (tab Monthly/Weekly/Daily, jumlah semua staf, PDF semua, Give advance) TANPA ubahan, supaya tiada ciri hilang.
+- Keadaan: `state.payEmp` = `null` (senarai nama) | id staf | `'ALL'` (paparan lama); ditetapkan semula bila keluar dari tab Payroll. `renderPayNames()` (baru) hanya membina senarai; `renderPayroll()` hanya menapis `emps` kepada satu staf. KIRAAN TAK DISENTUH.
+- Pengesahan gaji (4 larian: owner x3 termasuk ulang, manager x1): kod lama (2c229bd) vs baru, setiap staf x setiap tempoh yang sah (26 kombinasi, 39 kad): baris kiraan, borang, butang, nota, dan SEMUA permintaan ke database
+  (draf POST + `pay_payroll` RPC, 51 permintaan): 300 semakan, 0 beza; paparan semua staf 8 senario: 255 semakan, 0 beza. Ujian mutasi (pembundaran gaji harian dirosakkan) ditangkap (24 beza). Manager: 0 bayaran.
+- Ujian: `tests/app-payroll-names.test.js` (baru), `app-payroll-accordion`, `app-payroll-tabs`, `app-payslip-view` dikemas kini (mulakan dengan klik "All staff overview").
+- Belum dibuat: Attendance ‹ › tarikh + baris padat; "Give advance" global (sekarang di skrin staf; atau All staff overview).

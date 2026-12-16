@@ -68,6 +68,7 @@ async function open(browser, { role = 'owner', lang = 'en', width = 1024, emps =
     return json(one ? null : []);
   });
   await page.goto(BASE + '/app/#/pekerja?t=gaji');
+  await page.click('[data-pyall]');   // Payroll kini mula dengan senarai nama; ujian ini periksa paparan semua staf
   await loaded(page);
   return { ctx, page, errors };
 }

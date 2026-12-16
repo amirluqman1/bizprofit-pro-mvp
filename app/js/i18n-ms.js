@@ -1373,4 +1373,8 @@ export const MS = {
   "Left in this bill": "Baki dalam bil ini",
   "Leave at least one item in this bill.": "Tinggalkan sekurang-kurangnya satu item dalam bil ini.",
   "Move to new bill": "Pindah ke bil baru",
+  "All staff": "Semua staf",
+  "All staff overview": "Paparan semua staf",
+  "Custom dates": "Tarikh khas",
+  "Inactive staff ({n})": "Staf tidak aktif ({n})",
 };

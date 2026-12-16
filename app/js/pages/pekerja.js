@@ -9,7 +9,7 @@ import { t, locale, getLang } from '../i18n.js';
 
 const STATUS = { hadir: 'Present', separuh: 'Half day', cuti: 'Leave', tidak_hadir: 'Absent' };
 const DAY_VALUE = { hadir: 1, separuh: 0.5, cuti: 0, tidak_hadir: 0 };
-const state = { tab: 'kehadiran', date: null, from: null, to: null, preset: 'bulan_ini', payTab: null, openCard: null };   // payTab: jenis gaji dipapar di Payroll
+const state = { tab: 'kehadiran', date: null, from: null, to: null, preset: 'bulan_ini', payTab: null, openCard: null, payEmp: null };   // payEmp: null = senarai nama, id = satu staff, 'ALL' = semua staff   // payTab: jenis gaji dipapar di Payroll
 let employees = [];
 let payMethods = null;
 
@@ -99,6 +99,7 @@ function presetRange(preset) {
 export default {
   async render(view) {
     state.tab = tabFromHash();
+    if (state.tab !== 'gaji') state.payEmp = null;   // keluar dari Payroll: balik ke senarai nama bila masuk semula
     state.date = state.date || todayKL();
     if (!state.from) [state.from, state.to] = presetRange(state.preset);
     const tabs = { kehadiran: t('Attendance'), pekerja: t('Staff'), gaji: isPro() ? t('Payroll') : `${t('Payroll')} ${proTag()}` };
@@ -765,6 +766,35 @@ const presetOf = (from, to) => ['minggu_ini', 'minggu_lepas', 'bulan_ini', 'bula
 
 let payrollVersion = 0;   // hanya pemuatan terkini dipaparkan (elak paparan berganda)
 
+// Senarai nama Payroll: satu nama satu baris. Tekan = payroll staff itu (skrin sendiri). Tiada kiraan di sini.
+function renderPayNames(box) {
+  const byName = (a, b) => a.name.localeCompare(b.name, 'ms-MY');
+  const act = employees.filter(e => e.active).sort(byName), off = employees.filter(e => !e.active).sort(byName);
+  const row = e => `<button type="button" class="row-btn emp-row ${e.active ? '' : 'inactive'}" data-pyemp="${esc(e.id)}">
+      ${icon('user')}<span>${esc(e.name)}${e.is_manager ? ` <i class="tag">${t('Management level')}</i>` : ''}${e.active ? '' : ` <i class="tag off">${t('Inactive')}</i>`}
+      <small>${esc([outletName(e.outlet_id), payLabel(e)].join(' · '))}</small></span>${icon('chev-right')}</button>`;
+  if (!employees.length) { box.innerHTML = emptyStaff(); return; }
+  box.innerHTML = `
+    <div class="list py-names">${act.map(row).join('')}</div>
+    ${off.length ? `<details class="py-inactive"><summary>${t('Inactive staff ({n})', { n: off.length })}</summary><div class="list">${off.map(row).join('')}</div></details>` : ''}
+    <button class="btn ghost block" type="button" data-pyall>${t('All staff overview')}</button>`;
+  box.onclick = e => {
+    const b = e.target.closest('[data-pyemp]'), all = e.target.closest('[data-pyall]');
+    if (!b && !all) return;
+    if (all) state.payEmp = 'ALL';
+    else {
+      const emp = employees.find(x => x.id === b.dataset.pyemp);
+      if (!emp) return;
+      state.payEmp = emp.id; state.payTab = emp.pay_type; state.openCard = null;
+      // Tempoh awal ikut jenis gaji (sama seperti tab: mingguan = minggu ini, bulanan = bulan ini, harian kekal)
+      const def = { mingguan: 'minggu_ini', bulanan: 'bulan_ini' }[emp.pay_type];
+      if (def) { state.preset = def; [state.from, state.to] = presetRange(def); }
+      else if (!PRESETS.harian.some(([k]) => k === state.preset)) { state.preset = 'bulan_ini'; [state.from, state.to] = presetRange('bulan_ini'); }
+    }
+    renderPayroll(); scrollTo({ top: 0 });
+  };
+}
+
 async function renderPayroll() {
   const v = ++payrollVersion;
   const canPay = session.isAdminUp;   // bayar gaji & advance: owner/admin sahaja (dikunci di database, Fasa 20)
@@ -772,11 +802,16 @@ async function renderPayroll() {
   // Jenis gaji yang wujud (semua pekerja, termasuk tak aktif: slip lama mereka mesti masih boleh dilihat).
   const types = PAY_TABS.map(x => x[0]).filter(k => employees.some(e => e.pay_type === k));
   if (!types.includes(state.payTab)) state.payTab = types[0] || 'bulanan';
-  const showTabs = types.length > 1;
-  const emps = showTabs ? employees.filter(e => e.pay_type === state.payTab) : employees;
-  const presets = PRESETS[showTabs ? state.payTab : (types.length === 1 ? types[0] : 'bulanan')];
   if (!isPro()) { box.innerHTML = lockCard('Payroll', 'Calculate daily, weekly or monthly pay with OT, allowances, deductions and advances, then share a PDF payslip.'); return; }
+  // Senarai nama dahulu; tekan nama = payroll staff itu sahaja. Kiraan di bawah TIDAK berubah: hanya staff yang dipaparkan ditapis.
+  const one = state.payEmp && state.payEmp !== 'ALL' ? employees.find(e => e.id === state.payEmp) : null;
+  if (state.payEmp && state.payEmp !== 'ALL' && !one) state.payEmp = null;
+  if (!state.payEmp) { renderPayNames(box); return; }
+  const showTabs = !one && types.length > 1;
+  const emps = one ? [one] : showTabs ? employees.filter(e => e.pay_type === state.payTab) : employees;
+  const presets = PRESETS[one ? one.pay_type : showTabs ? state.payTab : (types.length === 1 ? types[0] : 'bulanan')];
   box.innerHTML = `
+    <div class="py-back"><button class="btn ghost sm" type="button" data-pyback>‹ ${t('Back')}</button>${one ? `<b>${esc(one.name)}</b><span class="sub">${esc(payLabel(one))}</span>` : `<b>${t('All staff')}</b>`}</div>
     ${showTabs ? `<div class="seg pay-tabs" role="tablist" aria-label="${t('Pay type')}">${PAY_TABS.filter(([k]) => types.includes(k)).map(([k, v]) =>
       `<button type="button" role="tab" class="seg-opt ${state.payTab === k ? 'on' : ''}" aria-selected="${state.payTab === k}" data-paytab="${k}">${t(v)} <small>${employees.filter(e => e.pay_type === k && e.active).length}</small></button>`).join('')}</div>` : ''}
     <section class="card stack">
@@ -784,10 +819,10 @@ async function renderPayroll() {
         ${presets.map(([k, v]) =>
           `<button type="button" class="seg-opt ${state.preset === k ? 'on' : ''}" data-preset="${k}">${t(v)}</button>`).join('')}
       </div>
-      <div class="two">
+      <details class="py-custom" ${one && state.preset !== 'tersuai' ? '' : 'open'}><summary>${t('Custom dates')}</summary><div class="two">
         <label class="field">${t('From')}<input id="pyFrom" type="date" value="${state.from}"></label>
         <label class="field">${t('To')}<input id="pyTo" type="date" value="${state.to}"></label>
-      </div>
+      </div></details>
       <div class="kv total" id="pyTotal"></div>
       <p class="greet-sub right" id="pyPaid"></p>
       <div class="two" id="pyPdfBtns" hidden>
@@ -800,7 +835,9 @@ async function renderPayroll() {
     <div id="pyList" class="list"><div class="skel"></div></div>
     <p class="note-line small">${icon('lock')}${t('Daily wage = days present × rate (half day = 0.5). Monthly salary is paid in full for a full month; shorter periods are pro-rated by calendar days. Weekly and monthly absences follow each staff member\'s setting in the Staff tab. Paid payslips are locked.')}</p>`;
 
-  if (canPay) $('pyAdvanceBtn').onclick = () => openAdvance(null);
+  box.classList.toggle('py-one', !!one);
+  if (canPay) $('pyAdvanceBtn').onclick = () => openAdvance(one ? one.id : null);
+  box.querySelector('[data-pyback]').onclick = () => { state.payEmp = null; state.openCard = null; renderPayroll(); scrollTo({ top: 0 }); };
   box.querySelectorAll('[data-paytab]').forEach(b => b.onclick = () => {
     state.payTab = b.dataset.paytab;
     // Weekly: mula dengan minggu ini; Monthly: bulan ini (cara asal). Daily: kekalkan tempoh.
@@ -911,7 +948,7 @@ async function renderPayroll() {
   if (!rows.length && !summaries.length) { $('pyList').innerHTML = emptyStaff(); return; }
   // PDF semua / 1 slip setiap staff: kad biasa + slip dalam kad ringkasan mingguan.
   const pdfRows = [...sumRows, ...rows];
-  $('pyPdfBtns').hidden = !pdfRows.length;
+  $('pyPdfBtns').hidden = !pdfRows.length || !!one;
   $('pyPdfAll').onclick = () => makePdf(pdfRows, `Payslips_All_${state.from}_${state.to}.pdf`, t('{n} payslips', { n: pdfRows.length }));
   // Kumpulan slip ikut pekerja (baris pekerja sama sentiasa bersebelahan).
   const groups = [];
@@ -932,7 +969,7 @@ async function renderPayroll() {
     const parts = [...(x.list.length ? [t(x.list.length === 1 ? '{n} weekly payslip' : '{n} weekly payslips', { n: x.list.length }), t('{n} paid', { n: nPaid })] : []),
       ...(nDraft ? [t(nDraft === 1 ? '{n} draft' : '{n} drafts', { n: nDraft })] : []),
       ...(x.free.length ? [t(x.free.length === 1 ? '{n} day not paid yet' : '{n} days not paid yet', { n: x.free.length })] : [])];
-    const sumKey = `s:${x.e.id}`, sumOpen = state.openCard === sumKey;
+    const sumKey = `s:${x.e.id}`, sumOpen = !!one || state.openCard === sumKey;
     return `<section class="card slip wk-sum" data-sum="${k}" data-key="${esc(sumKey)}">
       <div class="emp-head slip-head" role="button" tabindex="0" data-toggle aria-expanded="${sumOpen}"><div><b>${esc(x.e.name)}</b><span class="sub">${esc(outletName(x.e.outlet_id))} · ${t('Weekly')} ${rm(x.e.rate)}${t('/week')}</span></div>
         <span class="slip-side"><strong class="wk-amt">${rm(fromCents(amount))}</strong></span><i class="chev" aria-hidden="true"></i></div>
@@ -971,7 +1008,7 @@ async function renderPayroll() {
         <div><b>${esc(r.e.name)}</b><span>${t('{n} payslips', { n: g.idx.length })} · ${rm(fromCents(listOf(g).reduce((acc, x) => acc + x.net, 0)))}</span></div>
         <div class="combo-actions"><button class="btn ghost" type="button" data-combo-pdf>${icon('receipt')}${t('1 combined slip')}</button>
         <button class="btn ghost" type="button" data-combo-copy>${t('Copy')}</button></div></div>` : '';
-    const openKey = `r:${r.e.id}:${r.from}:${r.to}`, isOpen = state.openCard === openKey;
+    const openKey = `r:${r.e.id}:${r.from}:${r.to}`, isOpen = !!one || state.openCard === openKey;
     return `${combo}<section class="card slip" data-row="${i}" data-key="${esc(openKey)}">
       <div class="emp-head slip-head" role="button" tabindex="0" data-toggle aria-expanded="${isOpen}"><div><b>${esc(r.e.name)}</b><span class="sub">${esc(outletName(r.e.outlet_id))}${r.e.is_manager ? ' · ' + t('Management level') : ''}${own ? ' · ' + esc(dateRange(r.from, r.to)) : ''}</span></div>
         <span class="slip-side">${st}<strong class="slip-amt" data-net-head>${rm(fromCents(r.net))}</strong></span><i class="chev" aria-hidden="true"></i></div>

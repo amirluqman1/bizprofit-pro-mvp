@@ -50,7 +50,7 @@ async function open(browser, { role = 'owner', lang = 'en', tab = 'harian', pres
     return json(one ? null : []);
   });
   const loaded = () => page.waitForFunction(() => document.querySelector('#pyList') && !document.querySelector('#pyList .skel'), null, { timeout: 15000 });
-  await page.goto(BASE + '/app/#/pekerja?t=gaji'); await loaded();
+  await page.goto(BASE + '/app/#/pekerja?t=gaji'); await page.click('[data-pyall]'); await loaded();   // paparan semua staf (kad tertutup)
   const tb = await page.$(`[data-paytab="${tab}"]`); if (tb) { await tb.click(); await loaded(); }
   await page.click(`[data-preset="${preset}"]`); await page.waitForTimeout(300); await loaded();
   return { ctx, page, errors, sent };
