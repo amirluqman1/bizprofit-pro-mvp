@@ -156,13 +156,17 @@ async function changePaidDay(empId, date, status, ot) {
 async function renderAttendanceDay(box) {
   const active = employees.filter(e => e.active);
   box.innerHTML = `
-    <section class="card stack">
-      <label class="field">${t('Date')}<input id="atDate" type="date" max="${todayKL()}" value="${state.date}"></label>
-      <p class="greet-sub" id="atSummary"></p>
+    <section class="card stack at-top">
+      <div class="datenav at-nav">
+        <button type="button" id="atPrev" aria-label="${t('Previous')}">‹</button>
+        <label class="at-datepick"><span id="atDateLabel">${esc(dateLong(state.date))}</span><input id="atDate" type="date" max="${todayKL()}" value="${state.date}" aria-label="${t('Date')}"></label>
+        <button type="button" id="atNext" aria-label="${t('Next')}">›</button>
+      </div>
+      <div class="at-sum-row"><div class="at-sum" id="atSummary"></div><button type="button" class="at-today" id="atToday">${t('Today')}</button></div>
       <button class="btn ghost block" id="atAll" type="button">${t('Mark all unmarked: Present')}</button>
-      <button class="btn link block" id="atUndo" type="button">${icon('undo', 'ic-sm')} ${t('Undo last bulk marking')}</button>
+      <button class="at-undo" id="atUndo" type="button">${icon('undo', 'ic-sm')} ${t('Undo last bulk marking')}</button>
     </section>
-    <div id="atList" class="list"></div>`;
+    <div id="atList" class="list at-list"></div>`;
   if (!active.length) { $('atList').innerHTML = emptyStaff(); $('atAll').hidden = true; $('atUndo').hidden = true; return; }
 
   let marks = new Map(), paid = new Set(), logs = new Map();
@@ -187,7 +191,7 @@ async function renderAttendanceDay(box) {
     $('atList').innerHTML = active.map(e => {
       const m = marks.get(e.id), lock = locked(e.id), off = lock && !session.isAdminUp ? 'disabled' : '';
       const log = logs.get(e.id);
-      return `<div class="card emp${lock ? ' locked' : ''}" data-emp="${esc(e.id)}">
+      return `<div class="card emp${lock ? ' locked' : ''}" data-emp="${esc(e.id)}" data-st="${esc(m?.status || '')}">
         <div class="emp-head"><div><b>${esc(e.name)}</b><span class="sub">${esc([e.position, session.outletId === ALL_OUTLETS ? outletName(e.outlet_id) : ''].filter(Boolean).join(' · '))}</span></div>
           <label class="ot">OT<input type="number" inputmode="decimal" min="0" max="24" step="0.5" value="${m ? Number(m.ot_hours) : 0}" data-ot="${esc(e.id)}" ${off} aria-label="${t('OT hours {x}', { x: esc(e.name) })}">hrs</label></div>
         <div class="chips st">${Object.entries(STATUS).map(([k, v]) =>
@@ -198,7 +202,8 @@ async function renderAttendanceDay(box) {
       </div>`;
     }).join('');
     const count = k => [...marks.values()].filter(m => m.status === k).length;
-    $('atSummary').textContent = `${dateLong(state.date)} · ${t('Present')} ${count('hadir')} · ${t('Half day')} ${count('separuh')} · ${t('Leave')} ${count('cuti')} · ${t('Absent')} ${count('tidak_hadir')} · ${t('Unmarked')} ${active.length - marks.size}`;
+    $('atSummary').innerHTML = [['hadir', 'Present', count('hadir')], ['separuh', 'Half day', count('separuh')], ['cuti', 'Leave', count('cuti')],
+      ['tidak_hadir', 'Absent', count('tidak_hadir')], ['', 'Unmarked', active.length - marks.size]].map(([k, l, n]) => `<span class="at-pill ${k}">${t(l)} <b>${n}</b></span>`).join('');
   }
   async function save(id, status, ot) {
     const { error } = await sb.from('attendance')
@@ -237,10 +242,20 @@ async function renderAttendanceDay(box) {
     }
     if (await save(inp.dataset.ot, cur?.status || 'hadir', ot)) { draw(); toast(t('OT saved.')); }
   });
-  $('atDate').addEventListener('change', e => {
-    if (!e.target.value || e.target.value > todayKL()) { e.target.value = state.date; return; }
-    state.date = e.target.value; load();
-  });
+  const paintNav = () => {
+    const today = todayKL();
+    $('atDate').value = state.date; $('atDateLabel').textContent = dateLong(state.date);
+    $('atNext').disabled = state.date >= today; $('atToday').hidden = state.date === today;
+  };
+  const setDate = d => {
+    if (!d || d > todayKL()) { paintNav(); return; }
+    state.date = d; paintNav(); load();
+  };
+  $('atDate').addEventListener('change', e => setDate(e.target.value));
+  $('atPrev').onclick = () => setDate(addDays(state.date, -1));
+  $('atNext').onclick = () => setDate(addDays(state.date, 1));
+  $('atToday').onclick = () => setDate(todayKL());
+  paintNav();
   $('atAll').onclick = async () => {
     const todo = active.filter(e => !marks.has(e.id) && !locked(e.id));   // hari dibayar tidak disentuh
     if (!todo.length) { toast(t('All staff are already marked.')); return; }
@@ -290,7 +305,7 @@ async function renderAttendanceGrid(box) {
       </div>
       <p class="greet-sub" id="agSum">${t('Loading…')}</p>
       <button class="btn ghost block" id="agAll" type="button">${t('Mark all empty days: Present')}</button>
-      <button class="btn link block" id="agUndo" type="button">${icon('undo', 'ic-sm')} ${t('Undo last bulk marking')}</button>
+      <button class="at-undo" id="agUndo" type="button">${icon('undo', 'ic-sm')} ${t('Undo last bulk marking')}</button>
     </section>
     ${active.length ? `<div class="card at-grid-wrap"><table class="at-grid">
       <thead><tr><th class="at-corner">${t('Staff')}</th>${days.map(d => `<th class="${d === today ? 'today' : ''}"><button type="button" class="at-day" data-day="${d}" ${d > today ? 'disabled' : ''} aria-label="${esc(t('Edit {d}', { d: dateLong(d) }))}"><span>${dow1(new Date(d + 'T00:00:00Z').getUTCDay())}</span>${Number(d.slice(-2))}</button></th>`).join('')}<th>${t('Days')}</th></tr></thead>

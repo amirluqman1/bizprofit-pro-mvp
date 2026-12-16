@@ -355,3 +355,10 @@ Ujian D dalam `tests/pos-pay-late-receipt.test.js` (mutasi tanpa had masa = gaga
   (draf POST + `pay_payroll` RPC, 51 permintaan): 300 semakan, 0 beza; paparan semua staf 8 senario: 255 semakan, 0 beza. Ujian mutasi (pembundaran gaji harian dirosakkan) ditangkap (24 beza). Manager: 0 bayaran.
 - Ujian: `tests/app-payroll-names.test.js` (baru), `app-payroll-accordion`, `app-payroll-tabs`, `app-payslip-view` dikemas kini (mulakan dengan klik "All staff overview").
 - Belum dibuat: Attendance ‹ › tarikh + baris padat; "Give advance" global (sekarang di skrin staf; atau All staff overview).
+
+## Attendance (paparan Hari): anak panah tarikh, pil ringkasan, jalur warna (app v103)
+Paparan sahaja; logik simpan/padam/OT/ubah hari dibayar TIDAK disentuh.
+- Bar tarikh: ‹ › (› mati pada hari ini; tarikh akan datang ditolak), pilih kalendar, butang "Today".
+- Ringkasan jadi pil (Present/Half day/Leave/Absent/Unmarked); baris staf lebih padat dengan jalur warna kiri ikut status (`data-st`).
+- Pengesahan: banding kod lama vs baru dengan data palsu yang sama, 3 larian (owner + manager), 13 langkah (tanda 4 status, buang, OT sah/tak sah, tanda semua, semalam, ubah hari dibayar via RPC, undo pukal): 90 semakan, 28 langkah, 30 permintaan tulis DB, 0 beza. Ujian mutasi (tanda semua → separuh) ditangkap 18 beza.
+- Ujian: `tests/app-attendance-day.test.js`.
