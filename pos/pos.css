@@ -137,10 +137,14 @@ input:focus { outline: 2px solid var(--blue); outline-offset: 0; }
 /* ---------- Dialog ---------- */
 dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line-2); border-radius: 18px; padding: 18px; width: min(460px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow-y: auto; }
 dialog::backdrop { background: rgba(15, 23, 42, .55); }
-/* Senarai panjang dalam dialog: butang bawah (Close / Cancel+Print) kekal nampak, hanya kandungan yang gelek.
-   Offset -18px/+18px = padding dialog, supaya bar melekat betul-betul di tepi bawah dan tak tinggal jurang. */
-dialog > .stack > :is(.dialog-actions, .btn):last-child { position: sticky; bottom: -18px; z-index: 2; background: var(--panel); padding-bottom: 18px; margin-bottom: -18px; box-shadow: 0 -10px 10px -6px var(--panel); }
-dialog > .stack > .btn.link:last-child, dialog > .stack > .btn.ghost:last-child { padding-top: 10px; }
+/* SEMUA dialog: baris butang bawah (.dialog-actions, atau butang Close seorang diri) melekat di tepi bawah; hanya kandungan yang gelek.
+   Offset -18px / padding 18px = padding dialog, supaya bar betul-betul di tepi bawah tanpa jurang dan susunan asal tak berubah.
+   Butang Close tunggal hanya melekat bila dialog tiada .dialog-actions (elak dua bar bertindih, cth. pengurus modifier). */
+dialog .dialog-actions,
+dialog:not(:has(.dialog-actions)) > .stack > .btn:last-child { position: sticky; bottom: -18px; z-index: 2; background: var(--panel); padding-bottom: 18px; margin-bottom: -18px; box-shadow: 0 -10px 10px -6px var(--panel); }
+dialog:not(:has(.dialog-actions)) > .stack > .btn:last-child { padding-top: 10px; }
+dialog:has(.dialog-actions) > .stack > .btn:last-child { position: relative; z-index: 3; }   /* Close di bawah bar bersarang: lukis di atas, jangan tertutup */
+dialog .dialog-actions:not(:last-child) { margin-bottom: 0; }   /* ada butang lain di bawah (cth. Delete): jangan tindih */
 .dialog-actions { display: grid; grid-template-columns: 1fr 1.6fr; gap: 8px; margin-top: 4px; }
 .methods { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
 .methods button { border: 1px solid var(--line-2); background: var(--input); border-radius: 12px; padding: 14px 10px; font-weight: 600; cursor: pointer; min-height: 54px; }
