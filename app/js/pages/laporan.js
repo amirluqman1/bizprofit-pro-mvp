@@ -365,7 +365,8 @@ export default {
               <span class="legend"><i class="in"></i>${t('In')} <i class="out"></i>${t('Out')}</span></div>
             <div class="chart-wrap">
               ${rows.length ? `${chartHTML(groups, rows, today)}
-              <p class="rep-detail" id="repDetail" role="status"></p>` : `<p class="loading-line">${t('No transactions for this period.')}</p>`}
+              <p class="rep-detail" id="repDetail" role="status"></p>
+              <div class="seg-legs" id="repSegLeg"></div>` : `<p class="loading-line">${t('No transactions for this period.')}</p>`}
             </div>
           </section>
         </div>
@@ -386,8 +387,63 @@ export default {
       }
       // Harian: bar hari dipilih ditanda (tempoh = hari itu). Lain-lain: seluruh tempoh, tiada bar ditanda.
       focusOn(null, v);
+      if (rows.length) segmentChart(v);
     }
     const isWhole = g => ctx && g.from === ctx.from && g.to === ctx.to;
+
+    // Pecahan warna dalam bar (paparan sahaja, tinggi bar tak berubah): Masuk (hijau) ikut kaedah bayaran, Keluar (biru) ikut kategori belanja.
+    // Dimuat SELEPAS carta dipapar; gagal = carta kekal bar biasa. Hanya transaksi yang dikira dalam profit (sama dengan daily_summary).
+    async function segmentChart(v) {
+      const { groups } = ctx;
+      let tx, cats;
+      try {
+        const hi = groups.at(-1).to < today ? groups.at(-1).to : today;
+        [tx, cats] = await Promise.all([fetchTx(groups[0].from, hi), loadCategories()]);
+      } catch { return; }
+      if (v !== version || !$('repChart')) return;
+      const ramps = { in: ['#86F2CB', '#2FBF8A', '#1A8A64', '#0F5F46', '#0A3F30'], out: ['#CDD4FF', '#97A5FF', '#5F70E0', '#3E4CB0', '#2B3680'] };
+      const keyOf = { in: r => r.payment_method || t('Not set'), out: r => r.category };
+      const per = groups.map(() => ({ in: new Map(), out: new Map() }));
+      const glob = { in: new Map(), out: new Map() };
+      for (const r of tx) {
+        const k = r.type === 'In' ? 'in' : r.type === 'Out' ? 'out' : null;
+        if (!k || !cats.get(r.type + '|' + r.category)?.counts_in_profit) continue;
+        const gi = groups.findIndex(g => r.transaction_date >= g.from && r.transaction_date <= g.to);
+        if (gi < 0) continue;
+        const name = keyOf[k](r), c = Math.round(Number(r.amount) * 100);
+        per[gi][k].set(name, (per[gi][k].get(name) || 0) + c);
+        glob[k].set(name, (glob[k].get(name) || 0) + c);
+      }
+      // Warna ikut nama (sama di semua bar): 4 terbesar seluruh carta, selebihnya "Others".
+      const color = { in: new Map(), out: new Map() }, legend = {};
+      for (const k of ['in', 'out']) {
+        const top = [...glob[k]].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([n]) => n);
+        top.forEach((n, i) => color[k].set(n, ramps[k][i]));
+        legend[k] = [...top.map((n, i) => [n, ramps[k][i]]), ...(glob[k].size > 4 ? [[t('Others'), ramps[k][4]]] : [])];
+      }
+      const chart = $('repChart');
+      groups.forEach((g, gi) => {
+        const b = chart.children[gi]; if (!b) return;
+        const notes = [];
+        for (const k of ['in', 'out']) {
+          const m = per[gi][k], tot = [...m.values()].reduce((a, x) => a + x, 0);
+          if (!tot) continue;
+          const parts = new Map();
+          for (const [n, c] of m) { const key = color[k].has(n) ? n : t('Others'); parts.set(key, (parts.get(key) || 0) + c); }
+          const list = [...parts].sort((a, b2) => b2[1] - a[1]);
+          let acc = 0;
+          const stops = list.map(([n, c]) => { const col = color[k].get(n) || ramps[k][4], s0 = acc / tot * 100; acc += c; return `${col} ${s0.toFixed(2)}% ${(acc / tot * 100).toFixed(2)}%`; });
+          const bar = b.querySelector(k === 'in' ? '.bar.in' : '.bar.out');
+          if (bar) { bar.style.background = `linear-gradient(to top, ${stops.join(', ')})`; bar.classList.add('seg'); }
+          notes.push(`${t(k === 'in' ? 'In' : 'Out')}: ${list.map(([n, c]) => `${n} ${(c / tot * 100).toFixed(0)}%`).join(', ')}`);
+        }
+        if (notes.length && !b.dataset.text.includes(' — ')) b.dataset.text += ' — ' + notes.join(' · ');
+      });
+      const pressed = chart.querySelector('.bar-group[aria-pressed="true"]');
+      if ($('repDetail') && pressed) $('repDetail').textContent = pressed.dataset.text;
+      const leg = (k, label) => legend[k].length ? `<div class="seg-leg"><b>${esc(label)}</b>${legend[k].map(([n, c]) => `<span><i style="background:${c}"></i>${esc(n)}</span>`).join('')}</div>` : '';
+      $('repSegLeg').innerHTML = leg('in', t('In')) + leg('out', t('Out'));
+    }
 
     // Paparkan Report untuk fokus i (indeks bar) atau null (seluruh tempoh).
     async function focusOn(i, v = version) {

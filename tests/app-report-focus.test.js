@@ -155,6 +155,28 @@ const sales = (f, t) => sumBy(SUM, f, t, 'sales'), outs = (f, t) => sumBy(SUM, f
     assert.deepEqual(errors, []);
     await ctx.close();
   });
+  await check('I: bar Masuk dipecah ikut kaedah bayaran, bar Keluar ikut kategori (angka sama dengan data)', async () => {
+    const { page, errors, ctx } = await open(browser);
+    await preset(page, 'lastmonth');
+    await page.waitForFunction(() => document.querySelector('#repSegLeg')?.textContent.trim(), null, { timeout: 8000 });
+    const leg = await txt(page, '#repSegLeg');
+    assert.match(leg, /In .*Cash.*DuitNow QR/, 'I: legenda Masuk ikut kaedah bayaran ' + leg);
+    assert.match(leg, /Out .*Ingredients.*Vendor/, 'I: legenda Keluar ikut kategori ' + leg);
+    const bg = await page.$eval('#repChart .bar-group[data-i="0"] .bar.in', e => e.style.background);
+    assert.match(bg, /linear-gradient\(to top.* 0%.*100%\)/, 'I: gradien berhenti 0%..100%: ' + bg);
+    const bgOut = await page.$eval('#repChart .bar-group[data-i="0"] .bar.out', e => e.style.background);
+    assert.match(bgOut, /linear-gradient\(to top/, 'I: bar Keluar bergradien');
+    // peratus dalam butiran bar 0 (1–7 bulan lepas) = dikira terus daripada TX
+    const W1 = addDays(LM, 6), inW = TX.filter(r => r.transaction_date >= LM && r.transaction_date <= W1);
+    const share = (type, key) => { const m = new Map(); inW.filter(r => r.type === type).forEach(r => m.set(r[key], (m.get(r[key]) || 0) + Math.round(r.amount * 100))); const tot = [...m.values()].reduce((a, b) => a + b, 0); return [...m].sort((a, b) => b[1] - a[1]).map(([n, c]) => `${n} ${(c / tot * 100).toFixed(0)}%`).join(', '); };
+    await page.click('#repChart .bar-group[data-i="0"]'); await page.waitForTimeout(100); await loaded(page);
+    const detail = await txt(page, '#repDetail');
+    assert.ok(detail.includes('In: ' + share('In', 'payment_method')), 'I: peratus kaedah bayaran: ' + detail + ' != ' + share('In', 'payment_method'));
+    assert.ok(detail.includes('Out: ' + share('Out', 'category')), 'I: peratus kategori: ' + detail + ' != ' + share('Out', 'category'));
+    if (process.env.SHOT) { await page.setViewportSize({ width: 375, height: 900 }); await page.waitForTimeout(300); await page.$eval('#repChart', e => e.scrollIntoView({ block: 'center' })); await page.screenshot({ path: process.env.SHOT }); }
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
   await check('F, G: BM + 375px', async () => {
     const { page, errors, ctx } = await open(browser, { lang: 'ms', width: 375 });
     await preset(page, 'lastmonth'); await bar(page, 1);
