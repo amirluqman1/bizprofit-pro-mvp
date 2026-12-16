@@ -401,7 +401,7 @@ export default {
         [tx, cats] = await Promise.all([fetchTx(groups[0].from, hi), loadCategories()]);
       } catch { return; }
       if (v !== version || !$('repChart')) return;
-      const ramps = { in: ['#86F2CB', '#2FBF8A', '#1A8A64', '#0F5F46', '#0A3F30'], out: ['#CDD4FF', '#97A5FF', '#5F70E0', '#3E4CB0', '#2B3680'] };
+      const ramps = { in: ['#9BF5C4', '#0F7A5C', '#C8E65C', '#26B5B0', '#4B6B5F'], out: ['#C9D2FF', '#3F4FC0', '#B08CFF', '#5EB4F5', '#6B7396'] };
       const keyOf = { in: r => r.payment_method || t('Not set'), out: r => r.category };
       const per = groups.map(() => ({ in: new Map(), out: new Map() }));
       const glob = { in: new Map(), out: new Map() };
