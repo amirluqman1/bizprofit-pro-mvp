@@ -78,6 +78,7 @@ async function load() {
         ${(devs[x.user_id] || []).map(d => `<small>${esc(d.label || t('Device'))} · ${esc(t('last used {d}', { d: shortDate(d.last_seen) }))}${d.allowed ? '' : ` <i class="tag">${t('Inactive')}</i>`}</small>`).join('')}</div>
       ${st[x.user_id]?.limited && x.role !== 'owner' ? `<button class="btn ghost sm" type="button" data-keep="${esc(x.user_id)}" data-on="${st[x.user_id].kept ? '' : '1'}">${t(st[x.user_id].kept ? 'Stop keeping' : 'Keep active')}</button>` : ''}
       ${canReset(x) && devs[x.user_id]?.length ? `<button class="btn ghost sm" type="button" data-reset="${esc(x.user_id)}" data-email="${esc(x.email)}">${t('Reset device')}</button>` : ''}
+      ${canReset(x) ? `<button class="btn ghost sm" type="button" data-resetpin="${esc(x.user_id)}" data-email="${esc(x.email)}">${t('Reset PIN')}</button>` : ''}
       ${canRemove(x) ? `<button class="btn ghost sm" type="button" data-remove="${esc(x.user_id)}" data-email="${esc(x.email)}">${t('Remove')}</button>` : ''}
     </div>`).join('');
   const pending = (inv.data || []).map(x => `<div class="mb-row pending">
@@ -149,6 +150,13 @@ export function bindMembers(view) {
       const { error } = await sb.rpc('reset_devices', { p_user: rs.dataset.reset });
       if (error) { toast(t('Could not reset: ') + error.message, 'error'); return; }
       toast(t('Device reset.')); load(); return;
+    }
+    const rp = e.target.closest('[data-resetpin]');
+    if (rp) {
+      if (!confirm(t('Reset the POS PIN for {x}? They will create a new PIN at the POS.', { x: rp.dataset.email }))) return;
+      const { error } = await sb.rpc('reset_user_pin', { p_user: rp.dataset.resetpin });
+      if (error) { toast(t('Could not reset: ') + error.message, 'error'); return; }
+      toast(t('PIN reset.')); return;
     }
     const r = e.target.closest('[data-remove]');
     if (r) {

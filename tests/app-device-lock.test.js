@@ -26,6 +26,7 @@ async function run(browser, { registerResult = 'ok', gate403 = false, gateCode =
     if (url.pathname.endsWith('/rpc/list_devices')) return json(route, devices);
     if (url.pathname.endsWith('/rpc/account_status')) return json(route, status);
     if (url.pathname.endsWith('/rpc/set_account_kept')) { seen.keep.push(JSON.parse(req.postData() || '{}')); return json(route, null, 204); }
+    if (url.pathname.endsWith('/rpc/reset_user_pin')) { (seen.pin = seen.pin || []).push(JSON.parse(req.postData() || '{}')); return json(route, null, 204); }
     if (url.pathname.endsWith('/rpc/reset_devices')) { seen.reset.push(JSON.parse(req.postData() || '{}')); return json(route, 1); }
     if (url.pathname.endsWith('/rpc/list_members')) return json(route, [{ user_id: 'u1', email: 'amir@x.com', role: 'owner', outlet_id: 'o1' }, { user_id: 'u2', email: 'ali@x.com', role: 'staff', outlet_id: 'o1' }]);
     if (gate403) return json(route, { code: gateCode, message: 'Akaun ini dikunci pada peranti lain', details: '', hint: '' }, 403);
@@ -88,6 +89,8 @@ async function run(browser, { registerResult = 'ok', gate403 = false, gateCode =
   assert.equal(await r.page.locator('[data-reset]').count(), 1, 'butang reset hanya untuk akaun ada peranti');
   await r.page.click('[data-reset="u2"]'); await r.page.waitForTimeout(500);
   assert.deepEqual(r.seen.reset, [{ p_user: 'u2' }]);
+  await r.page.click('[data-resetpin="u2"]'); await r.page.waitForTimeout(500);
+  assert.deepEqual(r.seen.pin, [{ p_user: 'u2' }], 'Reset PIN memanggil reset_user_pin');
   assert.deepEqual(r.seen.errors, []); await r.ctx.close(); console.log('OK 5 Menu reset peranti');
 
   // 5b. Selepas log masuk sebenar (bendera bp.takeover): takeover=true sekali sahaja, bendera dibersihkan

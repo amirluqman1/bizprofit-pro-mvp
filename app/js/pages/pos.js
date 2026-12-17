@@ -26,7 +26,7 @@ export default {
         ${many ? `<label class="field">${t('Outlet')}<select id="posOutlet">${session.outlets.map(o => `<option value="${esc(o.id)}" ${o.id === outletId ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select></label>` : ''}
       </section>
       <section class="card stack" id="posSet"><div class="skel"></div></section>
-      ${session.role === 'owner' ? '<section class="card stack" id="posPin" hidden></section>' : ''}
+      <section class="card stack" id="posPin" hidden></section>
       <div class="section-row"><h2 class="section-title">${t('POS menu')}</h2>${isPro() ? `<button class="btn white" id="pmAdd" type="button">${t('+ Add menu')}</button>` : ''}</div>
       <div id="pmList" class="list"><div class="skel"></div></div>
       ${dialogHTML()}`;
@@ -37,41 +37,51 @@ export default {
   }
 };
 
-// ---------- PIN POS (Fasa 44): satu PIN 4 digit untuk Kunci skrin + PIN manager. Owner sahaja; PIN tak pernah dibaca balik. ----------
+// ---------- PIN POS (Fasa 44): setiap orang ada PIN sendiri. Owner: suis + minit. Owner/admin: PIN sendiri. PIN tak pernah dibaca balik. ----------
 async function loadPin() {
   const box = $('posPin');
   if (!box) return;
   const { data: c, error } = await sb.rpc('get_pos_pin_config');
   if (error || !c) return;   // sebelum Fasa 44 dijalankan: kad tak dipapar
+  const owner = session.role === 'owner';
   const chk = (id, on, label, hint) => `<label class="check"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}> <span>${label}<br><small>${hint}</small></span></label>`;
   box.hidden = false;
   box.innerHTML = `
     <h2 class="section-title">${t('POS PIN')}</h2>
-    <p class="note">${t('One 4-digit PIN for the whole business. It works on every POS tablet. Only the owner can set or change it.')}</p>
-    <p class="note"><b>${c.has_pin ? '✓ ' + t('PIN is set') : t('No PIN yet')}</b></p>
+    <p class="note">${t('Everyone has their own 4-digit PIN. Staff create theirs on the POS tablet the first time. The Manager PIN is the PIN of a manager, admin or the owner, so staff cannot approve for themselves, and every approval is recorded.')}</p>
+    ${owner ? `<div class="stack">
+      ${chk('pnLock', c.lock_enabled, t('Screen lock'), t('Locks the POS after the tablet is idle. Each person unlocks with their own PIN.'))}
+      <label class="field">${t('Lock after')}<select id="pnMin">${[1, 2, 5, 10, 15, 30].map(m => `<option value="${m}" ${m === c.lock_minutes ? 'selected' : ''}>${t('{n} min', { n: m })}</option>`).join('')}</select></label>
+      ${chk('pnMgr', c.manager_enabled, t('Manager PIN'), t('Cashiers need a manager\'s PIN to give a discount or remove an item that was already sent. Managers, admins and the owner are not asked.'))}
+      <button class="btn primary" id="pnSave" type="button">${t('Save PIN settings')}</button>
+    </div>` : `<p class="note"><b>${c.lock_enabled ? t('Screen lock is on.') : t('Screen lock is off.')} ${c.manager_enabled ? t('Manager PIN is on.') : t('Manager PIN is off.')}</b> ${t('Only the owner can change this.')}</p>`}
+    <h3 class="pm-cat">${t('My PIN')}</h3>
+    <p class="note"><b>${c.has_my_pin ? '✓ ' + t('You have a PIN') : t('You have no PIN yet')}</b> ${t('It is used to approve at the POS as a manager and to unlock your screen.')}</p>
+    ${c.has_my_pin ? `<label class="field">${t('Current PIN')}<input id="pnCur" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="••••"></label>` : ''}
     <div class="two">
-      <label class="field">${c.has_pin ? t('New PIN (leave empty to keep)') : t('PIN (4 digits)')}<input id="pnNew" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="new-password" placeholder="••••"></label>
+      <label class="field">${c.has_my_pin ? t('New PIN') : t('PIN (4 digits)')}<input id="pnNew" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="new-password" placeholder="••••"></label>
       <label class="field">${t('Repeat PIN')}<input id="pnRep" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="new-password" placeholder="••••"></label>
     </div>
-    ${chk('pnLock', c.lock_enabled, t('Screen lock'), t('Locks the POS after the tablet is idle. Enter the PIN to continue.'))}
-    <label class="field">${t('Lock after')}<select id="pnMin">${[1, 2, 5, 10, 15, 30].map(m => `<option value="${m}" ${m === c.lock_minutes ? 'selected' : ''}>${t('{n} min', { n: m })}</option>`).join('')}</select></label>
-    ${chk('pnMgr', c.manager_enabled, t('Manager PIN'), t('Cashiers need the PIN to give a discount or remove an item that was already sent. Managers, admins and the owner are not asked.'))}
-    <p class="note">${t('If a cashier forgets the PIN, they can log out and log in again with their password. Changing the PIN here takes effect on tablets the next time they are online.')}</p>
-    <button class="btn primary" id="pnSave" type="button">${t('Save PIN settings')}</button>`;
-  for (const id of ['pnNew', 'pnRep']) $(id).addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); });
-  $('pnSave').onclick = async () => {
-    const pin = $('pnNew').value, rep = $('pnRep').value;
-    if (pin && !/^\d{4}$/.test(pin)) { toast(t('PIN must be exactly 4 digits.'), 'error'); return; }
-    if (pin !== rep) { toast(t('The two PINs do not match.'), 'error'); return; }
-    const on = $('pnLock').checked || $('pnMgr').checked;
-    if (on && !pin && !c.has_pin) { toast(t('Set a PIN first.'), 'error'); return; }
+    <button class="btn white" id="pnMine" type="button">${t('Save my PIN')}</button>
+    <p class="note">${t('Forgot a PIN? Tap Reset PIN next to the person in Menu → User accounts, then they create a new one.')}</p>`;
+  for (const id of ['pnCur', 'pnNew', 'pnRep']) $(id)?.addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); });
+  if (owner) $('pnSave').onclick = async () => {
     $('pnSave').disabled = true;
-    const { data: n, error: e } = await sb.rpc('set_pos_pin_config', { p_pin: pin || null, p_lock: $('pnLock').checked, p_manager: $('pnMgr').checked, p_minutes: Number($('pnMin').value) });
+    const { error: e } = await sb.rpc('set_pos_pin_config', { p_lock: $('pnLock').checked, p_manager: $('pnMgr').checked, p_minutes: Number($('pnMin').value) });
     $('pnSave').disabled = false;
     if (e) { toast(t('Save failed: ') + e.message, 'error'); return; }
     toast(t('PIN settings saved.'));
+  };
+  $('pnMine').onclick = async () => {
+    const pin = $('pnNew').value, rep = $('pnRep').value;
+    if (!/^\d{4}$/.test(pin)) { toast(t('PIN must be exactly 4 digits.'), 'error'); return; }
+    if (pin !== rep) { toast(t('The two PINs do not match.'), 'error'); return; }
+    $('pnMine').disabled = true;
+    const { error: e } = await sb.rpc('set_my_pin', { p_pin: pin, p_current: c.has_my_pin ? $('pnCur').value : null });
+    $('pnMine').disabled = false;
+    if (e) { toast(/PIN semasa salah/.test(e.message) ? t('Current PIN is wrong.') : /Terlalu banyak/.test(e.message) ? t('Too many wrong tries. Wait a few minutes.') : t('Save failed: ') + e.message, 'error'); return; }
+    toast(t('Your PIN is saved.'));
     loadPin();
-    return n;
   };
 }
 
