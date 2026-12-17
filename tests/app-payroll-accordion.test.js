@@ -55,6 +55,12 @@ async function open(browser, { role = 'owner', lang = 'en', tab = 'harian', pres
   await page.click(`[data-preset="${preset}"]`); await page.waitForTimeout(300); await loaded();
   return { ctx, page, errors, sent };
 }
+// Tambah satu item elaun/potongan dalam kad payroll (editor item Fasa 44).
+const addItem = async (page, row, label, kind, amt) => {
+  await page.click(`#pyList [data-row="${row}"] [data-iadd]`);
+  const r = page.locator(`#pyList [data-row="${row}"] [data-item]`).last();
+  await r.locator('[data-ilabel]').fill(label); await r.locator('[data-ikind]').selectOption(kind); await r.locator('[data-iamt]').fill(amt);
+};
 const check = async (name, fn) => { try { await fn(); console.log('OK  ' + name); } catch (e) { console.log('GAGAL ' + name + '\n   ' + e.message); process.exitCode = 1; } };
 const expanded = page => page.$$eval('#pyList .slip-head', hs => hs.map(h => h.getAttribute('aria-expanded') === 'true'));
 const bodyHidden = page => page.$$eval('#pyList .slip-body', bs => bs.map(b => b.hidden));
@@ -89,7 +95,7 @@ const bodyNet = (page, i) => page.textContent(`#pyList [data-row="${i}"] [data-n
     await page.click('#pyList [data-row="0"] .slip-head');
     assert.equal(await headNet(page, 0), await bodyNet(page, 0), 'D: kepala = Total (awal)');
     const before = await bodyNet(page, 0);
-    await page.fill('#pyList [data-row="0"] [data-allow]', '12.35'); await page.fill('#pyList [data-row="0"] [data-ded]', '3.1');
+    await addItem(page, 0, 'Bonus', 'add', '12.35'); await addItem(page, 0, 'Denda', 'ded', '3.1');
     assert.notEqual(await bodyNet(page, 0), before, 'D: jumlah berubah');
     assert.equal(await headNet(page, 0), await bodyNet(page, 0), 'D: kepala = Total (selepas ubah)');
     // E: Simpan draf, kad kekal terbuka selepas senarai dibina semula

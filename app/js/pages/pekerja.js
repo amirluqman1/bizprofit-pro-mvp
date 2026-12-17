@@ -72,10 +72,15 @@ function monthlyBase(rateCents, days, from, to) {
   return rdiv(BigInt(rateCents) * BigInt(share), MONTH_LCM);
 }
 
+const EMP_COLS = 'id,outlet_id,name,position,phone,pay_type,rate,ot_rate,is_manager,active,absent_rule,absent_workdays,absent_amount';
 async function loadEmployees() {
-  let q = sb.from('employees').select('id,outlet_id,name,position,phone,pay_type,rate,ot_rate,is_manager,active,absent_rule,absent_workdays,absent_amount').order('name');
-  if (session.outletId !== ALL_OUTLETS) q = q.eq('outlet_id', session.outletId);
-  const { data, error } = await q;
+  const query = cols => {
+    let q = sb.from('employees').select(cols).order('name');
+    if (session.outletId !== ALL_OUTLETS) q = q.eq('outlet_id', session.outletId);
+    return q;
+  };
+  let { data, error } = await query(EMP_COLS + ',pay_items');
+  if (error) ({ data, error } = await query(EMP_COLS));   // migration Fasa 44 belum dijalankan: lajur pay_items belum ada
   if (error) throw error;
   employees = data || [];
 }
@@ -469,6 +474,9 @@ function openEmployee(emp) {
   $('empAbsAmt').value = emp?.absent_amount ?? '';
   if ($('empManager')) $('empManager').checked = !!emp?.is_manager;
   $('empActiveWrap').hidden = !emp;
+  ensureLabelList();
+  $('empItemsBox').hidden = !isPro();
+  $('empItemsHost').innerHTML = itemsEditorHTML(itemsFromDb(emp?.pay_items));
   $('empActive').checked = emp ? emp.active : true;
   $('empHistory').hidden = !emp || !isPro() || !session.isManagerUp;
   $('empHistory').onclick = () => emp && openHistory(emp);
@@ -510,6 +518,13 @@ async function saveEmployee(e) {
   if (payload.absent_rule === 'sehari') payload.absent_workdays = Number($('empAbsDays').value || DEFAULT_WORKDAYS[payload.pay_type]);
   if (payload.absent_rule === 'tetap') payload.absent_amount = Number($('empAbsAmt').value);
   if ($('empManager')) payload.is_manager = $('empManager').checked;
+  if (isPro()) {
+    const x = readItems($('empItemsHost'));
+    if (x.error) { toast(t(x.error), 'error'); return; }
+    // Hantar hanya bila ada item (atau baru dibuang) supaya app tetap jalan sebelum migration Fasa 44.
+    const had = employees.find(z => z.id === id)?.pay_items?.length > 0;
+    if (x.items.length || had) payload.pay_items = itemsToDb(x.items);
+  }
   if (!payload.name) { toast(t('Enter the staff name.'), 'error'); return; }
   if ($('empRate').value.trim() === '' || !(payload.rate >= 0) || !(payload.ot_rate >= 0)) { toast(t('Enter a valid pay rate.'), 'error'); return; }
   if (payload.absent_rule === 'sehari' && !(Number.isInteger(payload.absent_workdays) && payload.absent_workdays >= 1 && payload.absent_workdays <= 31)) { toast(t('Working days must be a whole number from 1 to 31.'), 'error'); return; }
@@ -525,6 +540,80 @@ async function saveEmployee(e) {
   toast(id ? t('Staff updated.') : t('Staff added.'));
   await loadEmployees();
   renderStaffList();
+}
+
+// ================= Item elaun & potongan berbaris (Fasa 44) =================
+// Item: { label, kind: 'add' | 'ded', c: sen }. Jumlah 'add' = allowance, jumlah 'ded' = deduction (database menyemak jumlah ini sama).
+// Slip lama (hanya jumlah, tiada item) berfungsi seperti dahulu; draf lama dijadikan 1-2 baris item supaya boleh disunting.
+const MAX_ITEMS = 10;
+const MAX_ITEM_SEN = 100000000;   // RM 1,000,000 (had database)
+const ITEM_PRESETS = ['Bonus', 'Commission', 'Incentive', 'Meal allowance', 'Transport allowance', 'Phone allowance', 'Late penalty', 'Uniform', 'Shortage / damage'];
+const itemsFromDb = list => (Array.isArray(list) ? list : []).map(x => ({ label: String(x.label), kind: x.kind === 'ded' ? 'ded' : 'add', c: cents(x.amount) }));
+const itemsToDb = items => items.map(x => ({ label: x.label, kind: x.kind, amount: fromCents(x.c) }));
+const itemSum = (items, kind) => items.reduce((acc, x) => acc + (x.kind === kind ? x.c : 0), 0);
+function slipItems(slip) {
+  const own = itemsFromDb(slip?.items);
+  if (own.length || !slip) return own;
+  const out = [];
+  if (cents(slip.allowance) > 0) out.push({ label: t('Allowance'), kind: 'add', c: cents(slip.allowance) });
+  if (cents(slip.deduction) > 0) out.push({ label: t('Deduction'), kind: 'ded', c: cents(slip.deduction) });
+  return out;
+}
+// Baris elaun/potongan dalam slip (teks, PDF, salin). Slip lama tanpa item kekal dua baris jumlah.
+function allowLines(r) {
+  const money = c => rm(fromCents(c));
+  if (r.items?.length) return r.items.map(x => [x.label, (x.kind === 'ded' ? '-' : '') + money(x.c)]);
+  return [[t('Allowance'), money(r.allow)], [t('Deduction'), '-' + money(r.ded)]];
+}
+// Item bernama dijumlahkan ikut nama + jenis merentas beberapa slip (slip gabungan).
+function namedTotals(list) {
+  const map = new Map();
+  list.forEach(r => (r.items || []).forEach(x => {
+    const k = x.kind + '|' + x.label.toLowerCase();
+    const o = map.get(k) || { label: x.label, kind: x.kind, c: 0 };
+    o.c += x.c; map.set(k, o);
+  }));
+  return [...map.values()];
+}
+const itemRowHTML = it => `<div class="item-row" data-item>
+    <input type="text" class="i-label" maxlength="60" list="itemLabels" autocomplete="off" value="${esc(it.label)}" placeholder="${t('Item, e.g. Bonus')}" aria-label="${t('Item name')}" data-ilabel>
+    <select class="i-kind" aria-label="${t('Type')}" data-ikind><option value="add"${it.kind === 'add' ? ' selected' : ''}>${t('Add')}</option><option value="ded"${it.kind === 'ded' ? ' selected' : ''}>${t('Deduct')}</option></select>
+    <input type="number" class="i-amt" inputmode="decimal" min="0" step="0.01" value="${it.c ? fromCents(it.c) : ''}" placeholder="0.00" aria-label="${t('Amount (RM)')}" data-iamt>
+    <button class="btn ghost i-del" type="button" aria-label="${t('Remove item')}" data-idel>×</button>
+  </div>`;
+const itemsEditorHTML = items => `<div class="field items-editor" data-items>
+    <div class="items-list" data-ilist>${items.map(itemRowHTML).join('')}</div>
+    <button class="btn ghost" type="button" data-iadd>${t('+ Add item')}</button>
+  </div>`;
+// Baca item dari editor. Baris kosong (tiada nama & jumlah) atau RM 0 diabaikan. Pulangkan { items } atau { error }.
+function readItems(root) {
+  const items = [];
+  for (const row of root.querySelectorAll('[data-item]')) {
+    const label = row.querySelector('[data-ilabel]').value.trim();
+    const raw = row.querySelector('[data-iamt]').value.trim();
+    if (!label && !raw) continue;
+    if (!label) return { error: 'Enter a name for each item.' };
+    const amt = Number(raw);
+    if (raw === '' || !Number.isFinite(amt) || amt < 0) return { error: 'Enter a valid amount for each item.' };
+    const c = Math.round(amt * 100);
+    if (c > MAX_ITEM_SEN) return { error: 'Item amount is too large.' };
+    if (c === 0) continue;
+    items.push({ label, kind: row.querySelector('[data-ikind]').value === 'ded' ? 'ded' : 'add', c });
+  }
+  return { items };
+}
+function addItemRow(root) {
+  const list = root.querySelector('[data-ilist]');
+  if (list.children.length >= MAX_ITEMS) { toast(t('Up to {n} items per payslip.', { n: MAX_ITEMS }), 'error'); return; }
+  list.insertAdjacentHTML('beforeend', itemRowHTML({ label: '', kind: 'add', c: 0 }));
+  list.lastElementChild.querySelector('[data-ilabel]').focus();
+}
+// Senarai cadangan nama item (satu untuk seluruh halaman): item siap sedia + nama yang pernah dipakai pada profil staf.
+function ensureLabelList() {
+  let dl = document.getElementById('itemLabels');
+  if (!dl) { dl = document.createElement('datalist'); dl.id = 'itemLabels'; document.body.appendChild(dl); }
+  const names = [...ITEM_PRESETS.map(x => t(x)), ...employees.flatMap(e => itemsFromDb(e.pay_items).map(x => x.label))];
+  dl.replaceChildren(...[...new Set(names)].map(v => new Option(v)));
 }
 
 // ================= Gaji =================
@@ -543,6 +632,7 @@ const slipRow = (e, slip, bal = 0) => ({ e, slip, paid: slip.status === 'dibayar
   base: cents(slip.base_amount), otAmt: cents(slip.ot_amount), allow: cents(slip.allowance), ded: cents(slip.deduction),
   absDays: Number(slip.absent_days || 0), absDed: cents(slip.absent_deduction), absFull: cents(slip.absent_deduction),
   adv: cents(slip.advance_deduction), bal, net: cents(slip.net_amount),
+  items: slip.status === 'dibayar' ? itemsFromDb(slip.items) : slipItems(slip),
   weeks: weeksIn(slip.period_start, slip.period_end), rate: Number(slip.rate), otRate: Number(slip.ot_rate), payType: slip.pay_type });
 
 // Data slip (satu sumber untuk teks WhatsApp, PDF dan paparan dalam app).
@@ -551,7 +641,7 @@ function slipData(r) {
   const baseItem = r.payType === 'harian' ? [t('Daily wage ({n} days × {r})', { n: r.days, r: rm(r.rate) }), money(r.base)]
     : r.payType === 'mingguan' ? [t('Weekly wage ({n} weeks × {r})', { n: r.weeks, r: rm(r.rate) }), money(r.base)]
     : [r.base === cents(r.rate) ? t('Monthly salary') : t('Monthly salary (pro-rated, {r}/month)', { r: rm(r.rate) }), money(r.base)];
-  const items = [baseItem, [t('OT ({n} hrs × {r})', { n: r.ot, r: rm(r.otRate) }), money(r.otAmt)], [t('Allowance'), money(r.allow)], [t('Deduction'), '-' + money(r.ded)]];
+  const items = [baseItem, [t('OT ({n} hrs × {r})', { n: r.ot, r: rm(r.otRate) }), money(r.otAmt)], ...allowLines(r)];
   if (r.absDed) items.push([t('Absent deduction ({n} days)', { n: r.absDays }), '-' + money(r.absDed)]);
   if (r.adv) items.push([t('Advance deduction'), '-' + money(r.adv)]);
   const co = outletCompany(r.e.outlet_id);
@@ -574,9 +664,12 @@ function comboData(list, period = [state.from, state.to]) {
   const items = list.map(r => [
     `${dateRange(r.from, r.to)} · ${r.payType === 'bulanan' ? t('salary') : t('{n} days', { n: r.days })}${r.ot ? ' + ' + t('OT {n} hrs', { n: r.ot }) : ''}${r.paid ? '' : ` (${t('unpaid')})`}`,
     money(r.base + r.otAmt)]);
-  const allow = sum('allow'), ded = sum('ded'), adv = sum('adv'), absDed = sum('absDed');
+  // Slip lama (tiada item) = jumlah allowance/deduction; item bernama dijumlahkan ikut nama.
+  const legacy = list.filter(r => !r.items?.length);
+  const allow = legacy.reduce((acc, r) => acc + r.allow, 0), ded = legacy.reduce((acc, r) => acc + r.ded, 0), adv = sum('adv'), absDed = sum('absDed');
   if (allow) items.push([t('Allowance (total)'), money(allow)]);
   if (ded) items.push([t('Deduction (total)'), '-' + money(ded)]);
+  namedTotals(list).forEach(o => items.push([o.label, (o.kind === 'ded' ? '-' : '') + money(o.c)]));
   if (absDed) items.push([t('Absent deduction (total {n} days)', { n: sum('absDays') }), '-' + money(absDed)]);
   if (adv) items.push([t('Advance deduction (total)'), '-' + money(adv)]);
   const paid = list.filter(r => r.paid);
@@ -622,14 +715,16 @@ function drawSlip(doc, d) {
   y += 1; stroke(LINE); doc.setLineWidth(0.3); doc.line(M, y, R, y); y += 7;
 
   // Jadual Perihal / Amaun.
-  const split = R - 42, hH = 8.5, rH = d.compact ? 7 : 8.5;
+  const split = R - 42, hH = 8.5;
   fill(GREEN); doc.rect(M, y, R - M, hH, 'F');
   doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
   doc.text(t('Description'), M + 4, y + 5.7); doc.text(t('Amount (RM)'), R - 4, y + 5.7, { align: 'right' });
   stroke([255, 255, 255]); doc.setLineWidth(0.3); doc.line(split, y, split, y + hH);
   y += hH;
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(d.compact ? 8.5 : 9.5); stroke(LINE);
-  const ty = d.compact ? 4.8 : 5.7;
+  // Baris menyusut bila item banyak supaya jumlah bersih kekal di atas ruang tandatangan (slip biasa: tinggi tak berubah).
+  const rH = Math.min(d.compact ? 7 : 8.5, (150 - y) / d.items.length);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(rH >= 8.5 ? 9.5 : rH >= 7 ? 8.5 : rH >= 5.5 ? 7.5 : 6.5); stroke(LINE);
+  const ty = rH >= 8.5 ? 5.7 : rH >= 7 ? 4.8 : rH * 0.68;
   d.items.forEach(([k, v]) => {
     doc.rect(M, y, R - M, rH); doc.line(split, y, split, y + rH);
     color(INK); doc.text(pdfText(k), M + 4, y + ty, { maxWidth: split - M - 8 });
@@ -946,10 +1041,11 @@ async function renderPayroll() {
       : monthlyBase(cents(e.rate), allDays.filter(d => !covered.has(d)), state.from, state.to);
     const otAmt = rdiv(BigInt(ot100) * BigInt(cents(e.ot_rate)), 100);
     if (covered.size && !exact && base + otAmt === 0) return;  // baki hari tiada gaji
-    const allow = cents(exact?.allowance), ded = cents(exact?.deduction), note = exact?.note || '';
+    const items = exact ? slipItems(exact) : itemsFromDb(e.pay_items);   // slip baharu: item tetap dari profil staf
+    const allow = itemSum(items, 'add'), ded = itemSum(items, 'ded'), note = exact?.note || '';
     const bal = Math.max(0, balance.get(e.id) || 0);
     rows.push(recalc({ e, slip: exact, paid: false, note, from: state.from, to: state.to, partial: covered.size ? openDays : 0, openDays,
-      days, ot, absent, absDays, absFull, absDed: 0, weeks, base, otAmt, allow, ded, bal, rate: Number(e.rate), otRate: Number(e.ot_rate), payType: e.pay_type }));
+      days, ot, absent, absDays, absFull, absDed: 0, weeks, base, otAmt, allow, ded, items, tpl: !exact && items.length > 0, bal, rate: Number(e.rate), otRate: Number(e.ot_rate), payType: e.pay_type }));
   });
 
   const sumRows = summaries.flatMap(x => x.list);
@@ -1005,6 +1101,7 @@ async function renderPayroll() {
     </section>`;
   }).join('');
 
+  ensureLabelList();
   $('pyList').innerHTML = summaryHTML + rows.map((r, i) => {
     const st = r.paid ? `<span class="pill ok">${t('Paid')}</span>` : r.slip ? `<span class="pill rendah">${t('Draft')}</span>` : `<span class="pill">${t('Not saved')}</span>`;
     const absentNote = r.absent && !r.absFull ? ` (${t('{n} days absent', { n: r.absent })})` : '';
@@ -1033,11 +1130,12 @@ async function renderPayroll() {
         ${baseLine}
         <div class="kv"><span>${t('OT {n} hrs × {r}', { n: r.ot, r: rm(r.otRate) })}</span><b>${rm(fromCents(r.otAmt))}</b></div>
         ${r.paid
-          ? `<div class="kv"><span>${t('Allowance')}</span><b>${rm(fromCents(r.allow))}</b></div><div class="kv"><span>${t('Deduction')}</span><b class="neg">−${rm(fromCents(r.ded))}</b></div>
+          ? `${allowLines(r).map(([k, v]) => `<div class="kv"><span>${esc(k)}</span><b${v.startsWith('-') ? ' class="neg"' : ''}>${esc(v.startsWith('-') ? '−' + v.slice(1) : v)}</b></div>`).join('')}
               ${r.note && (r.allow || r.ded) ? `<p class="note-line small">${t('Reason: {x}', { x: esc(r.note) })}</p>` : ''}`
-          : `<div class="two"><label class="field">${t('Allowance (RM)')}<input type="number" inputmode="decimal" min="0" step="0.01" value="${fromCents(r.allow)}" data-allow></label>
-              <label class="field">${t('Deduction (RM)')}<input type="number" inputmode="decimal" min="0" step="0.01" value="${fromCents(r.ded)}" data-ded></label></div>
-              <label class="field">${t('Reason for allowance / deduction')}<input type="text" maxlength="200" value="${esc(r.note)}" placeholder="${t('Required if allowance or deduction is above RM 0')}" data-note></label>`}
+          : `<p class="note-line small"><b>${t('Allowances & deductions')}</b></p>
+              ${itemsEditorHTML(r.items)}
+              ${r.tpl ? `<p class="note-line small">${t('Includes fixed items from the staff profile. Save the draft to keep your changes.')}</p>` : ''}
+              <label class="field">${t('Note (optional)')}<input type="text" maxlength="200" value="${esc(r.note)}" data-note></label>`}
         ${absLine}
         ${advLine}
       </div>
@@ -1057,15 +1155,14 @@ async function renderPayroll() {
 
   const rowOf = el => rows[Number(el.closest('[data-row]').dataset.row)];
   const readExtras = card => {
-    const a = Number(card.querySelector('[data-allow]')?.value || 0), d = Number(card.querySelector('[data-ded]')?.value || 0);
-    return (a >= 0 && d >= 0) ? { allow: Math.round(a * 100), ded: Math.round(d * 100) } : null;
+    const x = readItems(card.querySelector('[data-items]'));
+    return x.error ? null : { items: x.items, allow: itemSum(x.items, 'add'), ded: itemSum(x.items, 'ded') };
   };
-  $('pyList').addEventListener('input', e => {
-    if (e.target.matches('[data-note]')) { rowOf(e.target).note = e.target.value; return; }
-    if (!e.target.matches('[data-allow],[data-ded]')) return;
-    const card = e.target.closest('[data-row]'), r = rowOf(card), x = readExtras(card);
+  // Selaraskan baris dengan editor item dan kemas kini jumlah yang dipapar.
+  const applyItems = card => {
+    const r = rowOf(card), x = readExtras(card);
     if (!x) return;
-    r.allow = x.allow; r.ded = x.ded; recalc(r);
+    r.items = x.items; r.allow = x.allow; r.ded = x.ded; recalc(r);
     card.querySelector('[data-net]').textContent = rm(fromCents(r.net));
     const headNet = card.querySelector('[data-net-head]');
     if (headNet) headNet.textContent = rm(fromCents(r.net));
@@ -1073,6 +1170,10 @@ async function renderPayroll() {
     if (advEl) advEl.textContent = '−' + rm(fromCents(r.adv));
     const absEl = card.querySelector('[data-absded]');
     if (absEl) absEl.textContent = '−' + rm(fromCents(r.absDed));
+  };
+  $('pyList').addEventListener('input', e => {
+    if (e.target.matches('[data-note]')) { rowOf(e.target).note = e.target.value; return; }
+    if (e.target.matches('[data-ilabel],[data-ikind],[data-iamt]')) applyItems(e.target.closest('[data-row]'));
   });
 
   async function saveDraft(r) {
@@ -1081,14 +1182,16 @@ async function renderPayroll() {
       rate: r.rate, days_worked: r.days, ot_hours: r.ot, ot_rate: r.otRate,
       base_amount: fromCents(r.base), ot_amount: fromCents(r.otAmt), allowance: fromCents(r.allow), deduction: fromCents(r.ded),
       absent_days: r.absDays || 0, absent_deduction: fromCents(r.absDed || 0),
-      note: (r.note || '').trim() || null,   // sebab elaun/potongan (wajib sebelum bayar jika > RM0)
+      note: (r.note || '').trim() || null,   // nota (pilihan); slip lama tanpa item masih perlukan sebab sebelum bayar
       open_days: r.openDays   // database semak semula semasa bayar (hari yang belum dibayar)
     };
+    // Item bernama: hantar bila ada, atau bila slip sedia ada baru dikosongkan. (Tahan sebelum migration Fasa 44.)
+    if (r.items?.length || (Array.isArray(r.slip?.items) && r.slip.items.length)) payload.items = itemsToDb(r.items || []);
     const res = r.slip
       ? await sb.from('payroll').update(payload).eq('id', r.slip.id).select('id').maybeSingle()
       : await sb.from('payroll').insert(payload).select('id').maybeSingle();
     if (res.error || !res.data) { toast(t('Could not save draft: ') + errText(res.error), 'error'); return null; }
-    r.slip = { ...(r.slip || {}), id: res.data.id, status: 'draf' };
+    r.slip = { ...(r.slip || {}), id: res.data.id, status: 'draf', items: payload.items || [] };
     return res.data.id;
   }
 
@@ -1139,6 +1242,8 @@ async function renderPayroll() {
     const btn = e.target.closest('button');
     if (!btn || !btn.closest('[data-row]')) return;
     const card = btn.closest('[data-row]'), r = rowOf(card);
+    if (btn.matches('[data-iadd]')) { addItemRow(card.querySelector('[data-items]')); return; }
+    if (btn.matches('[data-idel]')) { btn.closest('[data-item]').remove(); applyItems(card); return; }
     if (btn.matches('[data-copy]')) {
       const d = slipData(r);
       const lines = [`${t('PAYSLIP')} — ${d.business}${d.regNo ? ` (${d.regNo})` : ''}`, ...d.info.map(([k, v]) => `${t(k)}: ${v}`),
@@ -1150,7 +1255,9 @@ async function renderPayroll() {
     if (btn.matches('[data-pdf]')) { viewOne(r); return; }
     if (btn.matches('[data-history]')) { openHistory(r.e); return; }
     if (btn.matches('[data-advance]')) { openAdvance(r.e.id); return; }
-    if (!readExtras(card)) { toast(t('Allowance and deduction must be 0 or more.'), 'error'); return; }
+    const ex = readItems(card.querySelector('[data-items]'));
+    if (ex.error) { toast(t(ex.error), 'error'); return; }
+    applyItems(card);   // pastikan baris sepadan dengan apa yang dipapar sebelum simpan/bayar
     if (btn.matches('[data-draft]')) {
       btn.disabled = true;
       if (await saveDraft(r)) { toast(t('Draft saved.')); renderPayroll(); }
@@ -1159,7 +1266,7 @@ async function renderPayroll() {
     }
     if (btn.matches('[data-pay]')) {
       if (r.net <= 0 && r.adv <= 0) { toast(t('Total is RM 0, nothing to pay.'), 'error'); return; }
-      if ((r.allow || r.ded) && !(r.note || '').trim()) {
+      if ((r.allow || r.ded) && !r.items?.length && !(r.note || '').trim()) {
         toast(t('Write the reason for the allowance or deduction before paying.'), 'error');
         card.querySelector('[data-note]')?.focus();
         return;
@@ -1224,6 +1331,11 @@ function dialogsHTML() {
       <label class="field" id="empAbsDaysWrap">${t('Working days per month')}<input id="empAbsDays" type="number" inputmode="numeric" min="1" max="31" step="1"></label>
       <label class="field" id="empAbsAmtWrap">${t('Deduction per absent day (RM)')}<input id="empAbsAmt" type="number" inputmode="decimal" min="0" step="0.01"></label>
       <p class="note small" id="empAbsHint"></p>
+    </fieldset>
+    <fieldset class="field plain" id="empItemsBox">
+      <legend>${t('Fixed items on every payslip')}</legend>
+      <div id="empItemsHost"></div>
+      <p class="note small">${t('Added to each new payslip (e.g. meal allowance). You can still change or remove them on any payslip.')}</p>
     </fieldset>
     ${session.isAdminUp ? `<label class="check"><input type="checkbox" id="empManager"> ${t('Management level')} <small>${t('(pay visible to owner &amp; admin only)')}</small></label>` : ''}
     <button class="btn ghost block" type="button" id="empHistory" hidden>${icon('history')} ${t('Payslip history')}</button>
@@ -1327,4 +1439,10 @@ function bindDialogs(view) {
   ['empPayType', 'empAbsRule'].forEach(id => $(id).addEventListener('change', syncRateLabel));
   ['empRate', 'empAbsDays', 'empAbsAmt'].forEach(id => $(id).addEventListener('input', syncRateLabel));
   $('empForm').addEventListener('submit', saveEmployee);
+  $('empForm').addEventListener('click', e => {
+    const b = e.target.closest('[data-iadd],[data-idel]');
+    if (!b) return;
+    if (b.matches('[data-iadd]')) addItemRow($('empItemsHost').querySelector('[data-items]'));
+    else b.closest('[data-item]').remove();
+  });
 }

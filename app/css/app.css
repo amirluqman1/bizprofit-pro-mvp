@@ -1199,3 +1199,14 @@ a.btn { text-decoration: none; }
 .at-list .emp[data-st="cuti"] { border-left-color: #9fd4f7; }
 .at-list .emp[data-st="tidak_hadir"] { border-left-color: var(--red); }
 .at-list .chips.st .chip { padding: 11px 4px; touch-action: manipulation; }
+
+/* Item elaun & potongan berbaris (Fasa 44): telefon = nama satu baris penuh, jenis/jumlah/buang baris kedua */
+.items-editor { gap: 8px; }
+.items-list { display: grid; gap: 10px; }
+.item-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; gap: 6px; align-items: center; }
+.item-row .i-label { grid-column: 1 / -1; }
+.item-row .i-del { min-width: 0; padding: 0; height: 44px; font-size: 20px; line-height: 1; }
+@media (min-width: 560px) {
+  .item-row { grid-template-columns: minmax(0, 1fr) 96px 110px 44px; }
+  .item-row .i-label { grid-column: auto; }
+}

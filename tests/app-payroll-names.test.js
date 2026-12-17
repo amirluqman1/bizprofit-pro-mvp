@@ -53,6 +53,12 @@ async function open(browser, { role = 'owner', lang = 'en' } = {}) {
   await page.goto(BASE + '/app/#/pekerja?t=gaji'); await page.waitForSelector('[data-pyall]');
   return { ctx, page, errors, sent, loaded };
 }
+// Tambah satu item elaun/potongan dalam kad payroll (editor item Fasa 44).
+const addItem = async (page, row, label, kind, amt) => {
+  await page.click(`#pyList [data-row="${row}"] [data-iadd]`);
+  const r = page.locator(`#pyList [data-row="${row}"] [data-item]`).last();
+  await r.locator('[data-ilabel]').fill(label); await r.locator('[data-ikind]').selectOption(kind); await r.locator('[data-iamt]').fill(amt);
+};
 const check = async (name, fn) => { try { await fn(); console.log('OK  ' + name); } catch (e) { console.log('GAGAL ' + name + '\n   ' + e.message); process.exitCode = 1; } };
 const expanded = page => page.$$eval('#pyList .slip-head', hs => hs.map(h => h.getAttribute('aria-expanded') === 'true'));
 const bodyHidden = page => page.$$eval('#pyList .slip-body', bs => bs.map(b => b.hidden));
@@ -111,7 +117,7 @@ const bodyNet = (page, i) => page.textContent(`#pyList [data-row="${i}"] [data-n
     await page.click('#pyAdvanceBtn'); await page.waitForSelector('#advDialog[open]');
     assert.equal(await page.inputValue('#advEmp'), 'dina', 'E: Advance pra-pilih Dina'); await page.click('#advDialog [data-close="advDialog"], #advDialog button:has-text("Cancel")').catch(() => page.keyboard.press('Escape'));
     await page.waitForSelector('#advDialog', { state: 'hidden' });
-    await page.fill('#pyList [data-row="0"] [data-allow]', '5'); await page.fill('#pyList [data-row="0"] [data-note]', 'ujian');
+    await addItem(page, 0, 'Bonus', 'add', '5'); await page.fill('#pyList [data-row="0"] [data-note]', 'ujian');
     await page.click('#pyList [data-row="0"] [data-pay]'); await page.waitForSelector('#payDialog[open]');
     assert.match(await page.textContent('#payInfo'), /Dina Harian/); await page.click('#payConfirm'); await page.waitForTimeout(600);
     assert.deepEqual(sent, ['draft', 'pay'], 'F: draf + bayar dihantar');
