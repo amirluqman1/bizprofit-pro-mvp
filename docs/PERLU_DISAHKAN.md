@@ -3,6 +3,7 @@
 Senarai ujian di peranti/login sebenar yang belum disahkan.
 
 ### Perlu disahkan pengguna (belum diuji dengan login sebenar)
+- **Payroll A3 Fasa 45 (17 Dis; migration BELUM dijalankan)**: selepas migration: Give advance RM 30 kepada staf ujian, 'Repay over' 3, simpan; kad payroll staf itu tolak RM 10 (bukan 30) dan tunjuk '(balance RM 30.00 · instalment RM 10.00)'; bahagian Advances > 'Being repaid' tunjuk advance + butang 'Change plan'; tukar ke RM 5 dan semak kad; kosongkan = tolak sekali gus; cuba akaun manager (tiada butang). Advance lama (sebelum A3) tetap ditolak sekali gus pada slip seterusnya.
 - **POS Fasa 43 pecah bil (SQL aktif 9 Dis; tinggal uji di app sebenar)**: bil 3 item (satu dengan add-on), Split bill, pindah 1 item ke bil baru "Ali", bayar bil baru, semak bil asal di Open bills (item & jumlah betul), tutup shift dan semak Rekod.
 - POS 6 Dis (laci/resit keluar sendiri): bayar tunai biasa di APK -> resit + laci sekali; ☰ > Print log tunjuk masa setiap cetakan; matikan data seketika selepas tekan bayar -> laci terbuka dalam ~10s tanpa resit, "Print again" berfungsi bila talian kembali, tiada resit keluar sendiri kemudian.
 - **(2 Dis) Di tablet POS (APK natif) dengan printer Z58-III**: kepala POS tak lagi bertindih bar status (`viewport-fit=cover` dibuang); mod OFFLINE (tutup wifi, tutup app, buka semula tanpa internet); butang Open cash drawer (menu ☰) + laci terbuka bila bayar tunai; cetak resit tunai penuh; Back; kebenaran Bluetooth kali pertama; pasang di tablet KEDUA melalui `outletcfo.app/download/`.
