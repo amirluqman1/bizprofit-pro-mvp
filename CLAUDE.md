@@ -103,7 +103,7 @@ Ujian Playwright: dalam sandbox, `serviceWorkers: 'block'` untuk ujian biasa (SW
   keluarkan sebagai ralat "HASIL UJIAN" supaya semuanya rollback.
 - Ujian mesti uji pengasingan antara syarikat (`business_id` lain) setiap kali ada table/policy baru.
 - Fasa 14 (off day, elaun/potongan tetap, advance ansuran) ada draf tapi **belum** di repo/database;
-  tunggu bahagian app siap dulu. Nombor fasa seterusnya: 44 (12b, 15–43 sudah digunakan; 43 = pecah bil POS, aktif di production 9 Dis; ringkasan 36–42 dalam seksyen Status semasa dan `docs/SEJARAH_FASA.md`; Fasa 35 diskaun tetap, 33 bayar offline, 34 satu baris Rekod setiap kaedah bayaran: aktif di production 1 Dis).
+  tunggu bahagian app siap dulu. Nombor fasa seterusnya: 45 (Fasa 44 = payroll A1 item berbaris, ditulis 17 Dis, migration BELUM dijalankan) (12b, 15–43 sudah digunakan; 43 = pecah bil POS, aktif di production 9 Dis; ringkasan 36–42 dalam seksyen Status semasa dan `docs/SEJARAH_FASA.md`; Fasa 35 diskaun tetap, 33 bayar offline, 34 satu baris Rekod setiap kaedah bayaran: aktif di production 1 Dis).
 - Tarikh fail tak ikut susunan nombor fasa (cth. `20261123_fasa15` sebelum `20261124_fasa13`). Fasa 12b,
   15, 16, 17 asalnya dari PR #25 dan dinamakan semula supaya tak bertembung dengan draf Fasa 14.
 - Sejarah migration dalam Supabase tak lengkap (ada yang dijalankan terus di SQL Editor). Untuk tahu
@@ -154,10 +154,11 @@ Ujian Playwright: dalam sandbox, `serviceWorkers: 'block'` untuk ujian biasa (SW
 - Satu commit satu perubahan yang logik.
 
 ## Status semasa (ringkas; butiran penuh dalam `docs/`)
-Dikemas kini 4 Dis 2026. Fasa 12–42 SEMUA aktif di production (Fasa 14 = draf lama, belum di repo; nombor fasa seterusnya **44**; Fasa 43 pecah bil POS AKTIF di production 9 Dis (disahkan dengan select), lihat `docs/SEJARAH_FASA.md`; pecah kaedah bayaran belum dibuat).
+Dikemas kini 4 Dis 2026. Fasa 12–42 SEMUA aktif di production (Fasa 14 = draf lama, belum di repo; nombor fasa seterusnya **45**; Fasa 43 pecah bil POS AKTIF di production 9 Dis (disahkan dengan select), lihat `docs/SEJARAH_FASA.md`; pecah kaedah bayaran belum dibuat).
 - Fasa 36: `asingkan_outlet` (3 syarikat keluarga sudah diasingkan 3 Dis: Amir Food, RA World Resources, Kedai Tiga Intan; semua Business). Fasa 37/38: had akaun kira owner, Pro 5.
 - Fasa 39-41: kunci peranti, gantung akaun lebihan, satu peranti aktif; `device_gate` dipasang dan mod enforce HIDUP (lihat seksyen Kunci peranti).
 - **Fasa 42 (takeover dimatikan, `allow_takeover` = false) AKTIF di production 4 Dis (disahkan dengan select) dan app (mesej skrin sekat) sudah di `main`.** Peraturan disengajakan, bukan kebetulan susunan permintaan.
+- **Fasa 44 (payroll A1: elaun & potongan berbaris, `payroll.items` + `employees.pay_items`) DITULIS dan diuji tempatan 17 Dis; migration BELUM dijalankan di production (tunggu pengguna).** App tahan sebelum migration. Pelan payroll setanding PayrollPanda (A2/A3, Maybank, KWSP/PERKESO/EIS, PCB terakhir): `docs/SETERUSNYA.md`.
 - Belum dibuat: Brevo (akaun SUDAH dibuat; masalah semasa: emel masuk folder spam, semak SPF/DKIM/DMARC via Gmail 'Show original'; bimbing satu langkah satu masa); halaman utama + dasar privasi `outletcfo.app`; app iOS (ditangguh pengguna, iOS guna Safari PWA, cetak Bluetooth tak jalan).
 Ciri utama yang sudah jalan: gaji (Fasa 18–21), POS lengkap (menu/modifier/add-on/refund/shift/diskaun/offline/butang diskaun), urus kategori (31),
 jenama OutletCFO + domain `outletcfo.app`, APK (POS natif Capacitor + back office TWA), halaman Jualan POS (`#/jualanpos`, owner/admin).
@@ -176,7 +177,7 @@ jenama OutletCFO + domain `outletcfo.app`, APK (POS natif Capacitor + back offic
 - Pengguna guna PHONE: bimbing SATU langkah satu masa, minta screenshot. Penerangan santai BM, ringkas tapi lengkap; beri URL/SQL dalam kotak kod (kotak pengesahan tool Supabase tak muncul di phone, jadi beri SQL untuk disalin ke SQL Editor).
 - Peraturan Git (pengguna): kerja POS terus ke `main` selepas uji. Fail dikongsi (`app/js/*`) = cabang kerja + tanya "merge?" (biasanya "ya"). Pengguna 2 Dis juga arahkan kerja dokumentasi (trim CLAUDE.md) terus ke `main`. **Migration TIDAK pernah dijalankan tanpa pengguna.**
 - Selepas pengguna merge PR, mulakan semula branch kerja dari `origin/main` sebelum commit baru.
-- Kod web MESTI tahan APK lama (periksa `window.Capacitor` / plugin sebelum guna). Cache: `app/sw.js` v103, `pos/sw.js` v30 (naikkan setiap ubah fail `app/` / `pos/`; kemas kini nombor ini di sini juga).
+- Kod web MESTI tahan APK lama (periksa `window.Capacitor` / plugin sebelum guna). Cache: `app/sw.js` v104, `pos/sw.js` v31 (naikkan setiap ubah fail `app/` / `pos/`; kemas kini nombor ini di sini juga).
 - Kalau menambah ciri/fasa baru: tulis butirannya dalam `docs/SEJARAH_FASA.md`, BUKAN di sini. CLAUDE.md kekal ringkas (peraturan + peta), supaya kos token mula sesi rendah.
 
 ## Sebelum kata "siap"

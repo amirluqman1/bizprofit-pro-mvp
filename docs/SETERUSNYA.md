@@ -3,6 +3,12 @@
 Tanya pengguna dahulu sebelum mula.
 
 ### Seterusnya (ikut keutamaan; tanya pengguna dahulu sebelum mula)
+**(17 Dis) Payroll setanding PayrollPanda: pelan dipersetujui pengguna (tanya sebelum mula setiap fasa; migration tak pernah dijalankan tanpa pengguna).**
+- A1 elaun & potongan berbaris: DITULIS dan diuji, menunggu pengguna jalankan migration `20261217_fasa44_gaji_item_berbaris.sql` + merge. Lihat `docs/SEJARAH_FASA.md` (Fasa 44).
+- A3 advance ansuran (lalai bahagi sama rata, ubah di tengah jalan pilihan) -> A2 kadar OT boleh ditetapkan setiap syarikat + kalendar cuti umum -> B fail bayaran Maybank (PERLU template rasmi M2U Biz/Maybank2E daripada pengguna; tanya: bank lain? status slip lepas export, cadangan: tandakan sendiri)
+  -> C KWSP/PERKESO/EIS (jadual rasmi terkini, pengguna/akauntan sahkan; tanya: warganegara/asing, siapa buat caruman) -> D borang EA/fail agensi. PCB paling belakang (mula dengan medan input nilai PCB sahaja; pengguna: "jauh dulu pun takpe").
+- Maklumat bank pekerja (nama bank, no akaun, no IC) belum ada dalam `employees`; perlu untuk B. Jangan commit data sebenar (repo PUBLIC).
+
 **(7 Dis) 3 permintaan pelanggan, DIPERSETUJUI pengguna; buat ikut susunan ini, tanpa migration:**
 - ~~**A. POS: resit boleh dibuka tanpa cetak**~~ **SIAP 7 Dis** (di `main`): butang View / tekan baris di Today → dialog resit (bait `receiptBytes()` dinyahkod oleh `printer.toLines()`, jadi sama persis dengan kertas), butang Print di dalam; ujian `tests/pos-receipt-view.test.js`. Perlu disahkan pengguna di tablet. Tab Today sekarang cuma ada butang Print (`renderToday()` dalam `pos/js/app.js`).
   Tambah butang "View" / tekan baris order, dan papar resit atas skrin sama macam cetakan (32 aksara; data dari `fetchReceipt()`, susunan sama dengan `receiptBytes()`), dengan butang Print di dalamnya.
