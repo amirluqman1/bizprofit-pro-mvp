@@ -363,7 +363,7 @@ Paparan sahaja; logik simpan/padam/OT/ubah hari dibayar TIDAK disentuh.
 - Pengesahan: banding kod lama vs baru dengan data palsu yang sama, 3 larian (owner + manager), 13 langkah (tanda 4 status, buang, OT sah/tak sah, tanda semua, semalam, ubah hari dibayar via RPC, undo pukal): 90 semakan, 28 langkah, 30 permintaan tulis DB, 0 beza. Ujian mutasi (tanda semua → separuh) ditangkap 18 beza.
 - Ujian: `tests/app-attendance-day.test.js`.
 
-## Fasa 44: Payroll A1, elaun & potongan berbaris (17 Dis; migration DITULIS + diuji tempatan, BELUM dijalankan di production)
+## Fasa 44: Payroll A1, elaun & potongan berbaris (17 Dis; AKTIF di production 17 Dis, disahkan dengan select + diuji pengguna di app)
 - Permintaan pengguna: payroll "terlalu ringkas", mahu setanding PayrollPanda. Dipecah A (A1 item berbaris, A2 kadar OT berbeza, A3 advance ansuran), B (fail bank Maybank), C (KWSP/PERKESO/EIS), D (borang). PCB ditangguh paling belakang (mula dengan medan input sahaja).
   Keputusan pengguna untuk A1: bonus & komisen ditetapkan setiap bulan (item biasa pada slip); item tetap setiap staf berbeza + senarai nama biasa disediakan.
 - Reka bentuk (keselamatan gaji dahulu): `payroll.items` (jsonb) dan `employees.pay_items` (jsonb), TIADA jadual baharu, jadi slip dibayar terkunci, polisi Pro, tenant_isolation dan `asingkan_outlet` (Fasa 36 henti jika jadual `business_id` baharu tak diurus) semuanya terpakai tanpa ubahan.
