@@ -1,0 +1,16 @@
+# Fail/folder yang TIDAK dihidang di web (Cloudflare). Hanya app/, pos/, download/, .well-known/ dan fail root yang perlu.
+.git
+.github
+.claude
+node_modules
+supabase
+docs
+tests
+android
+design
+CLAUDE.md
+README.md
+CNAME
+jualanpos.png
+wrangler.jsonc
+.assetsignore

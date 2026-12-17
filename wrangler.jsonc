@@ -1,0 +1,8 @@
+{
+  // Hidang repo ini sebagai fail statik (tiada build step). Folder dalaman disorok melalui .assetsignore.
+  "name": "bizprofit-pro-mvp",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./"
+  }
+}

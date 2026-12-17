@@ -1,0 +1,13 @@
+# Service worker dan halaman masuk: jangan cache lama supaya versi baru cepat sampai ke pengguna.
+/app/sw.js
+  Cache-Control: no-cache
+/pos/sw.js
+  Cache-Control: no-cache
+/app/
+  Cache-Control: no-cache
+/app/index.html
+  Cache-Control: no-cache
+/pos/
+  Cache-Control: no-cache
+/pos/index.html
+  Cache-Control: no-cache
