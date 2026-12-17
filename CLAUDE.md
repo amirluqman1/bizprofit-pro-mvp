@@ -2,7 +2,7 @@
 
 Sistem pengurusan F&B berbilang outlet (kewangan, stok, pekerja, gaji). PWA vanilla
 HTML/CSS/JS + Supabase. SaaS: setiap syarikat (`business_id`) terasing sepenuhnya.
-Live: **https://outletcfo.app/app/** (back office) dan **https://outletcfo.app/pos/** (POS), GitHub Pages dari `main` (alamat lama `amirluqman1.github.io/bizprofit-pro-mvp/` melencong ke domain baru). Jenama: **OutletCFO** (nama dalaman `bizprofit-*`, repo `bizprofit-pro-mvp` sengaja kekal). Muat turun APK: **https://outletcfo.app/download/**. Baca "SAMBUNG DI SINI" dahulu.
+Live: **https://outletcfo.app/app/** (back office) dan **https://outletcfo.app/pos/** (POS), dihos di **Cloudflare** (Workers static assets) dari `main` sejak 17 Dis; lihat seksyen Hosting (alamat lama `amirluqman1.github.io/bizprofit-pro-mvp/` melencong ke domain baru selagi GitHub Pages belum dimatikan). Jenama: **OutletCFO** (nama dalaman `bizprofit-*`, repo `bizprofit-pro-mvp` sengaja kekal). Muat turun APK: **https://outletcfo.app/download/**. Baca "SAMBUNG DI SINI" dahulu.
 
 ## Peraturan wajib
 - **Repo ini PUBLIC.** Jangan sesekali commit `service_role` key, kata laluan, token,
@@ -61,6 +61,14 @@ Bila pakej turun, akaun lebihan DIGANTUNG (bukan dipadam) pada hari selepas pake
   Batalkan sekatan segera: `update public.device_lock_config set mode='observe';`. Buang pintu: `alter role authenticator reset pgrst.db_pre_request; notify pgrst,'reload config';`.
 - Peranti tak berdaftar ditolak sebelum `register_device` sempat bila enforce (sebab itu takeover dimatikan; jangan "betulkan" tanpa tanya pengguna, lihat Fasa 42 dalam `docs/SEJARAH_FASA.md`).
 - Ujian app: `tests/app-device-lock.test.js`. Ujian DB 39-42 (+ mutasi) dalam `supabase/tests/`. Header `x-device-id` + sandaran CORS dalam `session.js`.
+
+## Hosting (Cloudflare, 17 Dis 2026)
+- `outletcfo.app` dihos di Cloudflare (projek Workers `bizprofit-pro-mvp`, bina dari `main`, tiada build step, deploy `npx wrangler deploy`). Dashboard: Workers & Pages.
+- `wrangler.jsonc` (hidang root repo sebagai fail statik), `.assetsignore` (apa TIDAK dihidang), `_headers` (`sw.js` dan `index.html` app/pos: `no-cache`).
+- **Folder dalaman disorok dari web** melalui `.assetsignore`: `supabase/`, `docs/`, `tests/`, `android/`, `design/`, `.claude/`, `CLAUDE.md`, `README.md`. Folder/fail baru yang tak patut awam mesti ditambah ke `.assetsignore`. Yang dihidang: `app/`, `pos/`, `download/`, `.well-known/` (assetlinks TWA), fail root.
+- Rekod DNS Brevo (`brevo1/2._domainkey`, `_dmarc`, TXT) di zon `outletcfo.app`: JANGAN padam.
+- Belum selesai (ikut urutan, tunggu stabil dahulu): rekod `www` masih ke `amirluqman1.github.io` (betulkan), matikan GitHub Pages, kemudian private-kan repo (sebab: elak kod disalin). Jangan private-kan sebelum GitHub Pages dimatikan dan `www` dibetulkan. Kalau perlu undur: tambah semula 4 rekod A `@` -> `185.199.108-111.153` (DNS only) dan GitHub Pages hidup semula.
+- Alamat `workers.dev` dimatikan (tiada salinan site kedua).
 
 ## Konvensyen kod
 - **Tiada build step, tiada npm.** JS biasa dengan `import`/`export`. Jangan tambah framework/bundler tanpa tanya.
@@ -137,7 +145,7 @@ Ujian Playwright: dalam sandbox, `serviceWorkers: 'block'` untuk ujian biasa (SW
 - Jangan tambah skill/plugin pihak ketiga tanpa semak isinya dan tanya pengguna.
 
 ## Git
-- Kerja di branch kerja (bukan terus ke `main`); `main` = production (GitHub Pages).
+- Kerja di branch kerja (bukan terus ke `main`); `main` = production (Cloudflare auto-deploy ~1 minit selepas push).
 - **Pengecualian (pengguna, 28 Nov; disahkan semula 29 Nov): kerja POS terus commit & push ke `main`, tanpa PR dan tanpa
   tanya** (POS belum dilancarkan). Kalau terpaksa guna branch/PR, merge sendiri selepas uji.
   Tetap uji dulu; fail BizProfit yang dikongsi (`app/js/*`, `i18n-ms.js`) terus live. Migration tetap perlu izin
