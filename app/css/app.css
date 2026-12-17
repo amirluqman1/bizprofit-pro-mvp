@@ -1210,3 +1210,11 @@ a.btn { text-decoration: none; }
   .item-row { grid-template-columns: minmax(0, 1fr) 96px 110px 44px; }
   .item-row .i-label { grid-column: auto; }
 }
+
+/* Advance ansuran (Fasa 45): senarai "sedang dibayar balik" + butang Change */
+.adv-sub { margin-top: 10px; }
+.adv-row { align-items: center; flex-wrap: wrap; }
+.adv-row > span { flex: 1 1 140px; min-width: 0; }
+.adv-row small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.adv-row .btn { padding: 4px 12px; min-height: 34px; font-size: 13px; }
+

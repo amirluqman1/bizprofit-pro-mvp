@@ -622,16 +622,16 @@ function recalc(r) {
   // Potongan tidak hadir tidak boleh jadikan gaji negatif.
   if (!r.paid) r.absDed = Math.min(r.absFull || 0, Math.max(0, r.base + r.otAmt + r.allow - r.ded));
   const gross = Math.max(0, r.base + r.otAmt + r.allow - r.ded - r.absDed);
-  r.adv = Math.min(r.bal, gross);
+  r.adv = Math.min(r.due ?? r.bal, gross);   // Fasa 45: ansuran (due) dari database; sebelum itu seluruh baki
   r.net = gross - r.adv;
   return r;
 }
 // Baris slip dari rekod `payroll` yang tersimpan (dibayar atau draf): angka diambil terus dari slip, tiada kiraan semula.
-const slipRow = (e, slip, bal = 0) => ({ e, slip, paid: slip.status === 'dibayar', note: slip.note || '', from: slip.period_start, to: slip.period_end,
+const slipRow = (e, slip, bal = 0, due = bal) => ({ e, slip, paid: slip.status === 'dibayar', note: slip.note || '', from: slip.period_start, to: slip.period_end,
   days: Number(slip.days_worked), ot: Number(slip.ot_hours), absent: 0,
   base: cents(slip.base_amount), otAmt: cents(slip.ot_amount), allow: cents(slip.allowance), ded: cents(slip.deduction),
   absDays: Number(slip.absent_days || 0), absDed: cents(slip.absent_deduction), absFull: cents(slip.absent_deduction),
-  adv: cents(slip.advance_deduction), bal, net: cents(slip.net_amount),
+  adv: cents(slip.advance_deduction), bal, due, net: cents(slip.net_amount),
   items: slip.status === 'dibayar' ? itemsFromDb(slip.items) : slipItems(slip),
   weeks: weeksIn(slip.period_start, slip.period_end), rate: Number(slip.rate), otRate: Number(slip.ot_rate), payType: slip.pay_type });
 
@@ -967,12 +967,14 @@ async function renderPayroll() {
 
   const ids = emps.map(e => e.id);
   if (!ids.length) { $('pyList').innerHTML = emptyStaff(); $('pyTotal').innerHTML = ''; return; }
-  const [att, pr, adv, paidAdv] = await Promise.all([
+  const [att, pr, adv, paidAdv, dues, adStatus] = await Promise.all([
     sb.from('attendance').select('employee_id,work_date,status,ot_hours').gte('work_date', state.from).lte('work_date', state.to).in('employee_id', ids),
     // Semua slip yang BERTINDIH dengan tempoh ini (contoh slip mingguan dalam paparan bulanan).
     sb.from('payroll').select('*').lte('period_start', state.to).gte('period_end', state.from).in('employee_id', ids).order('period_start'),
     sb.from('salary_advances').select('employee_id,amount,advance_date,note,created_at').in('employee_id', ids).order('created_at', { ascending: false }),
-    sb.from('payroll').select('employee_id,advance_deduction').eq('status', 'dibayar').in('employee_id', ids)
+    sb.from('payroll').select('employee_id,advance_deduction').eq('status', 'dibayar').in('employee_id', ids),
+    sb.rpc('advance_dues', { p_employees: ids }),     // Fasa 45 (ralat sebelum migration: diabaikan, jatuh balik ke baki penuh)
+    sb.rpc('advance_status', { p_employees: ids })
   ]);
   if (v !== payrollVersion) return;   // pengguna dah tukar tempoh; abaikan hasil lama
   if (att.error || pr.error || adv.error || paidAdv.error) { $('pyList').innerHTML = `<div class="empty">${t('Could not load payroll data.')}</div>`; return; }
@@ -986,10 +988,13 @@ async function renderPayroll() {
   const balance = new Map();
   (adv.data || []).forEach(a => balance.set(a.employee_id, (balance.get(a.employee_id) || 0) + cents(a.amount)));
   (paidAdv.data || []).forEach(p => balance.set(p.employee_id, (balance.get(p.employee_id) || 0) - cents(p.advance_deduction)));
+  // Fasa 45: baki + jumlah KENA BAYAR pada slip ini dari database (satu sumber dengan pay_payroll). Tiada = baki penuh seperti dahulu.
+  const dueOf = new Map();
+  if (!dues.error && Array.isArray(dues.data)) dues.data.forEach(x => { balance.set(x.employee_id, cents(x.balance)); dueOf.set(x.employee_id, cents(x.due)); });
 
   const allDays = [];
   for (let d = state.from; d <= state.to; d = addDays(d, 1)) allDays.push(d);
-  const paidRow = (e, slip) => slipRow(e, slip, Math.max(0, balance.get(e.id) || 0));
+  const paidRow = (e, slip) => { const b = Math.max(0, balance.get(e.id) || 0); return slipRow(e, slip, b, dueOf.has(e.id) ? Math.min(dueOf.get(e.id), b) : b); };
 
   // Kira dalam sen supaya tiada ralat pecahan.
   const rows = [];
@@ -1043,9 +1048,9 @@ async function renderPayroll() {
     if (covered.size && !exact && base + otAmt === 0) return;  // baki hari tiada gaji
     const items = exact ? slipItems(exact) : itemsFromDb(e.pay_items);   // slip baharu: item tetap dari profil staf
     const allow = itemSum(items, 'add'), ded = itemSum(items, 'ded'), note = exact?.note || '';
-    const bal = Math.max(0, balance.get(e.id) || 0);
+    const bal = Math.max(0, balance.get(e.id) || 0), due = dueOf.has(e.id) ? Math.min(dueOf.get(e.id), bal) : bal;
     rows.push(recalc({ e, slip: exact, paid: false, note, from: state.from, to: state.to, partial: covered.size ? openDays : 0, openDays,
-      days, ot, absent, absDays, absFull, absDed: 0, weeks, base, otAmt, allow, ded, items, tpl: !exact && items.length > 0, bal, rate: Number(e.rate), otRate: Number(e.ot_rate), payType: e.pay_type }));
+      days, ot, absent, absDays, absFull, absDed: 0, weeks, base, otAmt, allow, ded, items, tpl: !exact && items.length > 0, bal, due, rate: Number(e.rate), otRate: Number(e.ot_rate), payType: e.pay_type }));
   });
 
   const sumRows = summaries.flatMap(x => x.list);
@@ -1113,7 +1118,7 @@ async function renderPayroll() {
       ? `<div class="kv"><span>${t('{n} weeks × {r}', { n: r.weeks, r: rm(r.rate) })}${absentNote}</span><b>${rm(fromCents(r.base))}</b></div>`
       : `<div class="kv"><span>${r.base === cents(r.rate) ? t('Monthly salary') : t('Monthly salary (pro-rated, {r}/month)', { r: rm(r.rate) })}${absentNote}</span><b>${rm(fromCents(r.base))}</b></div>`;
     const advLine = (r.adv || r.bal)
-      ? `<div class="kv"><span>${t('Advance deduction')}${r.paid ? '' : ` (${t('balance')} ${rm(fromCents(r.bal))})`}</span><b class="neg" data-adv>−${rm(fromCents(r.adv))}</b></div>` : '';
+      ? `<div class="kv"><span>${t('Advance deduction')}${r.paid ? '' : ` (${t('balance')} ${rm(fromCents(r.bal))}${r.due < r.bal ? ' · ' + t('instalment') + ' ' + rm(fromCents(r.due)) : ''})`}</span><b class="neg" data-adv>−${rm(fromCents(r.adv))}</b></div>` : '';
     const own = r.from !== state.from || r.to !== state.to;
     const g = groups.find(x => x.idx[0] === i && x.idx.length > 1);
     const combo = g ? `<div class="combo-bar" data-combo="${groups.indexOf(g)}">
@@ -1302,9 +1307,16 @@ async function renderPayroll() {
   // Senarai advance dalam tempoh ini
   const inPeriod = (adv.data || []).filter(a => a.advance_date >= state.from && a.advance_date <= state.to);
   const empName = id => emps.find(x => x.id === id)?.name || '-';
+  // Fasa 45: advance yang masih dibayar balik + butang ubah ansuran (owner/admin).
+  const active = (!adStatus.error && Array.isArray(adStatus.data) ? adStatus.data : []).filter(a => cents(a.left_amt) > 0);
+  const activeHTML = active.length ? `<p class="note-line small adv-sub"><b>${t('Being repaid')}</b></p>` + active.map(a => `<div class="kv adv-row"><span>${esc(new Date(a.advance_date + 'T00:00:00').toLocaleDateString(locale(), { day: 'numeric', month: 'short' }))} · ${esc(empName(a.employee_id))}${a.note ? ' · ' + esc(a.note) : ''}<small>${esc(rm(a.amount))} · ${a.per_slip ? esc(t('{a} per payslip', { a: rm(a.per_slip) })) : t('all at once')}</small></span><b>${t('balance')} ${rm(a.left_amt)}</b>${canPay ? `<button type="button" class="btn ghost" data-advplan="${esc(a.advance_id)}">${t('Change plan')}</button>` : ''}</div>`).join('') : '';
   $('pyAdvances').innerHTML = `<summary>${t('Advances in this period ({n})', { n: inPeriod.length })} · ${rm(fromCents(inPeriod.reduce((acc, a) => acc + cents(a.amount), 0)))}</summary>
     ${inPeriod.length ? inPeriod.map(a => `<div class="kv"><span>${esc(new Date(a.advance_date + 'T00:00:00').toLocaleDateString(locale(), { day: 'numeric', month: 'short' }))} · ${esc(empName(a.employee_id))}${a.note ? ' · ' + esc(a.note) : ''}</span><b>${rm(a.amount)}</b></div>`).join('')
-      : `<p class="note">${t('No advances in this period.')}</p>`}`;
+      : `<p class="note">${t('No advances in this period.')}</p>`}${activeHTML}`;
+  $('pyAdvances').onclick = e => {
+    const b = e.target.closest('[data-advplan]');
+    if (b) openAdvPlan(active.find(x => x.advance_id === b.dataset.advplan));
+  };
 }
 
 // ================= Dialog =================
@@ -1343,13 +1355,22 @@ function dialogsHTML() {
     <div class="dialog-actions"><button class="btn ghost" type="button" data-close="empDialog">${t('Cancel')}</button><button class="btn primary" id="empSave">${t('Save')}</button></div>
   </form></dialog>
 
+  <dialog id="advPlanDialog"><form id="advPlanForm" class="stack" novalidate>
+    <h2>${t('Change repayment')}</h2>
+    <p class="note" id="advPlanInfo"></p>
+    <label class="field">${t('Deduct per payslip (RM)')}<input id="advPlanAmt" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="${t('Empty = deduct all at once')}"></label>
+    <p class="note small">${t('The deduction is capped by the payslip total; anything left is carried to the next payslip.')}</p>
+    <div class="dialog-actions"><button class="btn ghost" type="button" data-close="advPlanDialog">${t('Cancel')}</button><button class="btn primary" id="advPlanSave">${t('Save')}</button></div>
+  </form></dialog>
   <dialog id="advDialog"><form id="advForm" class="stack" novalidate>
     <h2>${t('Give advance (early pay)')}</h2>
     <label class="field">${t('Staff')}<select id="advEmp"></select></label>
     <label class="field">${t('Amount (RM)')}<input id="advAmount" type="number" inputmode="decimal" min="0.01" step="0.01"></label>
+    <label class="field">${t('Repay over (payslips)')}<input id="advSlips" type="number" inputmode="numeric" min="1" max="60" step="1" value="1"></label>
+    <p class="note small" id="advSlipsHint"></p>
     <label class="field">${t('Payment method')}<select id="advMethod"></select></label>
     <label class="field">${t('Note')}<input id="advNote" maxlength="120" placeholder="${t('Optional, e.g. house rent')}"></label>
-    <p class="note">${t('The advance is recorded as "Staff Wages" today and deducted automatically at payday. It cannot be changed after saving.')}</p>
+    <p class="note">${t('The advance is recorded as "Staff Wages" today. The amount cannot be changed after saving, but you can change how it is repaid.')}</p>
     <div class="dialog-actions"><button class="btn ghost" type="button" data-close="advDialog">${t('Cancel')}</button><button class="btn primary" id="advSave">${t('Save advance')}</button></div>
   </form></dialog>
 
@@ -1401,25 +1422,65 @@ async function openAdvance(empId) {
   $('advMethod').replaceChildren(...(await loadPayMethods()).map(m => new Option(m, m)));
   $('advForm').reset();
   if (empId) $('advEmp').value = empId;
+  syncAdvHint();
   $('advDialog').showModal();
   $('advAmount').focus();
 }
 
+// Bahagi sama rata, bundar KE ATAS ke sen (sama dengan give_advance di database): { per, slips, last } dalam sen.
+function advSplit(c, n) {
+  if (!(c > 0) || !(n >= 1)) return null;
+  const per = Math.ceil(c / n), full = Math.floor(c / per), rest = c - full * per;
+  return { per, slips: full + (rest > 0 ? 1 : 0), last: rest > 0 ? rest : per };
+}
+function syncAdvHint() {
+  const n = Number($('advSlips').value), sp = advSplit(Math.round(Number($('advAmount').value) * 100), n);
+  $('advSlipsHint').textContent = !sp ? '' : n === 1
+    ? t('Deducted from the next payslip (up to the payslip total).')
+    : t('{n} payslips: {a} each', { n: sp.slips, a: rm(fromCents(sp.per)) }) + (sp.last !== sp.per ? ' · ' + t('the last one {b}', { b: rm(fromCents(sp.last)) }) : '');
+}
 async function saveAdvance(e) {
   e.preventDefault();
   const amount = Number($('advAmount').value);
   if (!(amount > 0)) { toast(t('Enter an advance amount above RM 0.'), 'error'); return; }
+  const slips = Number($('advSlips').value);
+  if (!(Number.isInteger(slips) && slips >= 1 && slips <= 60)) { toast(t('Repay over 1 to 60 payslips.'), 'error'); return; }
   const name = employees.find(x => x.id === $('advEmp').value)?.name || '';
-  if (!confirm(t('Give an advance of {a} to {x}? It cannot be changed after saving.', { a: rm(amount), x: name }))) return;
+  const ask = slips === 1 ? t('Give an advance of {a} to {x}? It cannot be changed after saving.', { a: rm(amount), x: name })
+    : t('Give an advance of {a} to {x}, repaid over {n} payslips? The amount cannot be changed after saving.', { a: rm(amount), x: name, n: slips });
+  if (!confirm(ask)) return;
   $('advSave').disabled = true;
-  const { error } = await sb.rpc('give_advance', {
-    p_employee: $('advEmp').value, p_amount: Math.round(amount * 100) / 100,
-    p_payment_method: $('advMethod').value, p_note: $('advNote').value.trim() || null
-  });
+  const args = { p_employee: $('advEmp').value, p_amount: Math.round(amount * 100) / 100, p_payment_method: $('advMethod').value, p_note: $('advNote').value.trim() || null };
+  if (slips > 1) args.p_installments = slips;   // 1 slip = panggilan lama (tahan sebelum migration Fasa 45)
+  const { error } = await sb.rpc('give_advance', args);
   $('advSave').disabled = false;
   if (error) { toast(t('Could not save advance: ') + errText(error), 'error'); return; }
   $('advDialog').close();
   toast(t('Advance of {a} for {x} recorded.', { a: rm(amount), x: name }));
+  if (state.tab === 'gaji') renderPayroll();
+}
+
+// Ubah ansuran advance di tengah jalan (owner/admin; database menyemak).
+function openAdvPlan(a) {
+  if (!a) return;
+  const name = employees.find(x => x.id === a.employee_id)?.name || '';
+  $('advPlanInfo').textContent = `${name} · ${rm(a.amount)} · ${t('balance')} ${rm(a.left_amt)}`;
+  $('advPlanForm').dataset.id = a.advance_id;
+  $('advPlanAmt').value = a.per_slip ?? '';
+  $('advPlanDialog').showModal();
+  $('advPlanAmt').focus();
+}
+async function saveAdvPlan(e) {
+  e.preventDefault();
+  const raw = $('advPlanAmt').value.trim(), amt = raw === '' ? null : Number(raw);
+  if (amt !== null && !(amt > 0)) { toast(t('Enter an amount above RM 0, or leave empty to deduct all at once.'), 'error'); return; }
+  if (amt !== null && Math.abs(amt * 100 - Math.round(amt * 100)) > 1e-6) { toast(t('Use at most 2 decimals.'), 'error'); return; }
+  $('advPlanSave').disabled = true;
+  const { error } = await sb.rpc('change_advance_plan', { p_advance: $('advPlanForm').dataset.id, p_per_slip: amt === null ? null : Math.round(amt * 100) / 100 });
+  $('advPlanSave').disabled = false;
+  if (error) { toast(t('Could not change repayment: ') + errText(error), 'error'); return; }
+  $('advPlanDialog').close();
+  toast(t('Repayment updated.'));
   if (state.tab === 'gaji') renderPayroll();
 }
 
@@ -1435,6 +1496,8 @@ function bindDialogs(view) {
     else downloadPdf();   // pelayar tanpa kongsi fail (cth. komputer): muat turun
   };
   $('advForm').addEventListener('submit', saveAdvance);
+  $('advPlanForm').addEventListener('submit', saveAdvPlan);
+  ['advAmount', 'advSlips'].forEach(id => $(id).addEventListener('input', syncAdvHint));
   view.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => $(b.dataset.close).close()));
   ['empPayType', 'empAbsRule'].forEach(id => $(id).addEventListener('change', syncRateLabel));
   ['empRate', 'empAbsDays', 'empAbsAmt'].forEach(id => $(id).addEventListener('input', syncRateLabel));
