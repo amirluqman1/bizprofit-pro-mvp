@@ -290,6 +290,9 @@ function fastTap(root, sel) {
 }
 fastTap($('menuGrid'), '.mi');
 fastTap($('cartLines'), 'button');
+// Butang Pay dan dialog bayar (kaedah, tunai pantas, Confirm) pun sama: ketukan kasir yang jarinya bergerak sikit tak boleh hilang.
+fastTap($('payBtn').parentElement, '#payBtn');
+fastTap($('payDialog'), '#payConfirm, [data-method], [data-cash]');
 
 $('cats').addEventListener('click', e => {
   if (e.target.closest('[data-addcat]')) { openCategoryDialog(null); return; }
