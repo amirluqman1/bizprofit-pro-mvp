@@ -156,7 +156,14 @@ export function pickItem(st, menu) {
     $('isAdd').onclick = () => finish({ variant, mods: mods(), addons: picked(), qty });
     $('isClose').onclick = () => finish(null);
     dlg.onclose = () => finish(null);
+    // Ketukan kedua yang laju pada menu yang sama jatuh atas kad/butang dalam sheet yang baru terbuka (nampak macam "auto pick").
+    // Abaikan semua ketukan dalam 500ms pertama; butang Close dikecualikan supaya sheet masih boleh ditutup.
+    let openedAt = 0;
+    if (dlg._guard) dlg.removeEventListener('click', dlg._guard, true);
+    dlg._guard = e => { if (Date.now() - openedAt < 500 && !e.target.closest('#isClose')) { e.stopImmediatePropagation(); e.preventDefault(); } };
+    dlg.addEventListener('click', dlg._guard, true);
     paint();
+    openedAt = Date.now();
     dlg.showModal();
     $('isBody').scrollTop = 0;
   });
