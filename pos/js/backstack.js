@@ -1,6 +1,6 @@
 // Butang Back (Android) / gerak isyarat Back: tutup lapisan paling atas dahulu (troli di phone, tab selain Order),
 // BUKAN keluar dari POS. Setiap lapisan menolak satu entri sejarah; Back membuang entri itu dan menutup lapisan.
-// Dialog <dialog> tak dikendalikan di sini: Chrome Android 120+ menutupnya sendiri bila Back ditekan.
+// Dialog <dialog> juga dapat lapisan (lihat showModal di bawah): WebView APK TIDAK menutup dialog sendiri bila Back, jadi tanpa ini Back keluar dari POS.
 const layers = [];      // { id, close }
 let quiet = 0;          // popstate yang kita cetuskan sendiri (history.back selepas lapisan ditutup oleh UI)
 
@@ -24,3 +24,14 @@ addEventListener('popstate', () => {
   const l = layers.pop();
   if (l) l.close();
 });
+
+// Setiap dialog modal yang dibuka menjadi satu lapisan: Back menutup dialog teratas (APK/WebView), bukan keluar POS.
+// Bila dialog ditutup oleh UI (Close, Add, bayar siap) atau oleh Chrome sendiri, entri sejarahnya dibuang melalui dropLayer.
+const origShowModal = HTMLDialogElement.prototype.showModal;
+let dlgSeq = 0;
+HTMLDialogElement.prototype.showModal = function () {
+  origShowModal.call(this);   // lontar ralat kalau sudah terbuka: jangan tolak lapisan dua kali
+  const id = 'dlg:' + (this.id || (this._bpLayer ||= ++dlgSeq));
+  pushLayer(id, () => this.close());
+  this.addEventListener('close', () => dropLayer(id), { once: true });
+};
