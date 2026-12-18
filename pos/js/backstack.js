@@ -35,3 +35,14 @@ HTMLDialogElement.prototype.showModal = function () {
   pushLayer(id, () => this.close());
   this.addEventListener('close', () => dropLayer(id), { once: true });
 };
+
+// APK natif (Capacitor): Android menutup app terus bila Back ditekan KECUALI plugin @capacitor/app dipasang dan JS menangkap event "backButton".
+// Ada lapisan terbuka (dialog/troli/tab) => history.back() (popstate di atas menutupnya); tiada => keluar app seperti biasa.
+// APK lama (tanpa plugin App): isPluginAvailable palsu, tiada apa berlaku (Back kekal keluar app, tiada ralat).
+const cap = typeof window !== 'undefined' ? window.Capacitor : undefined;
+if (cap?.isNativePlatform?.() && cap.isPluginAvailable?.('App') && typeof cap.addListener === 'function') {
+  cap.addListener('App', 'backButton', () => {
+    if (layers.length) history.back();
+    else cap.nativePromise?.('App', 'exitApp', {});
+  });
+}

@@ -5,9 +5,10 @@
   "description": "Bingkai Android natif (Capacitor) untuk OutletCFO / OutletCFO POS. Hanya untuk membina APK; app web tiada kaitan dengan npm.",
   "scripts": {},
   "dependencies": {
+    "@capacitor-community/bluetooth-le": "~8.4.0",
     "@capacitor/android": "~8.3.7",
+    "@capacitor/app": "~8.1.2",
     "@capacitor/cli": "~8.3.7",
-    "@capacitor/core": "~8.3.7",
-    "@capacitor-community/bluetooth-le": "~8.4.0"
+    "@capacitor/core": "~8.3.7"
   }
 }
